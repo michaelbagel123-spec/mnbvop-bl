@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 
 type Movie = {
   id: string;
-  source: "open" | "catalogue";
+  source: "open" | "catalogue" | "jellyfin";
   title: string;
   year: string;
   overview: string;
@@ -23,6 +23,8 @@ type OpenFilm = {
   licenseUrl: string;
 };
 
+type JellyfinFilm = { streamUrl: string; title: string };
+
 type YouTubeFilm = {
   videoId: string;
   videoTitle: string;
@@ -35,6 +37,7 @@ type YouTubeFilm = {
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
   | { kind: "youtube"; film: YouTubeFilm }
+  | { kind: "jellyfin"; film: JellyfinFilm }
   | { kind: "providers"; title: string; region: string; providerPage: string | null; providers: Array<{ id: number; name: string; logo: string | null; type: string }>; message: string }
   | { kind: "alternative"; message?: string };
 
@@ -95,7 +98,7 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (watchResult?.kind === "direct" && videoRef.current) {
+    if ((watchResult?.kind === "direct" || watchResult?.kind === "jellyfin") && videoRef.current) {
       videoRef.current.load();
       const playAttempt = videoRef.current.play();
       if (playAttempt) playAttempt.catch(() => setPlayerError(true));
@@ -177,12 +180,12 @@ export default function Home() {
                 <div className="poster">
                   {movie.poster ? <img src={movie.poster} alt="" loading="lazy" /> : <div className="poster-fallback"><span>✳</span><small>REDGLASS<br />OPEN CINEMA</small></div>}
                   <div className="poster-shade" />
-                  <span className={"availability " + (movie.source === "open" ? "available" : "discoverable")}>{movie.source === "open" ? "● PLAYABLE" : "◌ WATCH OPTIONS"}</span>
+                  <span className={"availability " + (movie.source === "open" ? "available" : "discoverable")}>{movie.source === "jellyfin" || movie.source === "open" ? "● PLAYABLE" : "◌ WATCH OPTIONS"}</span>
                   <button className="poster-play" onClick={() => void openWatch(movie)} aria-label={"Watch " + movie.title}>▶</button>
                 </div>
                 <div className="movie-info">
                   <div className="movie-title-row"><h3>{movie.title}</h3>{movie.rating !== null && <span className="rating">★ {movie.rating.toFixed(1)}</span>}</div>
-                  <p>{movie.year || "Classic cinema"} <span>·</span> {movie.source === "open" ? "Open cinema" : "Movie catalogue"}</p>
+                  <p>{movie.year || "Classic cinema"} <span>·</span> {movie.source === "jellyfin" ? "Your library" : movie.source === "open" ? "Open cinema" : "Movie catalogue"}</p>
                   <button className="watch-button" onClick={() => void openWatch(movie)}>WATCH NOW <span>↗</span></button>
                 </div>
               </article>
@@ -223,6 +226,14 @@ export default function Home() {
                 {playerError && <p className="player-note">The source is verified, but your browser could not start it. Open the film at the Internet Archive to use its player.</p>}
                 <div className="license-line"><span className="live-dot" /> VERIFIED {watchResult.film.licenseName.toUpperCase()} <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENSE ↗</a></div>
                 <a className="text-link" href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Open source page at Internet Archive ↗</a>
+              </div>
+            )}
+            {!watchLoading && watchResult?.kind === "jellyfin" && (
+              <div className="direct-player">
+                <video ref={videoRef} controls autoPlay playsInline preload="metadata" src={watchResult.film.streamUrl}>
+                  Your browser does not support video playback.
+                </video>
+                <div className="license-line"><span className="live-dot" /> PLAYING FROM YOUR CONNECTED MEDIA SERVER</div>
               </div>
             )}
             {!watchLoading && watchResult?.kind === "youtube" && (
