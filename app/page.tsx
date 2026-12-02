@@ -115,25 +115,25 @@ export default function Home() {
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Redglass home">
-          <span className="brand-mark">R</span>
-          <span>REDGLASS<span className="brand-dot">.</span></span>
+        <a className="brand" href="#" aria-label="Alfamvies home">
+          <span className="brand-mark">A</span>
+          <span>ALFAMVIES<span className="brand-dot">.</span></span>
         </a>
         <nav className="nav-links" aria-label="Main navigation">
-          <a href="#discover">Discover</a>
+          <a href="#discover">Movies</a>
           <a href="#how-it-works">How it works</a>
         </nav>
-        <span className="status-pill"><span className="status-dot" /> CINEMA, OPEN</span>
+        <span className="status-pill"><span className="status-dot" /> YOUR CINEMA</span>
       </header>
 
       <section className="hero">
         <div className="hero-copy">
-          <div className="eyebrow"><span /> YOUR NEXT FILM IS WAITING</div>
-          <h1>Less searching.<br /><em>More cinema.</em></h1>
-          <p className="hero-subtitle">A world of films in one place. Play verified open-license classics directly, or jump to the official service for everything else.</p>
+          <div className="eyebrow"><span /> A UNIVERSE OF STORIES</div>
+          <h1>One place.<br /><em>More to watch.</em></h1>
+          <p className="hero-subtitle">Discover films in one cinematic space. Play verified titles here, and find official viewing options for the rest.</p>
           <form className="searchbar" onSubmit={submitSearch}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search a film, actor, or genre..." aria-label="Search films" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search movies, actors, or genres..." aria-label="Search films" />
             <button type="submit" disabled={!query.trim() || loading}>{loading ? "SEARCHING..." : "SEARCH"} <span>↗</span></button>
           </form>
           <div className="quick-searches"><span>TRY</span>{initialSearches.map((term) => <button key={term} onClick={() => void search(term)}>{term}</button>)}</div>
@@ -143,31 +143,31 @@ export default function Home() {
           <div className="art-frame">
             <div className="art-orbit orbit-a" />
             <div className="art-orbit orbit-b" />
-            <div className="art-disc"><span>R</span></div>
+            <div className="art-disc"><span>A</span></div>
             <div className="art-caption"><span>THE ART OF</span><strong>WATCHING</strong><small>GOOD STORIES NEVER END</small></div>
           </div>
-          <div className="floating-note note-top"><span className="note-icon">✦</span><span>CURATED FOR<br /><b>CURIOUS MINDS</b></span></div>
-          <div className="floating-note note-bottom"><span className="live-dot" /> OPEN FILM ARCHIVE <b>↗</b></div>
+          <div className="floating-note note-top"><span className="note-icon">✦</span><span>MADE FOR<br /><b>WHAT YOU LOVE</b></span></div>
+          <div className="floating-note note-bottom"><span className="live-dot" /> YOUR NEXT WATCH <b>↗</b></div>
         </div>
       </section>
 
       <section className="trust-row" id="how-it-works">
-        <div><span className="trust-icon">▶</span><span><b>Direct playback</b><small>Verified open-license films</small></span></div>
-        <div><span className="trust-icon">⌕</span><span><b>One-click discovery</b><small>No manual URL hunting</small></span></div>
-        <div><span className="trust-icon">♡</span><span><b>Legal options</b><small>Official services when needed</small></span></div>
+        <div><span className="trust-icon">▶</span><span><b>Watch in one place</b><small>Playable titles, verified</small></span></div>
+        <div><span className="trust-icon">⌕</span><span><b>Easy discovery</b><small>Search in one place</small></span></div>
+        <div><span className="trust-icon">♡</span><span><b>Official watch options</b><small>Regional availability</small></span></div>
       </section>
 
       <section className="catalogue" id="discover">
         <div className="section-heading">
-          <div><div className="eyebrow"><span /> THE COLLECTION</div><h2>{searched ? "Search results" : "Find your next favourite"}</h2></div>
+          <div><div className="eyebrow"><span /> EXPLORE THE COLLECTION</div><h2>{searched ? "Search results" : "Find something unforgettable"}</h2></div>
           {searched && <span className="result-count">{movies.length} TITLES FOUND</span>}
         </div>
 
         {!searched && (
           <div className="empty-state">
             <div className="empty-symbol">✳</div>
-            <h3>Your cinema starts here.</h3>
-            <p>Search for a film or choose one of the searches above. Open-license films with verified video files can play right here.</p>
+            <h3>Your next story starts here.</h3>
+            <p>Search a movie to explore its details and check whether verified in-player playback is available.</p>
           </div>
         )}
 
@@ -178,7 +178,7 @@ export default function Home() {
             {movies.map((movie) => (
               <article className="movie-card" key={movie.id}>
                 <div className="poster">
-                  {movie.poster ? <img src={movie.poster} alt="" loading="lazy" /> : <div className="poster-fallback"><span>✳</span><small>REDGLASS<br />OPEN CINEMA</small></div>}
+                  {movie.poster ? <img src={movie.poster} alt="" loading="lazy" /> : <div className="poster-fallback"><span>✳</span><small>ALFAMVIES<br />CINEMA</small></div>}
                   <div className="poster-shade" />
                   <span className={"availability " + (movie.source === "open" ? "available" : "discoverable")}>{movie.source === "open" || movie.source === "vimeo" ? "● PLAYABLE" : "◌ WATCH OPTIONS"}</span>
                   <button className="poster-play" onClick={() => void openWatch(movie)} aria-label={"Watch " + movie.title}>▶</button>
@@ -201,23 +201,23 @@ export default function Home() {
           </div>
         )}
 
-        {!configured && searched && <p className="setup-hint">Cinemeta search is available now. Add a TMDB read access token to enable additional catalogue data and regional provider availability.</p>}
+        {!configured && searched && <p className="setup-hint">Movie discovery is available. Additional catalogue sources can be connected in the server configuration.</p>}
       </section>
 
       <footer className="footer">
-        <a className="brand" href="#"><span className="brand-mark">R</span><span>REDGLASS<span className="brand-dot">.</span></span></a>
-        <p>Films worth finding. Stories worth watching.</p>
-        <span>© {new Date().getFullYear()} REDGLASS CINEMA</span>
+        <a className="brand" href="#"><span className="brand-mark">A</span><span>ALFAMVIES<span className="brand-dot">.</span></span></a>
+        <p>Your stories. Your screen. One destination.</p>
+        <span>© {new Date().getFullYear()} ALFAMVIES</span>
       </footer>
 
       {watching && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
           <section className="watch-modal" role="dialog" aria-modal="true" aria-labelledby="watch-title">
             <button className="modal-close" onClick={closeWatch} aria-label="Close">×</button>
-            <div className="modal-eyebrow"><span /> YOUR MOVIE IS READY</div>
+            <div className="modal-eyebrow"><span /> NOW SHOWING</div>
             <h2 id="watch-title">{watching.title}</h2>
             <p className="modal-description">{watching.overview}</p>
-            {watchLoading && <div className="resolver-loading"><div className="spinner" /><span>CHECKING AVAILABLE WAYS TO WATCH</span></div>}
+            {watchLoading && <div className="resolver-loading"><div className="spinner" /><span>FINDING A VERIFIED PLAYBACK SOURCE</span></div>}
             {!watchLoading && watchResult?.kind === "direct" && (
               <div className="direct-player">
                 <video ref={videoRef} controls playsInline preload="metadata" src={watchResult.film.videoUrl} onError={() => setPlayerError(true)}>
