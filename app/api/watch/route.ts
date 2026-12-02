@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOpenFilm, searchOpenFilms } from "@/lib/archive";
-import { getCinemetaMovie, validImdbId } from "@/lib/cinemeta";
-import { regionCode, tmdbRequest, TmdbMovie, ProviderRegion } from "@/lib/tmdb";
+import { CinemetaType, getCinemetaItem, validImdbId } from "@/lib/cinemeta";
+import { regionCode, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { findCreativeCommonsFilm } from "@/lib/youtube";
 import { findVimeoPublicFilm, getVimeoPublicFilm } from "@/lib/vimeo-ott";
 
 export const dynamic = "force-dynamic";
+
+type TmdbContent = {
+  title?: string;
+  name?: string;
+  release_date?: string;
+  first_air_date?: string;
+  overview?: string;
+  id?: number;
+};
+type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
 
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
@@ -21,8 +31,6 @@ function yearsAreCompatible(movieYear: string, archiveYear?: string): boolean {
   return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1;
 }
 
-type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
-
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
@@ -37,71 +45,78 @@ export async function GET(request: NextRequest) {
     const identifier = id.slice("archive:".length);
     const film = await getOpenFilm(identifier);
     if (film) return NextResponse.json({ kind: "direct", film });
-    return NextResponse.json({ kind: "alternative", message: "This title is not currently available from the selected movie file." });
+    return NextResponse.json({ kind: "alternative", message: "This title is no longer available as a verified open-license video." });
   }
 
   let title = "";
-  let movieYear = "";
+  let mediaType: "movie" | "tv" = "movie";
+  let mediaYear = "";
   let availability: AvailabilityResponse | null = null;
 
-  const tmdbMatch = /^tmdb:(\d+)$/.exec(id);
-  const cinemetaMatch = /^cinemeta:(tt\d{5,12})$/.exec(id);
+  const tmdbMatch = /^tmdb:(movie|tv):(\d+)$/.exec(id) || /^tmdb:(\d+)$/.exec(id);
+  const tmdbType = tmdbMatch ? (tmdbMatch[1] === "tv" ? "tv" : "movie") : null;
+  const tmdbId = tmdbMatch ? (tmdbMatch[2] || tmdbMatch[1]) : null;
+  const cinemetaMatch = /^cinemeta:(movie|series):(tt\d{5,12})$/.exec(id) || /^cinemeta:(tt\d{5,12})$/.exec(id);
+  const cinemetaType: CinemetaType | null = cinemetaMatch
+    ? (cinemetaMatch[1] === "series" ? "series" : "movie")
+    : null;
+  const imdbId = cinemetaMatch ? (cinemetaMatch[2] || cinemetaMatch[1]) : null;
 
-  if (tmdbMatch) {
-    const movieId = tmdbMatch[1];
-    const [movie, providerData] = await Promise.all([
-      tmdbRequest<TmdbMovie>("/movie/" + movieId, { language: "en-US" }),
-      tmdbRequest<AvailabilityResponse>("/movie/" + movieId + "/watch/providers")
+  if (tmdbId && tmdbType) {
+    mediaType = tmdbType;
+    const endpoint = tmdbType === "tv" ? "/tv/" : "/movie/";
+    const [content, providers] = await Promise.all([
+      tmdbRequest<TmdbContent>(endpoint + tmdbId, { language: "en-US" }),
+      tmdbRequest<AvailabilityResponse>(endpoint + tmdbId + "/watch/providers")
     ]);
-
-    if (!movie?.title) {
+    if (!content || !(content.title || content.name)) {
       return NextResponse.json({
         kind: "alternative",
-        message: "Movie details could not be loaded. Configure a TMDB read access token or select the Cinemeta catalogue result."
+        message: "This title's details could not be loaded from the connected catalogue."
       });
     }
-    title = movie.title;
-    movieYear = movie.release_date?.slice(0, 4) || "";
-    availability = providerData;
-  } else if (cinemetaMatch && validImdbId(cinemetaMatch[1])) {
-    const movie = await getCinemetaMovie(cinemetaMatch[1]);
-    if (!movie?.name) {
+    title = content.title || content.name || "";
+    mediaYear = (content.release_date || content.first_air_date || "").slice(0, 4);
+    availability = providers;
+  } else if (imdbId && cinemetaType && validImdbId(imdbId)) {
+    const item = await getCinemetaItem(cinemetaType, imdbId);
+    if (!item?.name) {
       return NextResponse.json({
         kind: "alternative",
-        message: "Movie metadata is temporarily unavailable. Please try the search again."
+        message: "This title's metadata is temporarily unavailable. Please try the search again."
       });
     }
 
-    title = movie.name;
-    movieYear = movie.year ? String(movie.year) : movie.released?.slice(0, 4) || "";
+    title = item.name;
+    mediaType = cinemetaType === "series" ? "tv" : "movie";
+    mediaYear = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
 
-    // Cinemeta supplies movie metadata without a key. When a TMDB token is
-    // configured and an external TMDB ID exists, also load provider availability.
-    if (movie.moviedb_id && process.env.TMDB_READ_ACCESS_TOKEN) {
+    if (item.moviedb_id && process.env.TMDB_READ_ACCESS_TOKEN) {
+      const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
       availability = await tmdbRequest<AvailabilityResponse>(
-        "/movie/" + movie.moviedb_id + "/watch/providers"
+        endpoint + item.moviedb_id + "/watch/providers"
       );
     }
   } else {
-    return NextResponse.json({ kind: "alternative", message: "The movie identifier is not recognized." }, { status: 400 });
+    return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
   }
 
-  // First playable source: a matching Internet Archive file with recognized
-  // public-domain or compatible Creative Commons rights metadata.
-  const possibleOpenFilms = await searchOpenFilms(title, 12);
-  const direct = possibleOpenFilms.find((film) =>
-    normalizeTitle(film.title) === normalizeTitle(title) &&
-    yearsAreCompatible(movieYear, film.year)
-  );
-  if (direct) return NextResponse.json({ kind: "direct", film: direct });
+  // Movie cards first attempt an exact rights-checked source match.
+  // TV series are never matched to an arbitrary episode or clip by title alone.
+  if (mediaType === "movie") {
+    const possibleOpenFilms = await searchOpenFilms(title, 12);
+    const direct = possibleOpenFilms.find((film) =>
+      normalizeTitle(film.title) === normalizeTitle(title) &&
+      yearsAreCompatible(mediaYear, film.year)
+    );
+    if (direct) return NextResponse.json({ kind: "direct", film: direct });
 
-  // Second playable source: a long-form video that YouTube currently reports as
-  // embeddable and Creative Commons. This uses YouTube's official player.
-  const youtubeFilm = await findCreativeCommonsFilm(title, movieYear);
-  if (youtubeFilm) return NextResponse.json({ kind: "youtube", film: youtubeFilm });
+    const youtubeFilm = await findCreativeCommonsFilm(title, mediaYear);
+    if (youtubeFilm) return NextResponse.json({ kind: "youtube", film: youtubeFilm });
 
-  const vimeoFilm = await findVimeoPublicFilm(title, movieYear);
-  if (vimeoFilm) return NextResponse.json({ kind: "vimeo", film: vimeoFilm });
+    const vimeoFilm = await findVimeoPublicFilm(title, mediaYear);
+    if (vimeoFilm) return NextResponse.json({ kind: "vimeo", film: vimeoFilm });
+  }
 
   const regionProviders = availability?.results?.[region];
   const groups = [
@@ -121,12 +136,15 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     kind: "providers",
     title,
+    mediaType,
     region,
     providerPage: regionProviders?.link || null,
     providers,
-    message: providers.length
-      ? "Official viewing options are available for this title in your region."
-      : "This title is in the catalogue, but no direct in-player source or regional provider listing is connected."
+    message: mediaType === "tv"
+      ? "This series is in the catalogue. A licensed season-and-episode playback source is not connected yet."
+      : providers.length
+        ? "Official viewing options are available for this title in your region."
+        : "This title is in the catalogue, but no verified in-player source is connected."
   }, {
     headers: { "Cache-Control": "no-store" }
   });
