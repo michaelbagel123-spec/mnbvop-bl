@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchOpenFilms } from "@/lib/archive";
+import { getOpenFilm, searchOpenFilms } from "@/lib/archive";
 import { regionCode, tmdbRequest, TmdbMovie, ProviderRegion } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +24,7 @@ export async function GET(request: NextRequest) {
 
   if (id.startsWith("archive:")) {
     const identifier = id.slice("archive:".length);
-    const matches = await searchOpenFilms(identifier, 10);
-    const film = matches.find((item) => item.archiveId === identifier);
+    const film = await getOpenFilm(identifier);
     if (film) return NextResponse.json({ kind: "direct", film });
     return NextResponse.json({ kind: "alternative", message: "This title is not currently verified for direct playback." });
   }
