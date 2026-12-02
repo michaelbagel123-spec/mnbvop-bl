@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOpenFilm, searchOpenFilms } from "@/lib/archive";
 import { regionCode, tmdbRequest, TmdbMovie, ProviderRegion } from "@/lib/tmdb";
 import { findCreativeCommonsFilm } from "@/lib/youtube";
-import { jellyfinItemId } from "@/lib/jellyfin";
 
 export const dynamic = "force-dynamic";
 
@@ -23,18 +22,6 @@ function yearsAreCompatible(movieYear: string, archiveYear?: string): boolean {
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
-
-  if (id.startsWith("jellyfin:")) {
-    const itemId = jellyfinItemId(id.slice("jellyfin:".length));
-    if (!itemId) return NextResponse.json({ kind: "alternative" }, { status: 400 });
-    return NextResponse.json({
-      kind: "jellyfin",
-      film: {
-        streamUrl: "/api/jellyfin/stream/" + itemId,
-        title: "Your media library"
-      }
-    });
-  }
 
   if (id.startsWith("archive:")) {
     const identifier = id.slice("archive:".length);
