@@ -2,7 +2,7 @@
 
 A dark red-glass movie discovery website built with Next.js. The project is designed around one simple Watch Now flow:
 
-1. Directly play a video only when the Internet Archive item has recognized public-domain / CC0 or compatible Creative Commons rights metadata and a compatible video file.
+1. Search a connected Jellyfin media library first and play the user's own library files directly in the REDGLASS player using a server-side, range-aware stream proxy.
 2. For catalogue films, look for an exact title and compatible year match in that verified open collection before offering direct playback.
 3. Otherwise, show regional provider listings and a provider link from TMDB so the viewer can continue on an official service.
 4. Never invent, scrape, or silently embed an unlicensed stream.
@@ -16,10 +16,11 @@ A dark red-glass movie discovery website built with Next.js. The project is desi
 - Start: \`npm run dev\`
 - Build: \`npm run build\`
 
-Without a TMDB token, the app still searches the Internet Archive for verified open-license films.
+Without a TMDB token, the app still searches a configured Jellyfin library and the Internet Archive.
 
 ## Environment
 
+`JELLYFIN_BASE_URL` — HTTPS base URL for your own Jellyfin server (HTTP is accepted only for localhost).\n\n`JELLYFIN_API_KEY` — server-side Jellyfin API key. Never expose it in browser code.\n\n`JELLYFIN_USER_ID` — Jellyfin user ID whose movie library REDGLASS should search.\n\n
 \`TMDB_READ_ACCESS_TOKEN\` — server-only TMDB API Read Access Token. Never prefix this with \`NEXT_PUBLIC_\`.
 
 \`YOUTUBE_API_KEY\` — server-only YouTube Data API v3 key used to locate long-form, embeddable videos marked Creative Commons.\n\n\`YOUTUBE_TRUSTED_CHANNEL_IDS\` — optional comma-separated allowlist of YouTube channel IDs. When set, only videos from these channels are eligible for direct playback.\n\n\`STREAMING_REGION\` — two-letter country code for provider availability. Defaults to \`IT\`.
@@ -36,7 +37,7 @@ Internet Archive metadata and rights statements can be incomplete or incorrect. 
 - \`GET /api/watch?id=tmdb:123\` — attempts a verified exact-title/year archive match, then resolves regional provider listings.
 - \`GET /api/watch?id=archive:identifier\` — verifies rights metadata and a compatible direct video file before returning the player URL.
 
-## Data providers
+**Deployment security:** the Jellyfin stream and image routes are server-side proxies. Before making a REDGLASS deployment public, add your own sign-in / access-control layer so strangers cannot use your server credentials to browse or play your personal library. Use a dedicated read-only Jellyfin account and API key where possible.\n\n## Data providers
 
 - TMDB for movie metadata and regional watch-provider listings.
 - Internet Archive for open-license/public-domain catalogue discovery and file metadata.
