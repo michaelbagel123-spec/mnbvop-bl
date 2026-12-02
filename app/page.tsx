@@ -23,8 +23,18 @@ type OpenFilm = {
   licenseUrl: string;
 };
 
+type YouTubeFilm = {
+  videoId: string;
+  videoTitle: string;
+  channelTitle: string;
+  watchUrl: string;
+  embedUrl: string;
+  license: "Creative Commons";
+};
+
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
+  | { kind: "youtube"; film: YouTubeFilm }
   | { kind: "providers"; title: string; region: string; providerPage: string | null; providers: Array<{ id: number; name: string; logo: string | null; type: string }>; message: string }
   | { kind: "alternative"; message?: string };
 
@@ -213,6 +223,22 @@ export default function Home() {
                 {playerError && <p className="player-note">The source is verified, but your browser could not start it. Open the film at the Internet Archive to use its player.</p>}
                 <div className="license-line"><span className="live-dot" /> VERIFIED {watchResult.film.licenseName.toUpperCase()} <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENSE ↗</a></div>
                 <a className="text-link" href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Open source page at Internet Archive ↗</a>
+              </div>
+            )}
+            {!watchLoading && watchResult?.kind === "youtube" && (
+              <div className="direct-player">
+                <div className="youtube-player">
+                  <iframe
+                    src={watchResult.film.embedUrl}
+                    title={watchResult.film.videoTitle}
+                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
+                <div className="license-line"><span className="live-dot" /> YOUTUBE CREATIVE COMMONS <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">LICENSE INFO ↗</a></div>
+                <p className="small-note">Playing through YouTube's official embedded player. Video: {watchResult.film.videoTitle} · Channel: {watchResult.film.channelTitle}</p>
+                <a className="text-link" href={watchResult.film.watchUrl} target="_blank" rel="noreferrer">Open original on YouTube ↗</a>
               </div>
             )}
             {!watchLoading && watchResult?.kind === "providers" && (
