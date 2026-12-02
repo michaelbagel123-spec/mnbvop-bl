@@ -9,7 +9,7 @@ A dark red-glass movie discovery website built with Next.js. The project is desi
 
 ## Run locally
 
-- Node.js 20.9 or newer
+- Node.js 20.9 or newer (required by Next.js 16)
 - Install dependencies: \`npm install\`
 - Copy \`.env.example\` to \`.env.local\`
 - Add a TMDB API Read Access Token (optional, but required for the broader movie catalogue and provider availability)
