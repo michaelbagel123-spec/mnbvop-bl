@@ -2,12 +2,12 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "REDGLASS — Cinema, without the noise",
-  description: "Discover films, play verified open-license cinema, and find where to watch everything else."
+  title: "ALFAMVIES — Your cinema, reimagined",
+  description: "Discover movies, check verified in-player playback, and find official viewing options in one cinematic experience."
 };
 
 export const viewport: Viewport = {
-  themeColor: "#100608"
+  themeColor: "#08090d"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
