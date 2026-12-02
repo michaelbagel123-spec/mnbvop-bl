@@ -80,12 +80,16 @@ export async function findCreativeCommonsFilm(
     if (!searchResponse.ok) return null;
     const searchData = await searchResponse.json() as { items?: YouTubeSearchItem[] };
 
+    const trustedChannels = (process.env.YOUTUBE_TRUSTED_CHANNEL_IDS || "")
+      .split(",").map((value) => value.trim()).filter(Boolean);
+
     const candidates = (searchData.items || []).filter((item) => {
       const candidateTitle = item.snippet?.title || "";
       const channelTitle = item.snippet?.channelTitle || "";
       const excluded = /\b(trailer|teaser|review|reaction|recap|explained|clip|scene|soundtrack|behind the scenes|fan made)\b/i;
       return Boolean(item.id?.videoId) &&
         titleMatches(title, candidateTitle) &&
+        (!trustedChannels.length || trustedChannels.includes(item.snippet?.channelId || "")) &&
         !excluded.test(candidateTitle) &&
         !excluded.test(channelTitle);
     });
