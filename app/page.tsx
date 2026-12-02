@@ -198,7 +198,7 @@ export default function Home() {
           </div>
         )}
 
-        {!configured && searched && <p className="setup-hint">Open cinema search is available now. Add a TMDB read access token to enable broader movie discovery and regional provider listings.</p>}
+        {!configured && searched && <p className="setup-hint">Cinemeta search is available now. Add a TMDB read access token to enable additional catalogue data and regional provider availability.</p>}
       </section>
 
       <footer className="footer">
