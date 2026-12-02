@@ -58,6 +58,15 @@ try {
   console.log("PASS search API: HTTP 200, valid JSON and normalized movie results (" + searchBody.results.length + " results)");
   console.log("TMDB catalogue token configured:", searchBody.configured);
   console.log("Hulk search titles:", searchBody.results.map((movie) => movie.title).join(" | ") || "(none)");
+  assert.ok(
+    searchBody.results.some((movie) => movie.title.toLowerCase().includes("hulk")),
+    "Hulk search must return commercial catalogue results even without a TMDB token"
+  );
+  assert.ok(
+    searchBody.results.some((movie) => movie.id.startsWith("cinemeta:")),
+    "No-key catalogue fallback must return a Cinemeta IMDb identifier"
+  );
+  console.log("PASS commercial catalogue fallback: Hulk returned without a TMDB API token");
 
   const nightSearch = await request("/api/search?q=Night%20of%20the%20Living%20Dead", 20000);
   assert.equal(nightSearch.status, 200, "Known film search must return HTTP 200");
@@ -70,6 +79,17 @@ try {
   const selectedWatchBody = await selectedWatch.json();
   assert.equal(selectedWatchBody.kind, "direct", "Watch Now for a playable search result must resolve direct playback");
   console.log("PASS search-to-watch flow: " + nightFromSearch.title + " resolves directly from its movie card");
+
+  const hulkCard = searchBody.results.find((movie) => movie.id.startsWith("cinemeta:") && movie.title.toLowerCase().includes("hulk"));
+  assert.ok(hulkCard, "Hulk movie card must use a Cinemeta ID");
+  const hulkWatch = await request("/api/watch?id=" + encodeURIComponent(hulkCard.id), 25000);
+  assert.equal(hulkWatch.status, 200, "Cinemeta movie card Watch Now must return HTTP 200");
+  const hulkWatchBody = await hulkWatch.json();
+  assert.ok(
+    ["direct", "youtube", "providers"].includes(hulkWatchBody.kind),
+    "Cinemeta movie card Watch Now must resolve movie metadata and proceed to a playback/provider lookup"
+  );
+  console.log("PASS commercial movie Watch Now: " + hulkCard.title + " resolved as '" + hulkWatchBody.kind + "'");
 
   const invalidWatch = await request("/api/watch?id=not-a-movie");
   assert.equal(invalidWatch.status, 400, "Invalid movie IDs must be rejected cleanly");
