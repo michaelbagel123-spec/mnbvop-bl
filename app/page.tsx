@@ -346,7 +346,7 @@ export default function Home() {
                     <h3>{item.title}</h3>
                     {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
                   </div>
-                  <p>{item.year || "Title"} <span>·</span> {item.mediaType === "tv" ? "Series" : "Movie"}</p>
+                  <p>{item.year || "Title"} <span>·</span> {categoryLabel(category)}</p>
                 </div>
               </article>
             ))}
@@ -376,7 +376,7 @@ export default function Home() {
               <button className="player-close" type="button" onClick={closeWatch} aria-label="Close player">×</button>
             </div>
             <div className="player-titlebar">
-              <div><h2 id="player-title">{watching.title}</h2><p>{watching.year || "Selected title"} · {watching.mediaType === "tv" ? "Series" : "Movie"}</p></div>
+              <div><h2 id="player-title">{watching.title}</h2><p>{watching.year || "Selected title"} · {categoryLabel(category)}</p></div>
               {watchResult?.kind === "direct" && <span className="verified-badge"><i /> VERIFIED SOURCE</span>}
             </div>
 
@@ -416,7 +416,7 @@ export default function Home() {
 
             {!watchLoading && watchResult?.kind === "youtube" && (
               <div className="player-stage">
-                <div className="embed-frame"><iframe src={watchResult.film.embedUrl} title={watchResult.film.videoTitle} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>
+                <div className="embed-frame"><iframe src={watchResult.film.embedUrl + "&mute=1"} title={watchResult.film.videoTitle} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>
                 <div className="source-caption"><span className="pulse-dot" /> YOUTUBE CREATIVE COMMONS · {watchResult.film.channelTitle}</div>
               </div>
             )}
