@@ -12,9 +12,7 @@ async function proxyStream(request: NextRequest, itemId: string, method: "GET" |
 
   const upstreamUrl = new URL(config.base + "/Videos/" + encodeURIComponent(id) + "/stream");
   upstreamUrl.searchParams.set("static", "true");
-  upstreamUrl.searchParams.set("api_key", config.apiKey);
-
-  const headers = new Headers();
+  const headers = new Headers({ "X-Emby-Token": config.apiKey });
   const range = request.headers.get("range");
   if (range) headers.set("Range", range);
   const ifRange = request.headers.get("if-range");
