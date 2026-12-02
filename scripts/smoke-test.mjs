@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+
+const port = Number(process.env.SMOKE_TEST_PORT || 4317);
+const origin = "http://127.0.0.1:" + port;
+const server = spawn(
+  process.execPath,
+  ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)],
+  {
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
+    stdio: ["ignore", "pipe", "pipe"]
+  }
+);
+
+let serverOutput = "";
+server.stdout.on("data", (chunk) => { serverOutput += chunk.toString(); });
+server.stderr.on("data", (chunk) => { serverOutput += chunk.toString(); });
+
+async function request(path, timeoutMs = 25000) {
+  return fetch(origin + path, { signal: AbortSignal.timeout(timeoutMs) });
+}
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (server.exitCode !== null) {
+      throw new Error("Next.js server exited before becoming ready.\n" + serverOutput);
+    }
+    try {
+      const response = await request("/", 1500);
+      if (response.ok) return;
+    } catch {
+      // The server is still starting.
+    }
+    await delay(500);
+  }
+  throw new Error("Next.js server did not become ready in 30 seconds.\n" + serverOutput);
+}
+
+try {
+  await waitForServer();
+
+  const home = await request("/");
+  assert.equal(home.status, 200, "Homepage must return HTTP 200");
+  const html = await home.text();
+  assert.match(html, /REDGLASS/i, "Homepage HTML must contain the brand");
+  console.log("PASS homepage: HTTP 200 and REDGLASS HTML rendered");
+
+  const search = await request("/api/search?q=Hulk", 20000);
+  assert.equal(search.status, 200, "Movie search must return HTTP 200");
+  const searchBody = await search.json();
+  assert.ok(Array.isArray(searchBody.results), "Search response must contain a results array");
+  assert.equal(typeof searchBody.configured, "boolean", "Search response must expose catalogue configuration state");
+  for (const movie of searchBody.results) {
+    assert.equal(typeof movie.id, "string", "Every search result must have a movie ID");
+    assert.equal(typeof movie.title, "string", "Every search result must have a title");
+  }
+  console.log("PASS search API: HTTP 200, valid JSON and normalized movie results (" + searchBody.results.length + " results)");
+
+  const invalidWatch = await request("/api/watch?id=not-a-movie");
+  assert.equal(invalidWatch.status, 400, "Invalid movie IDs must be rejected cleanly");
+  console.log("PASS watch validation: malformed IDs return HTTP 400");
+
+  const movieWatch = await request("/api/watch?id=tmdb%3A1927", 30000);
+  assert.equal(movieWatch.status, 200, "Watch resolver must return a handled response for a valid TMDB-style ID");
+  const watchBody = await movieWatch.json();
+  assert.ok(
+    ["direct", "youtube", "providers", "alternative"].includes(watchBody.kind),
+    "Watch resolver must return a documented response kind"
+  );
+  console.log("PASS watch resolver: HTTP 200, handled response kind '" + watchBody.kind + "'");
+
+  console.log("All REDGLASS smoke tests passed.");
+} catch (error) {
+  console.error(error instanceof Error ? error.stack : error);
+  console.error("Next.js server output:\n" + serverOutput);
+  process.exitCode = 1;
+} finally {
+  server.kill("SIGTERM");
+  await Promise.race([
+    new Promise((resolve) => server.once("exit", resolve)),
+    delay(5000)
+  ]);
+  if (server.exitCode === null) server.kill("SIGKILL");
+}
