@@ -45,13 +45,20 @@ export function validImdbId(value: string): boolean {
   return /^tt\d{5,12}$/.test(value);
 }
 
-export async function searchCinemeta(type: CinemetaType, query: string, limit = 12): Promise<CinemetaMovie[]> {
+export async function searchCinemeta(
+  type: CinemetaType,
+  query: string,
+  limit = 12,
+  genre?: string
+): Promise<CinemetaMovie[]> {
   const clean = query.trim().slice(0, 100);
   if (!clean) return [];
 
-  const url = new URL(
-    BASE_URL + "/catalog/" + type + "/top/search=" + encodeURIComponent(clean) + ".json"
-  );
+  const extras = [
+    ...(genre ? ["genre=" + encodeURIComponent(genre)] : []),
+    "search=" + encodeURIComponent(clean)
+  ].join("/");
+  const url = new URL(BASE_URL + "/catalog/" + type + "/top/" + extras + ".json");
   const data = await requestJson<CinemetaMetaResponse>(url);
   return (data?.metas || [])
     .filter((item) =>
