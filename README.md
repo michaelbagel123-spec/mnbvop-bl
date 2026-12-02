@@ -2,30 +2,44 @@
 
 A dark red-glass movie-discovery website built with Next.js.
 
-## Current playback behaviour
+## Movie catalogue
 
-- Search uses TMDB for movie metadata and the Internet Archive for its catalogue.
-- Watch Now first checks for a matching Internet Archive item with a compatible playable video file and recognized public-domain / Creative Commons metadata.
-- If no archive match exists and a YouTube Data API key is configured, it looks for a long-form, embeddable Creative Commons upload and re-checks YouTube's current embed and license flags.
-- Otherwise, the app shows regional provider availability and an official provider link when TMDB has one.
+REDGLASS searches several metadata catalogues:
 
-This repository does **not** currently have a universal licensed movie-streaming feed. Movie metadata and availability APIs do not return the protected video streams from Netflix, Prime Video, or other subscription services. Direct playback of commercial titles requires a distribution agreement or a provider-authorized playback integration. Do not treat a movie ID as a video URL.
+- **Cinemeta** provides no-key IMDb-keyed movie search and metadata, used as the broad catalogue fallback.
+- **TMDB** adds a second movie metadata source and regional subscription / free / rental provider availability when a TMDB read access token is configured.
+- **Internet Archive** contributes public-domain / compatible Creative Commons movie items with playable files.
+- **Vimeo OTT** optionally contributes titles from a connected account's public, uploaded video catalogue.
+
+Cinemeta is a Stremio metadata addon, not a video host or playback entitlement service. Its public endpoint is app infrastructure without a commercial support contract; validate its response shape and tolerate downtime.
+
+## Watch Now and direct playback
+
+Watch Now checks these in-player sources:
+
+1. Internet Archive items after checking the rights metadata and actual playable file.
+2. YouTube long-form videos only when the Data API currently reports the upload as embeddable and Creative Commons.
+3. Public, uploaded Vimeo OTT videos from the account configured in REDGLASS, embedded through Vimeo's official player.
+
+If no direct playback source matches, REDGLASS returns regional provider availability from TMDB when configured. Movie metadata and availability are not the video stream itself.
+
+**Commercial studio movies are not universally playable from a TMDB or IMDb identifier.** Netflix, Prime Video and similar services protect streams behind their own apps, subscriptions, playback tokens and DRM. A TMDB ID does not grant another website the right or technical ability to play their video. Direct commercial playback requires a distributor or rights-holder that supplies REDGLASS an authorized player session or stream, title catalogue, and territorial entitlements.
 
 ## Run locally
 
 - Node.js 20.9 or newer (required by Next.js 16)
 - Install dependencies: `npm install`
 - Copy `.env.example` to `.env.local`
-- Add a TMDB API Read Access Token for the broad catalogue and regional provider availability.
-- Add a YouTube Data API v3 key to enable the optional Creative Commons embed lookup.
+- Add the optional provider keys below.
 - Start: `npm run dev`
 - Build: `npm run build`
-
-Without a TMDB token, the app can still search the Internet Archive.
+- Verify: `npm run typecheck && npm run build && npm run smoke`
 
 ## Environment
 
-`TMDB_READ_ACCESS_TOKEN` — server-only TMDB API Read Access Token. Never prefix this with `NEXT_PUBLIC_`.
+`TMDB_READ_ACCESS_TOKEN` — server-only TMDB API Read Access Token. Enables additional movie metadata and regional provider availability.
+
+`VIMEO_OTT_API_KEY` — server-only API key from the Vimeo OTT CMS. REDGLASS searches only videos from this account that are uploaded, marked public, and available in the configured region. Playback uses Vimeo's official embed player. Vimeo OTT API keys must stay on the server.
 
 `YOUTUBE_API_KEY` — server-only YouTube Data API v3 key.
 
@@ -35,16 +49,20 @@ Without a TMDB token, the app can still search the Internet Archive.
 
 ## API routes
 
-- `GET /api/search?q=...` — combines TMDB movie discovery with Internet Archive search.
-- `GET /api/watch?id=tmdb:123` — checks archive playback, then the optional YouTube embed lookup, then provider availability.
-- `GET /api/watch?id=archive:identifier` — checks an Internet Archive item before returning its playable file.
+- `GET /api/search?q=...` — combines TMDB, Cinemeta, Internet Archive and configured Vimeo OTT public catalogue results.
+- `GET /api/watch?id=tmdb:123` — checks direct sources and provider availability for a TMDB movie.
+- `GET /api/watch?id=cinemeta:tt1234567` — resolves a no-key Cinemeta movie result to available direct sources / regional provider options.
+- `GET /api/watch?id=vimeo:123` — verifies the connected Vimeo OTT video is currently public and uploaded, then returns its official embed.
+- `GET /api/watch?id=archive:identifier` — verifies an Internet Archive item before returning its playable file.
 
 ## Data providers
 
 - TMDB for movie metadata and regional watch-provider listings.
-- Internet Archive for open-license/public-domain catalogue discovery and file metadata.
+- Cinemeta (Stremio) for no-key IMDb-keyed movie metadata and search.
+- Internet Archive for public-domain / open-license catalogue discovery and file metadata.
 - YouTube Data API for optional embeddable Creative Commons upload lookup.
+- Vimeo OTT for public videos in the account connected by the site owner.
 
-## Playback partner integration
+## Remaining integration requirement
 
-To add direct playback for commercial movies, connect a distributor that can contractually provide REDGLASS with a catalogue and a playback API (for example, authenticated HLS/DASH manifests plus any required DRM licence tokens). The integration must return per-title playback entitlements and a stream URL or provider player token. A free title-availability API alone is not sufficient.
+To play commercial titles from a major studio catalogue, REDGLASS still needs a distribution partner that gives the site a contracted catalogue, per-title playback entitlements, region restrictions and an authorized player session / HLS or DASH stream. Availability APIs and third-party stream aggregators are not substitutes for that playback agreement or entitlement system.
