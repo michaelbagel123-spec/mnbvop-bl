@@ -76,7 +76,10 @@ export async function findCreativeCommonsFilm(
   Object.entries(searchParams).forEach(([key, value]) => search.searchParams.set(key, value));
 
   try {
-    const searchResponse = await fetch(search, { cache: "no-store" });
+    const searchResponse = await fetch(search, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000)
+    });
     if (!searchResponse.ok) return null;
     const searchData = await searchResponse.json() as { items?: YouTubeSearchItem[] };
 
@@ -104,7 +107,10 @@ export async function findCreativeCommonsFilm(
     detailsUrl.searchParams.set("part", "status,contentDetails");
     detailsUrl.searchParams.set("id", ids);
 
-    const detailsResponse = await fetch(detailsUrl, { cache: "no-store" });
+    const detailsResponse = await fetch(detailsUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000)
+    });
     if (!detailsResponse.ok) return null;
     const details = await detailsResponse.json() as { items?: YouTubeVideoItem[] };
     const byId = new Map((details.items || []).map((item) => [item.id, item]));
