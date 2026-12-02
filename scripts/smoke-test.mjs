@@ -59,6 +59,18 @@ try {
   console.log("TMDB catalogue token configured:", searchBody.configured);
   console.log("Hulk search titles:", searchBody.results.map((movie) => movie.title).join(" | ") || "(none)");
 
+  const nightSearch = await request("/api/search?q=Night%20of%20the%20Living%20Dead", 20000);
+  assert.equal(nightSearch.status, 200, "Known film search must return HTTP 200");
+  const nightSearchBody = await nightSearch.json();
+  assert.ok(Array.isArray(nightSearchBody.results), "Known film search must return a results array");
+  const nightFromSearch = nightSearchBody.results.find((movie) => movie.id === "archive:NightOfTheLivingDead1968-Restored");
+  assert.ok(nightFromSearch, "Search must find the known playable archive film");
+  const selectedWatch = await request("/api/watch?id=" + encodeURIComponent(nightFromSearch.id), 20000);
+  assert.equal(selectedWatch.status, 200, "Watch Now for a search result must return HTTP 200");
+  const selectedWatchBody = await selectedWatch.json();
+  assert.equal(selectedWatchBody.kind, "direct", "Watch Now for a playable search result must resolve direct playback");
+  console.log("PASS search-to-watch flow: " + nightFromSearch.title + " resolves directly from its movie card");
+
   const invalidWatch = await request("/api/watch?id=not-a-movie");
   assert.equal(invalidWatch.status, 400, "Invalid movie IDs must be rejected cleanly");
   console.log("PASS watch validation: malformed IDs return HTTP 400");
