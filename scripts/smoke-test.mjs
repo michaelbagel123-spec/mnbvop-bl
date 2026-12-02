@@ -56,6 +56,8 @@ try {
     assert.equal(typeof movie.title, "string", "Every search result must have a title");
   }
   console.log("PASS search API: HTTP 200, valid JSON and normalized movie results (" + searchBody.results.length + " results)");
+  console.log("TMDB catalogue token configured:", searchBody.configured);
+  console.log("Hulk search titles:", searchBody.results.map((movie) => movie.title).join(" | ") || "(none)");
 
   const invalidWatch = await request("/api/watch?id=not-a-movie");
   assert.equal(invalidWatch.status, 400, "Invalid movie IDs must be rejected cleanly");
@@ -69,6 +71,26 @@ try {
     "Watch resolver must return a documented response kind"
   );
   console.log("PASS watch resolver: HTTP 200, handled response kind '" + watchBody.kind + "'");
+
+  const archiveWatch = await request(
+    "/api/watch?id=archive%3ANightOfTheLivingDead1968-Restored",
+    20000
+  );
+  assert.equal(archiveWatch.status, 200, "Known archive film must return HTTP 200");
+  const archiveBody = await archiveWatch.json();
+  assert.equal(archiveBody.kind, "direct", "Known playable archive film must resolve to a direct video");
+  assert.ok(/^https:\\/\\//.test(archiveBody.film.videoUrl), "Direct film must include an HTTPS video URL");
+  console.log("PASS direct playback resolver: Night of the Living Dead resolved to a direct stream");
+
+  const videoResponse = await fetch(archiveBody.film.videoUrl, {
+    headers: { Range: "bytes=0-1023" },
+    signal: AbortSignal.timeout(20000)
+  });
+  assert.ok([200, 206].includes(videoResponse.status), "Direct film stream must accept a byte-range or full response");
+  const videoBytes = new Uint8Array(await videoResponse.arrayBuffer());
+  assert.ok(videoBytes.length > 0, "Direct film stream must return video bytes");
+  assert.match(videoResponse.headers.get("content-type") || "", /video|octet-stream/i, "Direct stream must return a video-compatible content type");
+  console.log("PASS direct stream delivery: HTTP " + videoResponse.status + ", " + videoBytes.length + " bytes received");
 
   console.log("All REDGLASS smoke tests passed.");
 } catch (error) {
