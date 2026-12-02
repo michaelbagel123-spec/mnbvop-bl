@@ -48,6 +48,18 @@ function isAnimated(item: SearchItem | CinemetaMovie): boolean {
   ));
 }
 
+function hasOriginInfo(item: CinemetaMovie): boolean {
+  return Boolean(item.language || item.country?.length);
+}
+
+function includeCinemetaAnimation(item: CinemetaMovie, category: "anime" | "cartoon"): boolean {
+  // The Cinemeta catalogue request itself is genre-filtered. Some preview objects omit
+  // country/language, so keep those results rather than returning an empty anime shelf.
+  if (item.genres?.length && !item.genres.some((genre) => /animation|anime/i.test(genre))) return false;
+  if (category === "anime") return isJapanese(item) || !hasOriginInfo(item);
+  return !isJapanese(item);
+}
+
 function includeInCategory(item: SearchItem, category: Category): boolean {
   if (category === "movie") return item.media_type === "movie";
   if (category === "series") return item.media_type === "tv";
@@ -113,8 +125,8 @@ export async function GET(request: NextRequest) {
       region: regionCode(),
       page: "1"
     }),
-    needsMovies ? searchCinemeta("movie", query, 14) : Promise.resolve([]),
-    needsSeries ? searchCinemeta("series", query, 14) : Promise.resolve([]),
+    needsMovies ? searchCinemeta("movie", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
+    needsSeries ? searchCinemeta("series", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
     needsMovies ? searchOpenFilms(query, 8) : Promise.resolve([]),
     category === "movie" ? searchVimeoPublicFilms(query, 8) : Promise.resolve([])
   ]);
@@ -141,12 +153,11 @@ export async function GET(request: NextRequest) {
 
   const cinemetaItems = [
     ...(needsMovies ? cinemetaMovies.filter((item) =>
-      category === "movie" ||
-      (isAnimated(item) && (category === "cartoon" ? !isJapanese(item) : isJapanese(item)))
+      category === "movie" || includeCinemetaAnimation(item, category)
     ).map((item) => fromCinemeta(item, "movie")) : []),
     ...(needsSeries ? cinemetaSeries.filter((item) => {
       if (category === "series") return true;
-      return isAnimated(item) && (category === "cartoon" ? !isJapanese(item) : isJapanese(item));
+      return includeCinemetaAnimation(item, category);
     }).map((item) => fromCinemeta(item, "series")) : [])
   ];
 
