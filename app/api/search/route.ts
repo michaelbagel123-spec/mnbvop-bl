@@ -128,7 +128,7 @@ export async function GET(request: NextRequest) {
     needsMovies ? searchCinemeta("movie", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
     needsSeries ? searchCinemeta("series", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
     needsMovies ? searchOpenFilms(query, 8) : Promise.resolve([]),
-    category === "movie" ? searchVimeoPublicFilms(query, 8) : Promise.resolve([])
+    searchVimeoPublicFilms(query, 8)
   ]);
 
   const tmdbItems = (tmdb?.results || [])
@@ -164,7 +164,7 @@ export async function GET(request: NextRequest) {
   const vimeo = vimeoFilms.map((film) => ({
     id: film.id,
     source: "vimeo" as const,
-    mediaType: "movie" as const,
+    mediaType: category === "series" ? "tv" as const : "movie" as const,
     title: film.title,
     year: film.year,
     overview: film.overview,
