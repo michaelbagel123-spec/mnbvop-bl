@@ -1,5 +1,7 @@
 const BASE_URL = "https://v3-cinemeta.strem.io";
 
+export type CinemetaType = "movie" | "series";
+
 export type CinemetaMovie = {
   id: string;
   imdb_id?: string;
@@ -15,6 +17,8 @@ export type CinemetaMovie = {
   moviedb_id?: number;
   runtime?: string;
   genres?: string[];
+  country?: string[];
+  language?: string;
 };
 
 export type CinemetaMetaResponse = {
@@ -41,17 +45,17 @@ export function validImdbId(value: string): boolean {
   return /^tt\d{5,12}$/.test(value);
 }
 
-export async function searchCinemetaMovies(query: string, limit = 12): Promise<CinemetaMovie[]> {
+export async function searchCinemeta(type: CinemetaType, query: string, limit = 12): Promise<CinemetaMovie[]> {
   const clean = query.trim().slice(0, 100);
   if (!clean) return [];
 
   const url = new URL(
-    BASE_URL + "/catalog/movie/top/search=" + encodeURIComponent(clean) + ".json"
+    BASE_URL + "/catalog/" + type + "/top/search=" + encodeURIComponent(clean) + ".json"
   );
   const data = await requestJson<CinemetaMetaResponse>(url);
   return (data?.metas || [])
     .filter((item) =>
-      item.type === "movie" &&
+      item.type === type &&
       typeof item.name === "string" &&
       item.name.trim().length > 0 &&
       validImdbId(item.imdb_id || item.id || "")
@@ -59,11 +63,20 @@ export async function searchCinemetaMovies(query: string, limit = 12): Promise<C
     .slice(0, Math.max(1, Math.min(limit, 30)));
 }
 
-export async function getCinemetaMovie(imdbId: string): Promise<CinemetaMovie | null> {
+export async function getCinemetaItem(type: CinemetaType, imdbId: string): Promise<CinemetaMovie | null> {
   if (!validImdbId(imdbId)) return null;
-  const url = new URL(BASE_URL + "/meta/movie/" + encodeURIComponent(imdbId) + ".json");
+  const url = new URL(BASE_URL + "/meta/" + type + "/" + encodeURIComponent(imdbId) + ".json");
   const data = await requestJson<CinemetaMetaResponse>(url);
-  const movie = data?.meta;
-  if (!movie || movie.type !== "movie" || !movie.name) return null;
-  return movie;
+  const item = data?.meta;
+  if (!item || item.type !== type || !item.name) return null;
+  return item;
+}
+
+// Kept as wrappers for existing callers and older bookmarked IDs.
+export function searchCinemetaMovies(query: string, limit = 12): Promise<CinemetaMovie[]> {
+  return searchCinemeta("movie", query, limit);
+}
+
+export function getCinemetaMovie(imdbId: string): Promise<CinemetaMovie | null> {
+  return getCinemetaItem("movie", imdbId);
 }
