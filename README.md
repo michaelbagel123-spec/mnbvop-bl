@@ -2,7 +2,6 @@
 
 A dark red-glass movie discovery website built with Next.js. The project is designed around one simple Watch Now flow:
 
-1. Search a connected Jellyfin media library first and play the user's own library files directly in the REDGLASS player using a server-side, range-aware stream proxy.
 2. For catalogue films, look for an exact title and compatible year match in that verified open collection before offering direct playback.
 3. Otherwise, show regional provider listings and a provider link from TMDB so the viewer can continue on an official service.
 4. Never invent, scrape, or silently embed an unlicensed stream.
@@ -16,7 +15,7 @@ A dark red-glass movie discovery website built with Next.js. The project is desi
 - Start: \`npm run dev\`
 - Build: \`npm run build\`
 
-Without a TMDB token, the app still searches a configured Jellyfin library and the Internet Archive.
+Without a TMDB token, the app still searches the Internet Archive.
 
 ## Environment
 
