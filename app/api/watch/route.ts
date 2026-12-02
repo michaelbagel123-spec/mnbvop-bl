@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOpenFilm, searchOpenFilms } from "@/lib/archive";
+import { getCinemetaMovie, validImdbId } from "@/lib/cinemeta";
 import { regionCode, tmdbRequest, TmdbMovie, ProviderRegion } from "@/lib/tmdb";
 import { findCreativeCommonsFilm } from "@/lib/youtube";
 
@@ -19,6 +20,8 @@ function yearsAreCompatible(movieYear: string, archiveYear?: string): boolean {
   return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1;
 }
 
+type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
@@ -27,36 +30,67 @@ export async function GET(request: NextRequest) {
     const identifier = id.slice("archive:".length);
     const film = await getOpenFilm(identifier);
     if (film) return NextResponse.json({ kind: "direct", film });
-    return NextResponse.json({ kind: "alternative", message: "This title is not currently verified for direct playback." });
+    return NextResponse.json({ kind: "alternative", message: "This title is not currently available from the selected movie file." });
   }
 
-  const match = /^tmdb:(\d+)$/.exec(id);
-  if (!match) return NextResponse.json({ kind: "alternative" }, { status: 400 });
+  let title = "";
+  let movieYear = "";
+  let availability: AvailabilityResponse | null = null;
 
-  const movieId = match[1];
-  const [movie, availability] = await Promise.all([
-    tmdbRequest<TmdbMovie>("/movie/" + movieId, { language: "en-US" }),
-    tmdbRequest<{ results?: Record<string, ProviderRegion> }>("/movie/" + movieId + "/watch/providers")
-  ]);
+  const tmdbMatch = /^tmdb:(\d+)$/.exec(id);
+  const cinemetaMatch = /^cinemeta:(tt\d{5,12})$/.exec(id);
 
-  if (!movie?.title) {
-    return NextResponse.json({ kind: "alternative", message: "Viewing options could not be checked right now." });
+  if (tmdbMatch) {
+    const movieId = tmdbMatch[1];
+    const [movie, providerData] = await Promise.all([
+      tmdbRequest<TmdbMovie>("/movie/" + movieId, { language: "en-US" }),
+      tmdbRequest<AvailabilityResponse>("/movie/" + movieId + "/watch/providers")
+    ]);
+
+    if (!movie?.title) {
+      return NextResponse.json({
+        kind: "alternative",
+        message: "Movie details could not be loaded. Configure a TMDB read access token or select the Cinemeta catalogue result."
+      });
+    }
+    title = movie.title;
+    movieYear = movie.release_date?.slice(0, 4) || "";
+    availability = providerData;
+  } else if (cinemetaMatch && validImdbId(cinemetaMatch[1])) {
+    const movie = await getCinemetaMovie(cinemetaMatch[1]);
+    if (!movie?.name) {
+      return NextResponse.json({
+        kind: "alternative",
+        message: "Movie metadata is temporarily unavailable. Please try the search again."
+      });
+    }
+
+    title = movie.name;
+    movieYear = movie.year ? String(movie.year) : movie.released?.slice(0, 4) || "";
+
+    // Cinemeta supplies movie metadata without a key. When a TMDB token is
+    // configured and an external TMDB ID exists, also load provider availability.
+    if (movie.moviedb_id && process.env.TMDB_READ_ACCESS_TOKEN) {
+      availability = await tmdbRequest<AvailabilityResponse>(
+        "/movie/" + movie.moviedb_id + "/watch/providers"
+      );
+    }
+  } else {
+    return NextResponse.json({ kind: "alternative", message: "The movie identifier is not recognized." }, { status: 400 });
   }
 
-  // Only serve an Internet Archive file after confirming both the rights metadata
-  // and a close title/year match. Similar-looking titles are never auto-played.
-  const possibleOpenFilms = await searchOpenFilms(movie.title, 12);
-  const movieYear = movie.release_date?.slice(0, 4) || "";
+  // First playable source: a matching Internet Archive file with recognized
+  // public-domain or compatible Creative Commons rights metadata.
+  const possibleOpenFilms = await searchOpenFilms(title, 12);
   const direct = possibleOpenFilms.find((film) =>
-    normalizeTitle(film.title) === normalizeTitle(movie.title) &&
+    normalizeTitle(film.title) === normalizeTitle(title) &&
     yearsAreCompatible(movieYear, film.year)
   );
-
   if (direct) return NextResponse.json({ kind: "direct", film: direct });
 
-  // Second direct-play path: an embeddable, long-form video that YouTube
-  // currently reports as Creative Commons licensed.
-  const youtubeFilm = await findCreativeCommonsFilm(movie.title, movieYear);
+  // Second playable source: a long-form video that YouTube currently reports as
+  // embeddable and Creative Commons. This uses YouTube's official player.
+  const youtubeFilm = await findCreativeCommonsFilm(title, movieYear);
   if (youtubeFilm) return NextResponse.json({ kind: "youtube", film: youtubeFilm });
 
   const regionProviders = availability?.results?.[region];
@@ -76,13 +110,13 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     kind: "providers",
-    title: movie.title,
+    title,
     region,
     providerPage: regionProviders?.link || null,
     providers,
     message: providers.length
-      ? "Choose a provider to continue. Provider playback takes place on its official service."
-      : "No verified provider listing is available for this title in your region right now."
+      ? "Official viewing options are available for this title in your region."
+      : "This title is in the catalogue, but no direct in-player source or regional provider listing is connected."
   }, {
     headers: { "Cache-Control": "no-store" }
   });
