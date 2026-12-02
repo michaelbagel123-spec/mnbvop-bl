@@ -44,7 +44,8 @@ export async function tmdbRequest<T>(
         Authorization: "Bearer " + token,
         accept: "application/json"
       },
-      next: { revalidate: 1800 }
+      next: { revalidate: 1800 },
+      signal: AbortSignal.timeout(8000)
     });
 
     if (!response.ok) return null;
