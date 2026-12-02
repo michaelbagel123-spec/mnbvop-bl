@@ -91,7 +91,8 @@ export async function getOpenFilm(identifier: string): Promise<OpenFilm | null> 
   try {
     const response = await fetch("https://archive.org/metadata/" + encodeURIComponent(identifier), {
       headers: { accept: "application/json" },
-      cache: "no-store"
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000)
     });
     if (!response.ok) return null;
 
@@ -136,7 +137,11 @@ export async function searchOpenFilms(query: string, limit = 8): Promise<OpenFil
   search.searchParams.set("sort[]", "downloads desc");
 
   try {
-    const response = await fetch(search, { headers: { accept: "application/json" }, cache: "no-store" });
+    const response = await fetch(search, {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000)
+    });
     if (!response.ok) return [];
 
     const payload = (await response.json()) as {
