@@ -107,7 +107,7 @@ export async function GET(request: NextRequest) {
       include_adult: "false",
       language: "en-US",
       region: regionCode(),
-      page: "1
+      page: "1"
     }),
     needsMovies ? searchCinemeta("movie", query, 14) : Promise.resolve([]),
     needsSeries ? searchCinemeta("series", query, 14) : Promise.resolve([]),
