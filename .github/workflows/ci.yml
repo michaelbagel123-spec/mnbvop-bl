@@ -1,4 +1,4 @@
-name: Build and typecheck
+name: ALFAMVIES verification
 
 on:
   push:
