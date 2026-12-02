@@ -31,14 +31,18 @@ function normalize(value: string): string {
 }
 
 function isJapanese(item: SearchItem | CinemetaMovie): boolean {
-  const language = "original_language" in item ? item.original_language : item.language;
-  const countries = "origin_country" in item ? item.origin_country : item.country;
+  const tmdbItem = item as SearchItem;
+  const cinemetaItem = item as CinemetaMovie;
+  const language = typeof tmdbItem.id === "number" ? tmdbItem.original_language : cinemetaItem.language;
+  const countries = typeof tmdbItem.id === "number" ? tmdbItem.origin_country : cinemetaItem.country;
   return language?.toLowerCase() === "ja" ||
     Boolean(countries?.some((country) => /^(jp|jpn|japan)$/i.test(country)));
 }
 
 function isAnimated(item: SearchItem | CinemetaMovie): boolean {
-  const genres = "genre_ids" in item ? item.genre_ids : item.genres;
+  const tmdbItem = item as SearchItem;
+  const cinemetaItem = item as CinemetaMovie;
+  const genres = typeof tmdbItem.id === "number" ? tmdbItem.genre_ids : cinemetaItem.genres;
   return Boolean(genres?.some((genre) =>
     typeof genre === "number" ? genre === 16 : /animation|anime/i.test(genre)
   ));
