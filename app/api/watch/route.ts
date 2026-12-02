@@ -3,6 +3,7 @@ import { getOpenFilm, searchOpenFilms } from "@/lib/archive";
 import { getCinemetaMovie, validImdbId } from "@/lib/cinemeta";
 import { regionCode, tmdbRequest, TmdbMovie, ProviderRegion } from "@/lib/tmdb";
 import { findCreativeCommonsFilm } from "@/lib/youtube";
+import { findVimeoPublicFilm, getVimeoPublicFilm } from "@/lib/vimeo-ott";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,12 @@ type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
+
+  if (id.startsWith("vimeo:")) {
+    const film = await getVimeoPublicFilm(id.slice("vimeo:".length));
+    if (film) return NextResponse.json({ kind: "vimeo", film });
+    return NextResponse.json({ kind: "alternative", message: "This title is no longer available from the connected Vimeo OTT catalogue." });
+  }
 
   if (id.startsWith("archive:")) {
     const identifier = id.slice("archive:".length);
@@ -92,6 +99,9 @@ export async function GET(request: NextRequest) {
   // embeddable and Creative Commons. This uses YouTube's official player.
   const youtubeFilm = await findCreativeCommonsFilm(title, movieYear);
   if (youtubeFilm) return NextResponse.json({ kind: "youtube", film: youtubeFilm });
+
+  const vimeoFilm = await findVimeoPublicFilm(title, movieYear);
+  if (vimeoFilm) return NextResponse.json({ kind: "vimeo", film: vimeoFilm });
 
   const regionProviders = availability?.results?.[region];
   const groups = [
