@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOpenFilm, searchOpenFilms } from "@/lib/archive";
 import { regionCode, tmdbRequest, TmdbMovie, ProviderRegion } from "@/lib/tmdb";
+import { findCreativeCommonsFilm } from "@/lib/youtube";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,11 @@ export async function GET(request: NextRequest) {
   );
 
   if (direct) return NextResponse.json({ kind: "direct", film: direct });
+
+  // Second direct-play path: an embeddable, long-form video that YouTube
+  // currently reports as Creative Commons licensed.
+  const youtubeFilm = await findCreativeCommonsFilm(movie.title, movieYear);
+  if (youtubeFilm) return NextResponse.json({ kind: "youtube", film: youtubeFilm });
 
   const regionProviders = availability?.results?.[region];
   const groups = [
