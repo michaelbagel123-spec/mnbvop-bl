@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
 
   if (direct) return NextResponse.json({ kind: "direct", film: direct });
 
-  const regionProviders = availability?.results?.[region] || availability?.results?.US;
+  const regionProviders = availability?.results?.[region];
   const groups = [
     { label: "Free", items: regionProviders?.free || [] },
     { label: "With ads", items: regionProviders?.ads || [] },
