@@ -87,10 +87,13 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   assert.ok([200, 206].includes(videoResponse.status), "Direct film stream must accept a byte-range or full response");
-  const videoBytes = new Uint8Array(await videoResponse.arrayBuffer());
-  assert.ok(videoBytes.length > 0, "Direct film stream must return video bytes");
   assert.match(videoResponse.headers.get("content-type") || "", /video|octet-stream/i, "Direct stream must return a video-compatible content type");
-  console.log("PASS direct stream delivery: HTTP " + videoResponse.status + ", " + videoBytes.length + " bytes received");
+  const reader = videoResponse.body?.getReader();
+  assert.ok(reader, "Direct stream must have a readable body");
+  const firstChunk = await reader.read();
+  assert.ok(firstChunk.value && firstChunk.value.length > 0, "Direct film stream must return video bytes");
+  await reader.cancel();
+  console.log("PASS direct stream delivery: HTTP " + videoResponse.status + ", " + firstChunk.value.length + " bytes read");
 
   console.log("All REDGLASS smoke tests passed.");
 } catch (error) {
