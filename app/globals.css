@@ -138,3 +138,38 @@ h1 em{font-family:var(--serif);font-weight:500;color:#ff8790;letter-spacing:-.04
 @media(max-width:900px){.hero{grid-template-columns:1fr .8fr;min-height:500px}.hero-art{transform:scale(.82)}.movie-grid,.loading-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.shell{padding:0 19px}.topbar{height:72px}.nav-links{display:none}.status-pill{font-size:7px}.hero{display:block;padding:70px 0 45px;min-height:0}.hero-copy{position:relative;z-index:2}h1{font-size:62px}.hero-subtitle{font-size:13px}.hero-art{height:330px;transform:scale(.78);margin:-7px 0 -12px}.note-top{right:-20px}.trust-row{grid-template-columns:1fr;gap:16px;margin-bottom:52px;padding:21px 0}.trust-row>div,.trust-row>div:first-child,.trust-row>div:last-child{justify-content:flex-start;border:0}.trust-row>div{padding-left:12px}.section-heading h2{font-size:29px}.movie-grid,.loading-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.availability{font-size:6px;left:7px;top:7px}.poster-play{opacity:1;transform:none;width:38px;height:38px;inset:auto 10px 10px auto}.movie-title-row h3{font-size:11px}.movie-info{padding:10px 1px}.movie-info>p{font-size:9px}.watch-button{height:35px;font-size:7px}.footer{padding:18px 0;flex-wrap:wrap;justify-content:space-between}.footer p{order:3;width:100%;margin:0}.footer>span{font-size:6px}.watch-modal{padding:27px 19px}.watch-modal h2{font-size:28px}.provider-list{grid-template-columns:1fr}.license-line{font-size:7px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* ALFAMVIES — Netflix-inspired dark cinema with iOS liquid-glass surfaces */
+:root{--bg:#08090d;--panel:rgba(22,24,32,.58);--line:rgba(255,255,255,.13);--text:#f7f7fa;--muted:#a6a8b2;--red:#e50914;--red-bright:#ff3340;--sans:'DM Sans',Arial,sans-serif}
+body{background:#08090d;color:#f7f7fa}
+.shell{background:radial-gradient(ellipse at 75% 4%,rgba(229,9,20,.19),transparent 34%),linear-gradient(180deg,#101117 0%,#090a0f 52%,#08090d 100%)}
+.topbar{border-bottom-color:rgba(255,255,255,.08)}
+.brand{font-weight:800;letter-spacing:.13em}.brand-mark{height:34px;width:34px;border-radius:11px;color:#fff;font-family:var(--sans);font-weight:800;background:linear-gradient(145deg,#ff3945,#a9000b);box-shadow:0 5px 24px rgba(229,9,20,.32),inset 0 1px rgba(255,255,255,.35)}
+.brand-dot{color:#ff3340}.nav-links{color:#d0d0d6;font-weight:600}
+.status-pill{color:#e3e3e8;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.055);backdrop-filter:blur(18px);border-radius:30px}
+.status-dot,.live-dot{background:#ff3441;box-shadow:0 0 10px #ff3441}
+.hero{min-height:570px}h1{font-family:var(--sans);font-weight:800;letter-spacing:-.065em}h1 em{font-family:var(--sans);font-style:normal;color:#ff4550;font-weight:800}
+.hero-subtitle{color:#c1c2ca}
+.searchbar{height:62px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.085);backdrop-filter:blur(28px) saturate(160%);-webkit-backdrop-filter:blur(28px) saturate(160%);border-radius:15px;box-shadow:0 18px 55px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.12)}
+.searchbar input::placeholder{color:#a1a2ab}.searchbar button,.primary-link{border-radius:10px;background:linear-gradient(135deg,#f52230,#bd000c);font-weight:800;box-shadow:0 7px 25px rgba(229,9,20,.24)}
+.quick-searches button{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.045);backdrop-filter:blur(12px);padding:7px 11px;border-radius:20px}
+.art-frame{border-radius:34px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.025) 46%,rgba(229,9,20,.11));backdrop-filter:blur(25px);box-shadow:0 35px 100px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.24)}
+.art-disc{background:radial-gradient(circle at 35% 30%,#ff6570 0,#e50914 30%,#64000a 72%,#16080b 100%);box-shadow:inset -15px -18px 30px rgba(0,0,0,.4),inset 5px 5px 20px rgba(255,255,255,.25),0 0 80px rgba(229,9,20,.35)}
+.art-disc span{font-family:var(--sans);font-weight:800}
+.floating-note{border:1px solid rgba(255,255,255,.2);background:rgba(27,28,37,.58);backdrop-filter:blur(25px) saturate(160%);box-shadow:0 18px 50px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.12);border-radius:15px}
+.trust-row{border-color:rgba(255,255,255,.1)}.trust-row>div{border-right-color:rgba(255,255,255,.1)}
+.trust-icon{border:1px solid rgba(255,255,255,.15);color:#ff5964;border-radius:12px;background:rgba(255,255,255,.06)}
+.catalogue .eyebrow{color:#ff6b74}.section-heading h2{font-family:var(--sans);font-weight:800;letter-spacing:-.04em}
+.empty-state{border:1px solid rgba(255,255,255,.13);border-radius:20px;background:linear-gradient(130deg,rgba(255,255,255,.075),rgba(255,255,255,.018));backdrop-filter:blur(22px);box-shadow:inset 0 1px rgba(255,255,255,.1)}
+.movie-card{transition:transform .25s}.movie-card:hover{transform:translateY(-5px)}
+.poster{border-radius:13px;border-color:rgba(255,255,255,.13);box-shadow:0 14px 35px rgba(0,0,0,.25)}
+.poster-play{background:rgba(229,9,20,.9);box-shadow:0 8px 30px rgba(229,9,20,.3)}
+.watch-button{border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(255,255,255,.055);backdrop-filter:blur(12px);color:#f3dfe1;font-weight:800}
+.watch-button:hover{background:rgba(229,9,20,.22);border-color:rgba(255,100,110,.55)}
+.footer{border-top-color:rgba(255,255,255,.1)}
+.watch-modal{border:1px solid rgba(255,255,255,.2);border-radius:22px;background:linear-gradient(145deg,rgba(35,36,47,.94),rgba(12,13,19,.97));backdrop-filter:blur(35px) saturate(150%);box-shadow:0 35px 120px rgba(0,0,0,.65),inset 0 1px rgba(255,255,255,.15)}
+.provider-panel{border-color:rgba(255,255,255,.13);background:rgba(255,255,255,.045);backdrop-filter:blur(20px);border-radius:15px}
+.provider-row{border-color:rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.16)}
+@media(max-width:1050px){.movie-grid,.loading-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.movie-grid,.loading-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
