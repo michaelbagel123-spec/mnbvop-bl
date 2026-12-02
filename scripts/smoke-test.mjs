@@ -79,7 +79,7 @@ try {
   assert.equal(archiveWatch.status, 200, "Known archive film must return HTTP 200");
   const archiveBody = await archiveWatch.json();
   assert.equal(archiveBody.kind, "direct", "Known playable archive film must resolve to a direct video");
-  assert.ok(/^https:\\/\\//.test(archiveBody.film.videoUrl), "Direct film must include an HTTPS video URL");
+  assert.equal(new URL(archiveBody.film.videoUrl).protocol, "https:", "Direct film must include an HTTPS video URL");
   console.log("PASS direct playback resolver: Night of the Living Dead resolved to a direct stream");
 
   const videoResponse = await fetch(archiveBody.film.videoUrl, {
