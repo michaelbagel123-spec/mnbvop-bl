@@ -152,12 +152,15 @@ export async function GET(request: NextRequest) {
     });
 
   const cinemetaItems = [
-    ...(needsMovies ? cinemetaMovies.filter((item) =>
-      category === "movie" || includeCinemetaAnimation(item, category)
-    ).map((item) => fromCinemeta(item, "movie")) : []),
+    ...(needsMovies ? cinemetaMovies.filter((item) => {
+      if (category === "movie") return true;
+      if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
+      return false;
+    }).map((item) => fromCinemeta(item, "movie")) : []),
     ...(needsSeries ? cinemetaSeries.filter((item) => {
       if (category === "series") return true;
-      return includeCinemetaAnimation(item, category);
+      if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
+      return false;
     }).map((item) => fromCinemeta(item, "series")) : [])
   ];
 
