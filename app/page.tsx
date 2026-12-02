@@ -167,7 +167,7 @@ export default function Home() {
                 <div className="poster">
                   {movie.poster ? <img src={movie.poster} alt="" loading="lazy" /> : <div className="poster-fallback"><span>✳</span><small>REDGLASS<br />OPEN CINEMA</small></div>}
                   <div className="poster-shade" />
-                  <span className={"availability " + (movie.source === "open" ? "available" : "discoverable")}>{movie.source === "open" ? "● PLAYABLE" : "◌ FIND TO WATCH"}</span>
+                  <span className={"availability " + (movie.source === "open" ? "available" : "discoverable")}>{movie.source === "open" ? "● PLAYABLE" : "◌ WATCH OPTIONS"}</span>
                   <button className="poster-play" onClick={() => void openWatch(movie)} aria-label={"Watch " + movie.title}>▶</button>
                 </div>
                 <div className="movie-info">
