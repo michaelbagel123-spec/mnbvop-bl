@@ -1,19 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchOpenFilms } from "@/lib/archive";
-import { searchCinemetaMovies } from "@/lib/cinemeta";
+import { CinemetaMovie, CinemetaType, searchCinemeta } from "@/lib/cinemeta";
 import { searchVimeoPublicFilms, vimeoOttConfigured } from "@/lib/vimeo-ott";
-import { posterUrl, regionCode, tmdbRequest, TmdbMovie } from "@/lib/tmdb";
+import { posterUrl, regionCode, tmdbRequest } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
 
-function deduplicate<T extends { title: string; year: string }>(items: T[]): T[] {
+type Category = "movie" | "series" | "anime" | "cartoon";
+type MediaType = "movie" | "tv";
+type SearchItem = {
+  id: number;
+  title?: string;
+  name?: string;
+  overview?: string;
+  release_date?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  vote_average?: number;
+  media_type?: MediaType;
+  genre_ids?: number[];
+  original_language?: string;
+  origin_country?: string[];
+};
+
+function normalize(value: string): string {
+  return value.toLocaleLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function isJapanese(item: SearchItem | CinemetaMovie): boolean {
+  const language = "original_language" in item ? item.original_language : item.language;
+  const countries = "origin_country" in item ? item.origin_country : item.country;
+  return language?.toLowerCase() === "ja" ||
+    Boolean(countries?.some((country) => /^(jp|jpn|japan)$/i.test(country)));
+}
+
+function isAnimated(item: SearchItem | CinemetaMovie): boolean {
+  const genres = "genre_ids" in item ? item.genre_ids : item.genres;
+  return Boolean(genres?.some((genre) =>
+    typeof genre === "number" ? genre === 16 : /animation|anime/i.test(genre)
+  ));
+}
+
+function includeInCategory(item: SearchItem, category: Category): boolean {
+  if (category === "movie") return item.media_type === "movie";
+  if (category === "series") return item.media_type === "tv";
+  if (category === "anime") return isAnimated(item) && isJapanese(item);
+  if (category === "cartoon") return isAnimated(item) && !isJapanese(item);
+  return false;
+}
+
+function deduplicate<T extends { title: string; year: string; mediaType: MediaType }>(items: T[]): T[] {
   const seen = new Set<string>();
   const result: T[] = [];
   for (const item of items) {
-    const key = item.title.toLocaleLowerCase().normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim() + "|" + item.year;
+    const key = normalize(item.title) + "|" + item.year + "|" + item.mediaType;
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(item);
@@ -21,54 +64,92 @@ function deduplicate<T extends { title: string; year: string }>(items: T[]): T[]
   return result;
 }
 
+function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
+  const imdbId = item.imdb_id || item.id;
+  const mediaType: MediaType = expectedType === "series" ? "tv" : "movie";
+  return {
+    id: "cinemeta:" + expectedType + ":" + imdbId,
+    source: "catalogue" as const,
+    mediaType,
+    title: item.name || item.title || "",
+    year: item.year ? String(item.year) : item.released?.slice(0, 4) || "",
+    overview: item.description || "Details are available. Tap the title to check in-player playback.",
+    poster: item.poster || null,
+    rating: item.imdbRating
+      ? Number.isFinite(Number(item.imdbRating)) ? Number(item.imdbRating) : null
+      : null
+  };
+}
+
 export async function GET(request: NextRequest) {
   const query = (request.nextUrl.searchParams.get("q") || "").trim().slice(0, 100);
+  const requested = request.nextUrl.searchParams.get("type") || "movie";
+  const category: Category = ["movie", "series", "anime", "cartoon"].includes(requested)
+    ? requested as Category
+    : "movie";
+
   if (!query) {
     return NextResponse.json({
       results: [],
+      category,
       configured: Boolean(process.env.TMDB_READ_ACCESS_TOKEN),
       catalogueSources: ["cinemeta", "internet-archive", ...(vimeoOttConfigured() ? ["vimeo-ott"] : [])]
     });
   }
 
-  const [tmdb, openFilms, cinemetaMovies, vimeoFilms] = await Promise.all([
-    tmdbRequest<{ results?: TmdbMovie[] }>("/search/movie", {
+  const needsMovies = category === "movie" || category === "anime" || category === "cartoon";
+  const needsSeries = category !== "movie";
+  const tmdbPath = category === "movie" ? "/search/movie"
+    : category === "series" ? "/search/tv" : "/search/multi";
+  const [tmdb, cinemetaMovies, cinemetaSeries, openFilms, vimeoFilms] = await Promise.all([
+    tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
       query,
       include_adult: "false",
       language: "en-US",
       region: regionCode(),
-      page: "1"
+      page: "1
     }),
-    searchOpenFilms(query, 8),
-    searchCinemetaMovies(query, 16),
-    searchVimeoPublicFilms(query, 8)
+    needsMovies ? searchCinemeta("movie", query, 14) : Promise.resolve([]),
+    needsSeries ? searchCinemeta("series", query, 14) : Promise.resolve([]),
+    needsMovies ? searchOpenFilms(query, 8) : Promise.resolve([]),
+    category === "movie" ? searchVimeoPublicFilms(query, 8) : Promise.resolve([])
   ]);
 
-  const commercial = (tmdb?.results || []).slice(0, 12).map((movie) => ({
-    id: "tmdb:" + movie.id,
-    source: "catalogue" as const,
-    title: movie.title,
-    year: movie.release_date?.slice(0, 4) || "",
-    overview: movie.overview || "Movie details are available. Choose Watch Now to check playback options.",
-    poster: posterUrl(movie.poster_path),
-    rating: movie.vote_average ? Math.round(movie.vote_average * 10) / 10 : null
-  }));
+  const tmdbItems = (tmdb?.results || [])
+    .filter((item) => category === "movie" || category === "series" || includeInCategory(item, category))
+    .filter((item) => Boolean(item.title || item.name))
+    .map((item) => {
+      const mediaType: MediaType = category === "movie" ? "movie"
+        : category === "series" ? "tv"
+        : item.media_type || "movie";
+      const title = item.title || item.name || "";
+      return {
+        id: "tmdb:" + mediaType + ":" + item.id,
+        source: "catalogue" as const,
+        mediaType,
+        title,
+        year: (item.release_date || item.first_air_date || "").slice(0, 4),
+        overview: item.overview || "Details are available. Tap the title to check in-player playback.",
+        poster: posterUrl(item.poster_path),
+        rating: item.vote_average ? Math.round(item.vote_average * 10) / 10 : null
+      };
+    });
 
-  const cinemeta = cinemetaMovies.map((movie) => ({
-    id: "cinemeta:" + (movie.imdb_id || movie.id),
-    source: "catalogue" as const,
-    title: movie.name || movie.title || "",
-    year: movie.year ? String(movie.year) : movie.released?.slice(0, 4) || "",
-    overview: movie.description || "Movie details are available. Choose Watch Now to check playback options.",
-    poster: movie.poster || null,
-    rating: movie.imdbRating
-      ? Number.isFinite(Number(movie.imdbRating)) ? Number(movie.imdbRating) : null
-      : null
-  }));
+  const cinemetaItems = [
+    ...(needsMovies ? cinemetaMovies.filter((item) =>
+      category === "movie" ||
+      (isAnimated(item) && (category === "cartoon" ? !isJapanese(item) : isJapanese(item)))
+    ).map((item) => fromCinemeta(item, "movie")) : []),
+    ...(needsSeries ? cinemetaSeries.filter((item) => {
+      if (category === "series") return true;
+      return isAnimated(item) && (category === "cartoon" ? !isJapanese(item) : isJapanese(item));
+    }).map((item) => fromCinemeta(item, "series")) : [])
+  ];
 
   const vimeo = vimeoFilms.map((film) => ({
     id: film.id,
     source: "vimeo" as const,
+    mediaType: "movie" as const,
     title: film.title,
     year: film.year,
     overview: film.overview,
@@ -80,6 +161,7 @@ export async function GET(request: NextRequest) {
   const open = openFilms.map((film) => ({
     id: film.id,
     source: "open" as const,
+    mediaType: "movie" as const,
     title: film.title,
     year: film.year || "",
     overview: film.overview,
@@ -88,16 +170,16 @@ export async function GET(request: NextRequest) {
     directAvailable: true
   }));
 
-  // Prefer locally playable archive items, then TMDB records, then Cinemeta.
-  // Cinemeta provides a no-key catalogue fallback when no TMDB token is configured.
-  const results = deduplicate([...vimeo, ...open, ...commercial, ...cinemeta]).slice(0, 24);
+  const results = deduplicate([...vimeo, ...open, ...tmdbItems, ...cinemetaItems]).slice(0, 30);
 
   return NextResponse.json({
     results,
+    category,
     configured: Boolean(process.env.TMDB_READ_ACCESS_TOKEN),
     catalogueSources: [
       ...(tmdb?.results?.length ? ["tmdb"] : []),
-      ...(cinemeta.length ? ["cinemeta"] : []),
+      ...(cinemetaMovies.length ? ["cinemeta-movies"] : []),
+      ...(cinemetaSeries.length ? ["cinemeta-series"] : []),
       ...(open.length ? ["internet-archive"] : []),
       ...(vimeo.length ? ["vimeo-ott"] : [])
     ],
