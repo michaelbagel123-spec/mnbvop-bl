@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import Hls from "hls.js";
+import type Hls from "hls.js";
 
 type Category = "movie" | "series" | "anime" | "cartoon";
 type MediaType = "movie" | "tv";
@@ -202,24 +202,31 @@ export default function Home() {
       void player.play().catch(() => {
         if (active) setPlayerError(true);
       });
-    } else if (Hls.isSupported()) {
-      hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: false,
-        backBufferLength: 90,
-        maxBufferLength: 30
-      });
-      hlsRef.current = hls;
-      hls.on(Hls.Events.MEDIA_ATTACHED, () => hls?.loadSource(watchResult.playlistUrl));
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        if (active) void player.play().catch(() => setPlayerError(true));
-      });
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) fallbackToDirect();
-      });
-      hls.attachMedia(player);
     } else {
-      fallbackToDirect();
+      // HLS.js touches browser media APIs; load it only after the client effect runs
+      // so Next.js server rendering never evaluates browser-only code.
+      void import("hls.js").then(({ default: HlsModule }) => {
+        if (!active) return;
+        if (!HlsModule.isSupported()) {
+          fallbackToDirect();
+          return;
+        }
+        hls = new HlsModule({
+          enableWorker: true,
+          lowLatencyMode: false,
+          backBufferLength: 90,
+          maxBufferLength: 30
+        });
+        hlsRef.current = hls;
+        hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(watchResult.playlistUrl));
+        hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
+          if (active) void player.play().catch(() => setPlayerError(true));
+        });
+        hls.on(HlsModule.Events.ERROR, (_event, data) => {
+          if (data.fatal) fallbackToDirect();
+        });
+        hls.attachMedia(player);
+      }).catch(fallbackToDirect);
     }
 
     return () => {
