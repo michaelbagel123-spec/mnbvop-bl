@@ -158,8 +158,7 @@ async function verifyBrowserPlayback() {
     let cardFound = false;
     for (let attempt = 0; attempt < 90; attempt += 1) {
       cardFound = await script(
-        "return [...document.querySelectorAll('.title-card')].some(card => " +
-        "card.innerText.toLowerCase().includes('night of the living dead'));"
+        "return Boolean(document.querySelector('[data-media-id=\\\"archive:NightOfTheLivingDead1968-Restored\\\"]'));"
       );
       if (cardFound) break;
       await delay(1000);
@@ -167,8 +166,7 @@ async function verifyBrowserPlayback() {
     assert.ok(cardFound, "Chrome search must display Night of the Living Dead");
 
     const clicked = await script(
-      "const card=[...document.querySelectorAll('.title-card')].find(item => " +
-      "item.innerText.toLowerCase().includes('night of the living dead'));" +
+      "const card=document.querySelector('[data-media-id=\\\"archive:NightOfTheLivingDead1968-Restored\\\"]');" +
       "if (!card) return false; card.click(); return true;"
     );
     assert.equal(clicked, true, "Chrome must click the real search result card");
