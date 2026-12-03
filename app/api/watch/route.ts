@@ -4,6 +4,7 @@ import { CinemetaType, getCinemetaItem, validImdbId } from "@/lib/cinemeta";
 import { regionCode, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { findCreativeCommonsFilm } from "@/lib/youtube";
 import { findVimeoPublicFilm, getVimeoPublicFilm } from "@/lib/vimeo-ott";
+import { createRivuletSession } from "@/lib/rivulet";
 
 export const dynamic = "force-dynamic";
 
@@ -109,7 +110,21 @@ export async function GET(request: NextRequest) {
       normalizeTitle(film.title) === normalizeTitle(title) &&
       yearsAreCompatible(mediaYear, film.year)
     );
-    if (direct) return NextResponse.json({ kind: "direct", film: direct });
+    if (direct) {
+      // The Archive item has already passed ALFAMVIES' title/year and licence checks.
+      // Rivulet transcodes that exact verified URL to browser-friendly HLS. If the
+      // local engine is unavailable, the original checked MP4 remains the fallback.
+      const session = await createRivuletSession(direct.videoUrl);
+      if (session) {
+        return NextResponse.json({
+          kind: "hls",
+          film: direct,
+          session,
+          playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(identifier)}`
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
+      return NextResponse.json({ kind: "direct", film: direct });
+    }
 
     const youtubeFilm = await findCreativeCommonsFilm(title, mediaYear);
     if (youtubeFilm) return NextResponse.json({ kind: "youtube", film: youtubeFilm });
