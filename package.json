@@ -3,16 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "bash scripts/launch-local.sh dev",
     "build": "next build",
-    "start": "next start",
+    "start": "bash scripts/launch-local.sh start",
     "typecheck": "tsc --noEmit",
-    "smoke": "node scripts/smoke-test.mjs"
+    "smoke": "node scripts/smoke-test.mjs",
+    "dev:next": "next dev",
+    "start:next": "next start"
   },
   "dependencies": {
     "next": "^16.4.6",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "hls.js": "^1.7.4"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",

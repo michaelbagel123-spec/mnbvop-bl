@@ -25,7 +25,9 @@ Anime and cartoon categories use animation genre and Japanese-origin metadata wh
 
 A title is only marked as a known playable source when the search result comes from a connected playable catalogue (currently verified Internet Archive or public Vimeo OTT item). Other catalogue results are checked when the viewer selects them.
 
-For a movie, the resolver checks title/year-matched, rights-verified Internet Archive files, eligible YouTube Creative Commons uploads, and connected Vimeo OTT public videos. For series, ALFAMVIES does not mistake a trailer, clip, or arbitrary episode for a complete show. A contracted season/episode playback catalogue is required for direct TV playback.
+For a movie, the resolver checks title/year-matched, rights-verified Internet Archive files, eligible YouTube Creative Commons uploads, and connected Vimeo OTT public videos. For verified Internet Archive files, ALFAMVIES registers the exact HTTPS media URL with Rivulet and serves its HLS output through a same-origin route. HLS.js plays that output in Chromium/Firefox; browsers with native HLS use their native player. If Rivulet is unavailable or HLS playback fails, the player falls back to the original verified media file. Rivulet sessions are deleted when the player closes and also expire server-side.
+
+For series, ALFAMVIES does not mistake a trailer, clip, or arbitrary episode for a complete show. A contracted season/episode playback catalogue is required for direct TV playback.
 
 If no direct in-player source exists, the player shows that status and, when available, official regional provider options. It does not claim that a metadata record is a stream.
 
@@ -35,9 +37,11 @@ If no direct in-player source exists, the player shows that status and, when ava
 
 - Node.js 20.9 or newer
 - `npm install`
-- Copy `.env.example` to `.env.local`
-- Add optional provider keys
 - `npm run dev`
+
+On Linux Mint, the launcher automatically downloads the pinned Rivulet Engine release into your user cache and starts it on loopback. It also installs FFmpeg/ffprobe with apt when they are missing (sudo permission is required for that one-time system-package install). The engine is not exposed to the LAN. No Comet, MediaFusion, TMDB or streaming-provider account is required for the open-media playback path.
+
+For a deployed server, run Rivulet beside the Next.js app and set `RIVULET_BASE_URL` if it is not listening at `http://127.0.0.1:11470`. Keep Rivulet bound to loopback or a private server network; its engine API is designed as a trusted local service, not a public unauthenticated endpoint.
 
 Verify with:
 
@@ -54,6 +58,7 @@ npm run smoke
 - `YOUTUBE_API_KEY` — server-only YouTube Data API v3 key.
 - `YOUTUBE_TRUSTED_CHANNEL_IDS` — optional comma-separated YouTube channel ID allowlist.
 - `STREAMING_REGION` — two-letter country code for provider availability; defaults to `IT`.
+- `RIVULET_BASE_URL` — optional private/loopback Rivulet URL; defaults to `http://127.0.0.1:11470`.
 
 ## API routes
 
