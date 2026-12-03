@@ -62,6 +62,176 @@ async function verifyRivuletPlayback(playlistPath) {
   await reader.cancel();
   return { segmentBytes: firstChunk.value.length, contentType: segmentResponse.headers.get("content-type") };
 }
+
+async function verifyBrowserPlayback() {
+  const driverDir = process.env.CHROMEWEBDRIVER;
+  if (process.env.CI !== "true" || !driverDir) {
+    console.log("SKIP browser decode test: ChromeDriver is not available in this environment");
+    return;
+  }
+
+  const driverBin = driverDir.endsWith("chromedriver")
+    ? driverDir
+    : driverDir.replace(/\/$/, "") + "/chromedriver";
+  const driverPort = Number(process.env.CHROMEDRIVER_PORT || 9515);
+  const driverBase = "http://127.0.0.1:" + driverPort;
+  const driver = spawn(driverBin, ["--port=" + driverPort, "--allowed-ips=127.0.0.1"], {
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  let driverOutput = "";
+  driver.stdout.on("data", (chunk) => { driverOutput += chunk.toString(); });
+  driver.stderr.on("data", (chunk) => { driverOutput += chunk.toString(); });
+  let sessionId = null;
+
+  async function wd(path, method = "GET", payload) {
+    const response = await fetch(driverBase + path, {
+      method,
+      headers: payload === undefined ? undefined : { "content-type": "application/json" },
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+      signal: AbortSignal.timeout(20000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.value?.error) {
+      throw new Error("ChromeDriver " + method + " " + path + " failed: " +
+        JSON.stringify(data).slice(0, 1200) + "\n" + driverOutput.slice(-2500));
+    }
+    return data.value;
+  }
+
+  async function script(source, args = []) {
+    return wd("/session/" + sessionId + "/execute/sync", "POST", { script: source, args });
+  }
+
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if (driver.exitCode !== null) throw new Error("ChromeDriver exited early:\n" + driverOutput);
+      try {
+        const status = await wd("/status");
+        if (status?.ready) { ready = true; break; }
+      } catch {
+        // ChromeDriver is still starting.
+      }
+      await delay(250);
+    }
+    assert.ok(ready, "ChromeDriver must become ready");
+
+    const created = await wd("/session", "POST", {
+      capabilities: {
+        alwaysMatch: {
+          browserName: "chrome",
+          "goog:chromeOptions": {
+            args: [
+              "--headless=new",
+              "--no-sandbox",
+              "--disable-dev-shm-usage",
+              "--disable-gpu",
+              "--autoplay-policy=no-user-gesture-required",
+              "--window-size=1440,1080"
+            ]
+          }
+        }
+      }
+    });
+    sessionId = created.sessionId;
+    assert.ok(sessionId, "ChromeDriver must create a browser session");
+
+    await wd("/session/" + sessionId + "/url", "POST", { url: origin });
+    const input = await wd("/session/" + sessionId + "/element", "POST", {
+      using: "css selector",
+      value: 'input[aria-label="Search Movies"]'
+    });
+    const inputId = input["element-6066-11e4-a52e-4f735466cecf"];
+    assert.ok(inputId, "Movie search input must be present in Chrome");
+    await wd("/session/" + sessionId + "/element/" + inputId + "/value", "POST", {
+      text: "Night of the Living Dead",
+      value: Array.from("Night of the Living Dead")
+    });
+
+    const searchButton = await wd("/session/" + sessionId + "/element", "POST", {
+      using: "css selector",
+      value: ".searchbar button"
+    });
+    const searchButtonId = searchButton["element-6066-11e4-a52e-4f735466cecf"];
+    await wd("/session/" + sessionId + "/element/" + searchButtonId + "/click", "POST", {});
+
+    let cardFound = false;
+    for (let attempt = 0; attempt < 90; attempt += 1) {
+      cardFound = await script(
+        "return [...document.querySelectorAll('.title-card')].some(card => " +
+        "card.innerText.toLowerCase().includes('night of the living dead'));"
+      );
+      if (cardFound) break;
+      await delay(1000);
+    }
+    assert.ok(cardFound, "Chrome search must display Night of the Living Dead");
+
+    const clicked = await script(
+      "const card=[...document.querySelectorAll('.title-card')].find(item => " +
+      "item.innerText.toLowerCase().includes('night of the living dead'));" +
+      "if (!card) return false; card.click(); return true;"
+    );
+    assert.equal(clicked, true, "Chrome must click the real search result card");
+
+    let playback = null;
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      playback = await script(
+        "const v=document.querySelector('video.video-element');" +
+        "const resources=performance.getEntriesByType('resource').map(e=>e.name)" +
+        ".filter(name=>name.includes('/api/rivulet/'));" +
+        "return {" +
+        "exists:!!v,readyState:v?.readyState??0,currentTime:v?.currentTime??0," +
+        "paused:v?.paused??true,videoWidth:v?.videoWidth??0,videoHeight:v?.videoHeight??0," +
+        "errorCode:v?.error?.code??null,caption:document.querySelector('.source-caption')?.innerText??''," +
+        "playerError:document.querySelector('.player-error')?.innerText??''," +
+        "hlsRequests:resources.slice(-40)" +
+        "};"
+      );
+      const hasPlaylist = playback.hlsRequests.some(url => /\.m3u8(?:[?#]|$)/i.test(url));
+      const hasSegment = playback.hlsRequests.some(url => /\.(?:ts|m4s|mp4)(?:[?#]|$)/i.test(url));
+      if (
+        playback.exists &&
+        playback.readyState >= 2 &&
+        playback.currentTime >= 1 &&
+        playback.videoWidth > 0 &&
+        !playback.paused &&
+        hasPlaylist &&
+        hasSegment
+      ) break;
+      await delay(1000);
+    }
+
+    assert.ok(playback?.exists, "Chrome must render the ALFAMVIES video element");
+    assert.ok(playback.hlsRequests.some(url => /\.m3u8(?:[?#]|$)/i.test(url)),
+      "Chrome must request the same-origin Rivulet HLS playlist");
+    assert.ok(playback.hlsRequests.some(url => /\.(?:ts|m4s|mp4)(?:[?#]|$)/i.test(url)),
+      "Chrome must request actual Rivulet media segments");
+    assert.ok(playback.readyState >= 2, "Chrome video must reach HAVE_CURRENT_DATA or better");
+    assert.ok(playback.currentTime >= 1, "Chrome video playback time must advance by at least one second");
+    assert.ok(playback.videoWidth > 0, "Chrome must decode non-zero video dimensions");
+    assert.equal(playback.paused, false, "Chrome video must be actively playing");
+    assert.match(playback.caption, /RIVULET HLS TRANSCODE/i,
+      "ALFAMVIES player must identify the Rivulet HLS playback path");
+    assert.equal(playback.playerError, "", "The ALFAMVIES player must not display a playback error");
+    console.log(
+      "PASS browser decode: Chrome played Night of the Living Dead via Rivulet HLS; " +
+      playback.videoWidth + "x" + playback.videoHeight +
+      ", currentTime=" + playback.currentTime.toFixed(2) + "s, " +
+      playback.hlsRequests.length + " HLS requests"
+    );
+  } finally {
+    if (sessionId) {
+      await wd("/session/" + sessionId, "DELETE").catch(() => undefined);
+    }
+    driver.kill("SIGTERM");
+    await Promise.race([
+      new Promise((resolve) => driver.once("exit", resolve)),
+      delay(3000)
+    ]);
+    if (driver.exitCode === null) driver.kill("SIGKILL");
+  }
+}
+
 async function waitForServer() {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     if (server.exitCode !== null) {
@@ -183,6 +353,8 @@ try {
   console.log("PASS playback validation: malformed IDs return HTTP 400");
 
 
+
+  await verifyBrowserPlayback();
 
   console.log("All ALFAMVIES smoke tests passed. Commercial playback is counted only when a direct player source is actually returned.");
 } catch (error) {
