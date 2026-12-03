@@ -84,6 +84,7 @@ export default function Home() {
   const [watchResult, setWatchResult] = useState<WatchResult | null>(null);
   const [watchLoading, setWatchLoading] = useState(false);
   const [playerError, setPlayerError] = useState(false);
+  const [hlsError, setHlsError] = useState("");
   const [muted, setMuted] = useState(true);
   const [searchError, setSearchError] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -130,6 +131,7 @@ export default function Home() {
     setWatchResult(null);
     setWatchLoading(true);
     setPlayerError(false);
+    setHlsError("");
     setMuted(true);
 
     try {
@@ -158,6 +160,7 @@ export default function Home() {
     setWatchResult(null);
     setWatchLoading(false);
     setPlayerError(false);
+    setHlsError("");
   }
 
   useEffect(() => {
@@ -190,44 +193,70 @@ export default function Home() {
       return () => { active = false; destroyHls(); };
     }
 
-    const fallbackToDirect = () => {
+    const fallbackToDirect = (reason = "") => {
       if (!active) return;
+      if (reason) setHlsError(reason);
       destroyHls();
       setWatchResult({ kind: "direct", film: watchResult.film });
     };
 
-    if (player.canPlayType("application/vnd.apple.mpegurl")) {
+    const playNativeHls = () => {
       player.src = watchResult.playlistUrl;
       player.load();
-      void player.play().catch(() => {
-        if (active) setPlayerError(true);
-      });
-    } else {
-      // HLS.js touches browser media APIs; load it only after the client effect runs
-      // so Next.js server rendering never evaluates browser-only code.
-      void import("hls.js").then(({ default: HlsModule }) => {
-        if (!active) return;
-        if (!HlsModule.isSupported()) {
-          fallbackToDirect();
-          return;
+      void player.play().catch((error) => {
+        if (active) {
+          setHlsError("Native HLS play() rejected: " + String(error));
+          setPlayerError(true);
         }
-        hls = new HlsModule({
-          enableWorker: true,
-          lowLatencyMode: false,
-          backBufferLength: 90,
-          maxBufferLength: 30
+      });
+    };
+
+    // Prefer HLS.js whenever MediaSource is supported (Chromium/Firefox). Some
+    // Chromium builds report a non-empty canPlayType for HLS while not completing
+    // native HLS segment playback. Safari uses its native HLS implementation.
+    void import("hls.js").then(({ default: HlsModule }) => {
+      if (!active) return;
+      if (!HlsModule.isSupported()) {
+        if (player.canPlayType("application/vnd.apple.mpegurl")) {
+          playNativeHls();
+        } else {
+          fallbackToDirect("Neither HLS.js nor native HLS is supported by this browser");
+        }
+        return;
+      }
+
+      hls = new HlsModule({
+        enableWorker: true,
+        lowLatencyMode: false,
+        backBufferLength: 90,
+        maxBufferLength: 30,
+        debug: false
+      });
+      hlsRef.current = hls;
+      hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(watchResult.playlistUrl));
+      hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
+        if (active) void player.play().catch((error) => setHlsError("HLS.js play() rejected: " + String(error)));
+      });
+      hls.on(HlsModule.Events.ERROR, (_event, data) => {
+        const responseCode = data.response?.code;
+        const reason = JSON.stringify({
+          type: data.type,
+          details: data.details,
+          fatal: data.fatal,
+          responseCode,
+          url: data.frag?.url || data.url || ""
         });
-        hlsRef.current = hls;
-        hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(watchResult.playlistUrl));
-        hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
-          if (active) void player.play().catch(() => setPlayerError(true));
-        });
-        hls.on(HlsModule.Events.ERROR, (_event, data) => {
-          if (data.fatal) fallbackToDirect();
-        });
-        hls.attachMedia(player);
-      }).catch(fallbackToDirect);
-    }
+        setHlsError(reason);
+        if (data.fatal) fallbackToDirect(reason);
+      });
+      hls.attachMedia(player);
+    }).catch((error) => {
+      if (player.canPlayType("application/vnd.apple.mpegurl")) {
+        playNativeHls();
+      } else {
+        fallbackToDirect("HLS.js failed to load: " + String(error));
+      }
+    });
 
     return () => {
       active = false;
@@ -440,7 +469,7 @@ export default function Home() {
 
       {watching && (
         <div className="player-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
-          <section className="player-window" role="dialog" aria-modal="true" aria-labelledby="player-title">
+          <section className="player-window" data-hls-error={hlsError} role="dialog" aria-modal="true" aria-labelledby="player-title">
             <div className="player-topbar">
               <div className="player-brand"><span className="player-brand-mark">A</span><span>ALFAMVIES</span><i /> NOW PLAYING</div>
               <button className="player-close" type="button" onClick={closeWatch} aria-label="Close player">×</button>
@@ -471,6 +500,7 @@ export default function Home() {
                   muted={muted}
                   onError={() => {
                     if (watchResult.kind === "hls") {
+                      setHlsError("Video element error while loading HLS: " + String(videoRef.current?.error?.code || "unknown"));
                       hlsRef.current?.destroy();
                       hlsRef.current = null;
                       setWatchResult({ kind: "direct", film: watchResult.film });
