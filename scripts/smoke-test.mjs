@@ -22,9 +22,30 @@ async function request(path, timeoutMs = 25000) {
   return fetch(origin + path, { signal: AbortSignal.timeout(timeoutMs) });
 }
 
+async function fetchWithRetry(url, options = {}, attempts = 5) {
+  let lastFailure = "no response";
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetch(url, options);
+      if (response.ok) return response;
+      const body = await response.clone().text().catch(() => "");
+      lastFailure = "HTTP " + response.status + " " + body.slice(0, 400);
+      await response.body?.cancel().catch(() => undefined);
+      if (![404, 408, 425, 429, 500, 502, 503, 504].includes(response.status)) {
+        throw new Error("Non-retryable response from " + url + ": " + lastFailure);
+      }
+    } catch (error) {
+      lastFailure = error instanceof Error ? error.message : String(error);
+      if (lastFailure.startsWith("Non-retryable response")) throw error;
+    }
+    if (attempt + 1 < attempts) await delay(750 * (attempt + 1));
+  }
+  throw new Error("Request failed after " + attempts + " attempts: " + url + " (" + lastFailure + ")");
+}
+
 async function verifyRivuletPlayback(playlistPath) {
   const masterUrl = new URL(playlistPath, origin);
-  const masterResponse = await fetch(masterUrl, { signal: AbortSignal.timeout(180000) });
+  const masterResponse = await fetchWithRetry(masterUrl, { signal: AbortSignal.timeout(180000) });
   assert.equal(masterResponse.status, 200, "ALFAMVIES HLS master playlist must return HTTP 200");
   const masterText = await masterResponse.text();
   assert.match(masterText, /^#EXTM3U/m, "Rivulet must return a real HLS playlist");
@@ -37,7 +58,7 @@ async function verifyRivuletPlayback(playlistPath) {
 
   if (firstVariant) {
     mediaUrl = new URL(firstVariant, masterUrl);
-    const mediaResponse = await fetch(mediaUrl, { signal: AbortSignal.timeout(180000) });
+    const mediaResponse = await fetchWithRetry(mediaUrl, { signal: AbortSignal.timeout(180000) });
     assert.equal(mediaResponse.status, 200, "Rivulet media playlist must return HTTP 200");
     mediaText = await mediaResponse.text();
     assert.match(mediaText, /^#EXTM3U/m, "Rivulet media playlist must be valid HLS");
@@ -48,7 +69,7 @@ async function verifyRivuletPlayback(playlistPath) {
     .find((line) => line && !line.startsWith("#") && /\.(?:ts|m4s|mp4)(?:[?#]|$)/i.test(line));
   assert.ok(segmentRef, "HLS media playlist must reference an actual media segment");
 
-  const segmentResponse = await fetch(new URL(segmentRef, mediaUrl), {
+  const segmentResponse = await fetchWithRetry(new URL(segmentRef, mediaUrl), {
     signal: AbortSignal.timeout(180000)
   });
   assert.ok([200, 206].includes(segmentResponse.status), "Rivulet must serve an HLS segment");
