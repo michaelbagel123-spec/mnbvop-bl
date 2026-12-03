@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import Hls from "hls.js";
 
 type Category = "movie" | "series" | "anime" | "cartoon";
 type MediaType = "movie" | "tv";
@@ -49,6 +50,7 @@ type YouTubeFilm = {
 type Provider = { id: number; name: string; logo: string | null; type: string };
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
+  | { kind: "hls"; film: OpenFilm; session: string; playlistUrl: string }
   | { kind: "youtube"; film: YouTubeFilm }
   | { kind: "vimeo"; film: VimeoFilm }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
@@ -85,6 +87,7 @@ export default function Home() {
   const [muted, setMuted] = useState(true);
   const [searchError, setSearchError] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
+  const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -158,16 +161,75 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (watchResult?.kind !== "direct" || !videoRef.current) return;
+    if (
+      (watchResult?.kind !== "direct" && watchResult?.kind !== "hls") ||
+      !videoRef.current
+    ) return;
+
     const player = videoRef.current;
+    let active = true;
+    let hls: Hls | null = null;
     player.muted = true;
     setMuted(true);
-    player.load();
-    // Muted autoplay is the browser-compatible fallback after the user chose a title.
-    const playAttempt = player.play();
-    if (playAttempt) {
-      playAttempt.catch(() => setPlayerError(true));
+    setPlayerError(false);
+
+    const destroyHls = () => {
+      if (hls) {
+        hls.destroy();
+        if (hlsRef.current === hls) hlsRef.current = null;
+        hls = null;
+      }
+    };
+
+    if (watchResult.kind === "direct") {
+      player.load();
+      // Muted autoplay is the browser-compatible fallback after the user chose a title.
+      void player.play().catch(() => {
+        if (active) setPlayerError(true);
+      });
+      return () => { active = false; destroyHls(); };
     }
+
+    const fallbackToDirect = () => {
+      if (!active) return;
+      destroyHls();
+      setWatchResult({ kind: "direct", film: watchResult.film });
+    };
+
+    if (player.canPlayType("application/vnd.apple.mpegurl")) {
+      player.src = watchResult.playlistUrl;
+      player.load();
+      void player.play().catch(() => {
+        if (active) setPlayerError(true);
+      });
+    } else if (Hls.isSupported()) {
+      hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        backBufferLength: 90,
+        maxBufferLength: 30
+      });
+      hlsRef.current = hls;
+      hls.on(Hls.Events.MEDIA_ATTACHED, () => hls?.loadSource(watchResult.playlistUrl));
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (active) void player.play().catch(() => setPlayerError(true));
+      });
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal) fallbackToDirect();
+      });
+      hls.attachMedia(player);
+    } else {
+      fallbackToDirect();
+    }
+
+    return () => {
+      active = false;
+      destroyHls();
+      void fetch(`/api/rivulet/${watchResult.session}`, {
+        method: "DELETE",
+        keepalive: true
+      }).catch(() => undefined);
+    };
   }, [watchResult]);
 
   useEffect(() => {
@@ -388,22 +450,32 @@ export default function Home() {
               </div>
             )}
 
-            {!watchLoading && watchResult?.kind === "direct" && (
+            {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && (
               <div className="player-stage">
                 <video
                   ref={videoRef}
                   className="video-element"
-                  src={watchResult.film.videoUrl}
+                  src={watchResult.kind === "direct" ? watchResult.film.videoUrl : undefined}
                   controls
                   playsInline
                   preload="auto"
                   autoPlay
                   muted={muted}
-                  onError={() => setPlayerError(true)}
+                  onError={() => {
+                    if (watchResult.kind === "hls") {
+                      hlsRef.current?.destroy();
+                      hlsRef.current = null;
+                      setWatchResult({ kind: "direct", film: watchResult.film });
+                    } else {
+                      setPlayerError(true);
+                    }
+                  }}
                 />
-                {playerError && <div className="player-error" role="alert">This source responded, but this browser could not play the video format.</div>}
+                {playerError && <div className="player-error" role="alert">Playback could not start from this source.</div>}
                 {muted && !playerError && <button className="sound-toggle" type="button" onClick={enableSound}>ENABLE SOUND</button>}
-                <div className="source-caption"><span className="pulse-dot" /> VERIFIED {watchResult.film.licenseName.toUpperCase()} <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENSE DETAILS ↗</a></div>
+                {watchResult.kind === "hls"
+                  ? <div className="source-caption"><span className="pulse-dot" /> VERIFIED OPEN-LICENSE SOURCE · RIVULET HLS TRANSCODE</div>
+                  : <div className="source-caption"><span className="pulse-dot" /> VERIFIED {watchResult.film.licenseName.toUpperCase()} <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENSE DETAILS ↗</a></div>}
               </div>
             )}
 
