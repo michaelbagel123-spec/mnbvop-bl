@@ -45,7 +45,18 @@ export async function GET(request: NextRequest) {
   if (id.startsWith("archive:")) {
     const identifier = id.slice("archive:".length);
     const film = await getOpenFilm(identifier);
-    if (film) return NextResponse.json({ kind: "direct", film });
+    if (film) {
+      const session = await createRivuletSession(film.videoUrl);
+      if (session) {
+        return NextResponse.json({
+          kind: "hls",
+          film,
+          session,
+          playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(identifier)}`
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
+      return NextResponse.json({ kind: "direct", film });
+    }
     return NextResponse.json({ kind: "alternative", message: "This title is no longer available as a verified open-license video." });
   }
 
