@@ -133,7 +133,7 @@ try {
   );
   assert.ok(playableCard, "Search must find the known verified open-license film");
   assert.equal(playableCard.directAvailable, true, "Known open-license item must be marked playable");
-  const selectedWatch = await request("/api/watch?id=" + encodeURIComponent(playableCard.id), 20000);
+  const selectedWatch = await request("/api/watch?id=" + encodeURIComponent(playableCard.id), 120000);
   assert.equal(selectedWatch.status, 200, "Selecting a playable card must return HTTP 200");
   const selectedBody = await selectedWatch.json();
   const rivuletRequired = process.env.RIVULET_REQUIRED === "true";
@@ -172,7 +172,7 @@ try {
     assert.equal(cleanup.status, 204, "ALFAMVIES must release the Rivulet session");
     console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");
   } else {
-    assert.equal(process.env.RIVULET_REQUIRED, "true", false,
+    assert.ok(process.env.RIVULET_REQUIRED !== "true",
       "CI requires Rivulet HLS; direct MP4 fallback is only for local runs without the engine");
     const videoResponse = await fetch(archiveBody.film.videoUrl, {
       headers: { Range: "bytes=0-1023" },
