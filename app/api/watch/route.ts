@@ -131,7 +131,7 @@ export async function GET(request: NextRequest) {
           kind: "hls",
           film: direct,
           session,
-          playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(identifier)}`
+          playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(direct.archiveId)}`
         }, { headers: { "Cache-Control": "no-store" } });
       }
       return NextResponse.json({ kind: "direct", film: direct });
