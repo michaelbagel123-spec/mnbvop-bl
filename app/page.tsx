@@ -393,6 +393,7 @@ export default function Home() {
             {items.map((item) => (
               <article
                 className="title-card"
+                data-media-id={item.id}
                 key={item.id}
                 role="button"
                 tabIndex={0}
