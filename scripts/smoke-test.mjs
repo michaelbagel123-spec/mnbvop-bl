@@ -199,6 +199,7 @@ async function verifyBrowserPlayback() {
       await delay(1000);
     }
 
+    console.log("Chrome playback diagnostics:", JSON.stringify(playback));
     assert.ok(playback?.exists, "Chrome must render the ALFAMVIES video element");
     assert.ok(playback.hlsRequests.some(url => /\.m3u8(?:[?#]|$)/i.test(url)),
       "Chrome must request the same-origin Rivulet HLS playlist");
