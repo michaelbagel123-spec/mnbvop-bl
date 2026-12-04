@@ -151,14 +151,14 @@ async function verifyFullLengthPlayback(playlistPath, minimumSeconds = 5400) {
   ]);
 
   function timeToSeconds(value) {
-    const match = /^(\\d+):(\\d{2}):(\\d{2}(?:\\.\\d+)?)$/.exec(value);
+    const match = /^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/.exec(value);
     if (!match) return null;
     return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
   }
 
   let decodedSeconds = 0;
   let finalFrameCount = 0;
-  for (const line of decoded.stdout.split(/\\r?\\n/)) {
+  for (const line of decoded.stdout.split(/\r?\n/)) {
     if (line.startsWith("out_time=")) {
       decodedSeconds = Math.max(decodedSeconds, timeToSeconds(line.slice("out_time=".length)) || 0);
     } else if (line.startsWith("frame=")) {
