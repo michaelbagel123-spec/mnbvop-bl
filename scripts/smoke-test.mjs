@@ -84,6 +84,99 @@ async function verifyRivuletPlayback(playlistPath) {
   return { segmentBytes: firstChunk.value.length, contentType: segmentResponse.headers.get("content-type") };
 }
 
+async function verifyFullLengthPlayback(playlistPath, minimumSeconds = 5400) {
+  const playlistUrl = new URL(playlistPath, origin).toString();
+
+  function runMediaTool(command, args, timeoutMs = 20 * 60 * 1000) {
+    return new Promise((resolve, reject) => {
+      const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+      let stdout = "";
+      let stderr = "";
+      let timedOut = false;
+
+      child.stdout.on("data", (chunk) => { stdout += chunk.toString(); });
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk.toString();
+        if (stderr.length > 20000) stderr = stderr.slice(-20000);
+      });
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        child.kill("SIGKILL");
+      }, timeoutMs);
+
+      child.once("error", (error) => {
+        clearTimeout(timeout);
+        reject(new Error(command + " could not start: " + error.message));
+      });
+      child.once("close", (code) => {
+        clearTimeout(timeout);
+        if (timedOut) {
+          reject(new Error(command + " exceeded the " + Math.round(timeoutMs / 60000) + "-minute full-film verification limit"));
+        } else if (code !== 0) {
+          reject(new Error(command + " exited with code " + code + ": " + stderr.slice(-5000)));
+        } else {
+          resolve({ stdout, stderr });
+        }
+      });
+    });
+  }
+
+  const probe = await runMediaTool("ffprobe", [
+    "-v", "error",
+    "-show_entries", "format=duration",
+    "-of", "default=noprint_wrappers=1:nokey=1",
+    playlistUrl
+  ]);
+  const durationSeconds = Number(probe.stdout.trim());
+  assert.ok(Number.isFinite(durationSeconds), "FFprobe must read a finite full-film duration from the ALFAMVIES HLS playlist");
+  assert.ok(
+    durationSeconds >= minimumSeconds,
+    "The verified feature film must be at least " + minimumSeconds + " seconds; FFprobe reported " + durationSeconds
+  );
+
+  // Decode every video frame and available audio packet through ALFAMVIES' own
+  // same-origin HLS route. Exit success alone is not enough: final out_time must
+  // reach the probed end of the feature, not just its opening segment.
+  const decoded = await runMediaTool("ffmpeg", [
+    "-nostdin",
+    "-hide_banner",
+    "-loglevel", "error",
+    "-stats_period", "5",
+    "-progress", "pipe:1",
+    "-i", playlistUrl,
+    "-map", "0:v:0",
+    "-map", "0:a?",
+    "-f", "null",
+    "-"
+  ]);
+
+  function timeToSeconds(value) {
+    const match = /^(\\d+):(\\d{2}):(\\d{2}(?:\\.\\d+)?)$/.exec(value);
+    if (!match) return null;
+    return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+  }
+
+  let decodedSeconds = 0;
+  let finalFrameCount = 0;
+  for (const line of decoded.stdout.split(/\\r?\\n/)) {
+    if (line.startsWith("out_time=")) {
+      decodedSeconds = Math.max(decodedSeconds, timeToSeconds(line.slice("out_time=".length)) || 0);
+    } else if (line.startsWith("frame=")) {
+      finalFrameCount = Math.max(finalFrameCount, Number(line.slice("frame=".length)) || 0);
+    }
+  }
+
+  assert.ok(finalFrameCount > 0, "FFmpeg must decode video frames from the complete HLS stream");
+  assert.ok(
+    decodedSeconds >= durationSeconds * 0.98,
+    "FFmpeg must decode to the end of the full film; decoded " + decodedSeconds.toFixed(1) +
+      "s of " + durationSeconds.toFixed(1) + "s"
+  );
+  assert.equal(decoded.stderr.trim(), "", "Full-length FFmpeg decode must not report media errors");
+
+  return { durationSeconds, decodedSeconds, frames: finalFrameCount };
+}
+
 async function verifyBrowserPlayback() {
   const driverDir = process.env.CHROMEWEBDRIVER;
   if (process.env.CI !== "true" || !driverDir) {
@@ -333,11 +426,14 @@ try {
 
   if (selectedBody.kind === "hls") {
     const hls = await verifyRivuletPlayback(selectedBody.playlistUrl);
+    const fullFilm = await verifyFullLengthPlayback(selectedBody.playlistUrl, 5400);
     const session = new URL(selectedBody.playlistUrl, origin).pathname.split("/")[3];
     assert.match(session, /^[a-f0-9-]{36}$/i, "Rivulet HLS session must use an opaque UUID");
     const cleanup = await fetch(origin + "/api/rivulet/" + session, { method: "DELETE" });
     assert.equal(cleanup.status, 204, "ALFAMVIES must release the Rivulet session");
     console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");
+    console.log("PASS full-length decode: " + fullFilm.decodedSeconds.toFixed(1) + "s / " +
+      fullFilm.durationSeconds.toFixed(1) + "s, " + fullFilm.frames + " video frames decoded");
   } else {
     assert.ok(process.env.RIVULET_REQUIRED !== "true",
       "CI requires Rivulet HLS; direct MP4 fallback is only for local runs without the engine");
