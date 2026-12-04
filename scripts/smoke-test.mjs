@@ -128,7 +128,7 @@ async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds 
     sourceUrl
   ]);
   const durationSeconds = Number(probe.stdout.trim());
-  assert.ok(Number.isFinite(durationSeconds), "FFprobe must read a finite full-film duration from the ALFAMVIES HLS playlist");
+  assert.ok(Number.isFinite(durationSeconds), "FFprobe must read a finite duration from the exact authorised source file");
   assert.ok(
     durationSeconds >= minimumSeconds,
     "The verified feature film must be at least " + minimumSeconds + " seconds; FFprobe reported " + durationSeconds
@@ -141,6 +141,8 @@ async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds 
     "-nostdin",
     "-hide_banner",
     "-loglevel", "error",
+    "-extension_picky", "0",
+    "-allowed_extensions", "ALL",
     "-stats_period", "5",
     "-progress", "pipe:1",
     "-i", playlistUrl,
