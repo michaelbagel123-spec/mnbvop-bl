@@ -86,11 +86,16 @@ async function verifyRivuletPlayback(playlistPath) {
     .filter((line) => line.startsWith("#EXTINF:"))
     .map((line) => Number(line.slice("#EXTINF:".length).split(",")[0]))
     .filter((value) => Number.isFinite(value) && value > 0);
+  const firstSegmentNames = mediaText.split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^(?:a\d+)?seg\d+\.ts$/i.test(line))
+    .slice(0, 3);
   return {
     segmentBytes: firstChunk.value.length,
     contentType: segmentResponse.headers.get("content-type"),
     playlistSegments: durations.length,
-    playlistDuration: durations.reduce((sum, value) => sum + value, 0)
+    playlistDuration: durations.reduce((sum, value) => sum + value, 0),
+    firstSegmentNames
   };
 }
 
@@ -438,10 +443,21 @@ try {
 
   if (selectedBody.kind === "hls") {
     const hls = await verifyRivuletPlayback(selectedBody.playlistUrl);
-    console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s");
-    const fullFilm = await verifyFullLengthPlayback(selectedBody.playlistUrl, selectedBody.film.videoUrl, 5400);
+    console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s; first: " + hls.firstSegmentNames.join(", "));
     const session = new URL(selectedBody.playlistUrl, origin).pathname.split("/")[3];
     assert.match(session, /^[a-f0-9-]{36}$/i, "Rivulet HLS session must use an opaque UUID");
+    const secondSegmentUrl = new URL(selectedBody.playlistUrl, origin);
+    secondSegmentUrl.pathname = secondSegmentUrl.pathname.replace(/master\.m3u8$/, "seg1.ts");
+    secondSegmentUrl.search = "";
+    const secondSegmentResponse = await fetch(secondSegmentUrl, { signal: AbortSignal.timeout(180000) });
+    assert.equal(secondSegmentResponse.status, 200, "ALFAMVIES must serve the second VOD segment through its same-origin proxy");
+    const secondSegmentReader = secondSegmentResponse.body?.getReader();
+    assert.ok(secondSegmentReader, "Second HLS segment must have a readable body");
+    const secondSegmentChunk = await secondSegmentReader.read();
+    assert.ok(secondSegmentChunk.value && secondSegmentChunk.value.length > 1024, "Second HLS segment must contain media bytes");
+    await secondSegmentReader.cancel();
+    console.log("PASS second HLS segment: " + secondSegmentChunk.value.length + " bytes");
+    const fullFilm = await verifyFullLengthPlayback(selectedBody.playlistUrl, selectedBody.film.videoUrl, 5400);
     const cleanup = await fetch(origin + "/api/rivulet/" + session, { method: "DELETE" });
     assert.equal(cleanup.status, 204, "ALFAMVIES must release the Rivulet session");
     console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");
