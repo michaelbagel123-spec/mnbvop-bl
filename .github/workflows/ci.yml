@@ -1,4 +1,4 @@
-name: Build, typecheck and verify real playback
+name: Build, typecheck and verify full-length playback
 
 on:
   push:
@@ -18,45 +18,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install FFmpeg for Rivulet HLS transcoding
+      - name: Install FFmpeg for full-length media verification
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-      - name: Download Rivulet Engine
-        run: |
-          mkdir -p "$RUNNER_TEMP/rivulet"
-          curl -fsSL --retry 3 \
-            https://github.com/rivulet-kodi/rivulet-engine/releases/download/v0.34.0/rivulet-engine_Linux_x86_64.tar.gz \
-            -o "$RUNNER_TEMP/rivulet/rivulet-engine.tar.gz"
-          tar -xzf "$RUNNER_TEMP/rivulet/rivulet-engine.tar.gz" -C "$RUNNER_TEMP/rivulet"
-          RIVULET_BIN="$(find "$RUNNER_TEMP/rivulet" -type f -name rivulet-engine -print -quit)"
-          test -n "$RIVULET_BIN"
-          chmod +x "$RIVULET_BIN"
-          echo "RIVULET_BIN=$RIVULET_BIN" >> "$GITHUB_ENV"
-      - name: Start Rivulet on loopback
-        run: |
-          mkdir -p "$RUNNER_TEMP/rivulet-data"
-          BIND_ADDRESS=127.0.0.1 HTTP_PORT=11470 HTTPS_PORT=0 \
-            APP_PATH="$RUNNER_TEMP/rivulet-data" "$RIVULET_BIN" \
-            >"$RUNNER_TEMP/rivulet-engine.log" 2>&1 &
-          echo "RIVULET_PID=$!" >> "$GITHUB_ENV"
-          READY=0
-          for _ in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:11470/openapi.json >/dev/null; then
-              READY=1
-              break
-            fi
-            sleep 1
-          done
-          if [ "$READY" -ne 1 ]; then
-            cat "$RUNNER_TEMP/rivulet-engine.log"
-            exit 1
-          fi
       - run: npm install
       - run: npm run typecheck
       - run: npm run build
-      - name: Verify title search → Rivulet HLS → real movie segment
+      - name: Verify title search → full-length direct playback → browser seek
         run: npm run smoke
-        env:
-          RIVULET_REQUIRED: "true"
-          RIVULET_BASE_URL: http://127.0.0.1:11470
