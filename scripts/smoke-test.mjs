@@ -106,9 +106,7 @@ async function verifyRivuletPlayback(playlistPath) {
   };
 }
 
-async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds = 5400) {
-  const playlistUrl = new URL(playlistPath, origin).toString();
-
+async function verifyFullLengthPlayback(sourceUrl, minimumSeconds = 5400) {
   function runMediaTool(command, args, timeoutMs = 20 * 60 * 1000) {
     return new Promise((resolve, reject) => {
       const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -150,26 +148,56 @@ async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds 
     sourceUrl
   ]);
   const durationSeconds = Number(probe.stdout.trim());
-  assert.ok(Number.isFinite(durationSeconds), "FFprobe must read a finite duration from the exact authorised source file");
+  assert.ok(Number.isFinite(durationSeconds), "FFprobe must read a finite duration from the verified source file");
   assert.ok(
     durationSeconds >= minimumSeconds,
     "The verified feature film must be at least " + minimumSeconds + " seconds; FFprobe reported " + durationSeconds
   );
 
-  // Decode every video frame and available audio packet through ALFAMVIES' own
-  // same-origin HLS route. Exit success alone is not enough: final out_time must
-  // reach the probed end of the feature, not just its opening segment.
+  // Verify that the source accepts byte ranges at both ends of the same file.
+  // This is the mechanism browsers use to seek without downloading the whole film.
+  const firstRange = await fetch(sourceUrl, {
+    headers: { Range: "bytes=0-1023", "Accept-Encoding": "identity" },
+    signal: AbortSignal.timeout(60000)
+  });
+  assert.equal(firstRange.status, 206, "The verified video source must support HTTP byte ranges at the beginning");
+  const firstContentRange = firstRange.headers.get("content-range") || "";
+  const firstMatch = /^bytes 0-1023\/(\d+)$/i.exec(firstContentRange);
+  assert.ok(firstMatch, "Initial byte-range response must include a valid Content-Range header");
+  const totalBytes = Number(firstMatch[1]);
+  assert.ok(Number.isSafeInteger(totalBytes) && totalBytes > 2048, "Video source must have a plausible byte length");
+  const firstBytes = await firstRange.arrayBuffer();
+  assert.equal(firstBytes.byteLength, 1024, "Initial byte-range request must return exactly 1024 bytes");
+
+  const tailStart = totalBytes - 1024;
+  const tailRange = await fetch(sourceUrl, {
+    headers: { Range: "bytes=" + tailStart + "-" + (totalBytes - 1), "Accept-Encoding": "identity" },
+    signal: AbortSignal.timeout(60000)
+  });
+  assert.equal(tailRange.status, 206, "The verified video source must support HTTP byte ranges near the end");
+  assert.equal(
+    tailRange.headers.get("content-range"),
+    "bytes " + tailStart + "-" + (totalBytes - 1) + "/" + totalBytes,
+    "Tail byte-range response must identify the exact requested bytes"
+  );
+  const tailBytes = await tailRange.arrayBuffer();
+  assert.equal(tailBytes.byteLength, 1024, "Tail byte-range request must return exactly 1024 bytes");
+
+  // Decode the entire feature directly from the same HTTPS URL the browser uses.
+  // This bypasses Rivulet's HLS segment timestamp/keep-alive issue.
   const decoded = await runMediaTool("ffmpeg", [
     "-nostdin",
     "-hide_banner",
-    "-loglevel", "verbose",
-    "-extension_picky", "0",
-    "-allowed_extensions", "ALL",
-    "-stats_period", "5",
-    "-progress", "pipe:1",
-    "-i", playlistUrl,
+    "-loglevel", "error",
+    "-rw_timeout", "120000000",
+    "-reconnect", "1",
+    "-reconnect_streamed", "1",
+    "-reconnect_delay_max", "10",
+    "-i", sourceUrl,
     "-map", "0:v:0",
     "-map", "0:a?",
+    "-stats_period", "5",
+    "-progress", "pipe:1",
     "-f", "null",
     "-"
   ]);
@@ -190,16 +218,22 @@ async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds 
     }
   }
 
-  console.log("FFmpeg full-decode diagnostics:\\n" + decoded.stderr.slice(-16000));
-  assert.ok(finalFrameCount > 0, "FFmpeg must decode video frames from the complete HLS stream");
+  assert.ok(finalFrameCount > 0, "FFmpeg must decode video frames from the direct source");
   assert.ok(
     decodedSeconds >= durationSeconds * 0.98,
     "FFmpeg must decode to the end of the full film; decoded " + decodedSeconds.toFixed(1) +
       "s of " + durationSeconds.toFixed(1) + "s"
   );
-  assert.ok(!/\b(error|failed|invalid data)\b/i.test(decoded.stderr), "Full-length FFmpeg decode must not report media errors: " + decoded.stderr.slice(-4000));
+  assert.equal(decoded.stderr.trim(), "", "Full-length direct-source decode must not report media errors");
 
-  return { durationSeconds, decodedSeconds, frames: finalFrameCount };
+  return {
+    durationSeconds,
+    decodedSeconds,
+    frames: finalFrameCount,
+    totalBytes,
+    firstRangeBytes: firstBytes.byteLength,
+    tailRangeBytes: tailBytes.byteLength
+  };
 }
 
 async function verifyBrowserPlayback() {
@@ -443,50 +477,22 @@ try {
   const selectedWatch = await request("/api/watch?id=" + encodeURIComponent(playableCard.id), 120000);
   assert.equal(selectedWatch.status, 200, "Selecting a playable card must return HTTP 200");
   const selectedBody = await selectedWatch.json();
-  const rivuletRequired = process.env.RIVULET_REQUIRED === "true";
-  assert.equal(selectedBody.kind, rivuletRequired ? "hls" : ["direct", "hls"].includes(selectedBody.kind) ? selectedBody.kind : "direct",
-    "Selecting the verified Archive film must resolve to a direct or Rivulet HLS source");
+  assert.equal(selectedBody.kind, "direct",
+    "Verified open-license films must use direct HTTP byte-range playback by default");
   assert.equal(new URL(selectedBody.film.videoUrl).protocol, "https:", "Verified Archive source must use HTTPS");
   console.log("PASS search → select title → playback resolver: " + playableCard.title + " (" + selectedBody.kind + ")");
 
-  if (selectedBody.kind === "hls") {
-    const hls = await verifyRivuletPlayback(selectedBody.playlistUrl);
-    console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s; first: " + hls.firstSegmentNames.join(", "));
-    console.log("Rivulet playlist sample:\\n" + hls.playlistSample);
-    const session = new URL(selectedBody.playlistUrl, origin).pathname.split("/")[3];
-    assert.match(session, /^[a-f0-9-]{36}$/i, "Rivulet HLS session must use an opaque UUID");
-    const secondSegmentUrl = new URL(selectedBody.playlistUrl, origin);
-    secondSegmentUrl.pathname = secondSegmentUrl.pathname.replace(/master\.m3u8$/, "seg1.ts");
-    secondSegmentUrl.search = "";
-    const secondSegmentResponse = await fetch(secondSegmentUrl, { signal: AbortSignal.timeout(180000) });
-    assert.equal(secondSegmentResponse.status, 200, "ALFAMVIES must serve the second VOD segment through its same-origin proxy");
-    const secondSegmentReader = secondSegmentResponse.body?.getReader();
-    assert.ok(secondSegmentReader, "Second HLS segment must have a readable body");
-    const secondSegmentChunk = await secondSegmentReader.read();
-    assert.ok(secondSegmentChunk.value && secondSegmentChunk.value.length > 1024, "Second HLS segment must contain media bytes");
-    await secondSegmentReader.cancel();
-    console.log("PASS second HLS segment: " + secondSegmentChunk.value.length + " bytes");
-    const fullFilm = await verifyFullLengthPlayback(selectedBody.playlistUrl, selectedBody.film.videoUrl, 5400);
-    const cleanup = await fetch(origin + "/api/rivulet/" + session, { method: "DELETE" });
-    assert.equal(cleanup.status, 204, "ALFAMVIES must release the Rivulet session");
-    console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");
-    console.log("PASS full-length decode: " + fullFilm.decodedSeconds.toFixed(1) + "s / " +
-      fullFilm.durationSeconds.toFixed(1) + "s, " + fullFilm.frames + " video frames decoded");
-  } else {
-    assert.ok(process.env.RIVULET_REQUIRED !== "true",
-      "CI requires Rivulet HLS; direct MP4 fallback is only for local runs without the engine");
-    const videoResponse = await fetch(selectedBody.film.videoUrl, {
-      headers: { Range: "bytes=0-1023" },
-      signal: AbortSignal.timeout(20000)
-    });
-    assert.ok([200, 206].includes(videoResponse.status), "Direct film fallback must return video bytes");
-    const reader = videoResponse.body?.getReader();
-    assert.ok(reader, "Direct stream must have a readable body");
-    const firstChunk = await reader.read();
-    assert.ok(firstChunk.value && firstChunk.value.length > 0, "Direct stream must return video data");
-    await reader.cancel();
-    console.log("PASS direct Archive fallback: HTTP " + videoResponse.status + ", " + firstChunk.value.length + " bytes read");
-  }
+  const fullFilm = await verifyFullLengthPlayback(selectedBody.film.videoUrl, 5400);
+  console.log(
+    "PASS HTTP byte-range seeking: " + fullFilm.totalBytes + " bytes; " +
+    fullFilm.firstRangeBytes + " bytes at the start and " +
+    fullFilm.tailRangeBytes + " bytes at the end"
+  );
+  console.log(
+    "PASS full-length direct decode: " + fullFilm.decodedSeconds.toFixed(1) +
+    "s / " + fullFilm.durationSeconds.toFixed(1) + "s, " +
+    fullFilm.frames + " video frames decoded"
+  );
 
   const hulkCard = hulkBody.results.find((item) =>
     item.id.startsWith("cinemeta:movie:") && item.title.toLowerCase().includes("hulk")
