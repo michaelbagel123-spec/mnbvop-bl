@@ -354,7 +354,7 @@ async function verifyBrowserPlayback() {
         "exists:!!v,readyState:v?.readyState??0,currentTime:v?.currentTime??0," +
         "paused:v?.paused??true,videoWidth:v?.videoWidth??0,videoHeight:v?.videoHeight??0," +
         "currentSrc:v?.currentSrc??'',networkState:v?.networkState??0," +
-        "errorCode:v?.error?.code??null,caption:document.querySelector('.source-caption')?.innerText??''," +
+        "errorCode:v?.error?.code??null,duration:v?.duration??0,caption:document.querySelector('.source-caption')?.innerText??''," +
         "hlsError:document.querySelector('.player-window')?.dataset.hlsError??''," +
         "playerError:document.querySelector('.player-error')?.innerText??''," +
         "hlsRequests:resources.slice(-40)" +
@@ -378,18 +378,36 @@ async function verifyBrowserPlayback() {
     assert.ok(playback.videoWidth > 0, "Chrome must decode non-zero video dimensions");
     assert.equal(playback.paused, false, "Chrome video must be actively playing");
     assert.equal(playback.playerError, "", "The ALFAMVIES player must not display a playback error");
-    const hasPlaylist = playback.hlsRequests.some(url => /\.m3u8(?:[?#]|$)/i.test(url));
-    const hasSegment = playback.hlsRequests.some(url => /\.(?:ts|m4s|mp4)(?:[?#]|$)/i.test(url));
-    const verifiedHls = /RIVULET HLS TRANSCODE/i.test(playback.caption) && hasPlaylist && hasSegment;
-    const verifiedDirectFallback = /VERIFIED (?:PUBLIC DOMAIN|CREATIVE COMMONS)/i.test(playback.caption) &&
+    const verifiedDirect = /VERIFIED (?:PUBLIC DOMAIN|CREATIVE COMMONS)/i.test(playback.caption) &&
       playback.currentSrc.startsWith("https://archive.org/download/");
-    assert.ok(verifiedHls || verifiedDirectFallback,
-      "Chrome must be playing the verified Rivulet HLS stream or ALFAMVIES' verified direct-file fallback");
+    assert.ok(verifiedDirect, "Chrome must play the verified direct Archive MP4 source");
+    assert.ok(playback.duration >= 5400, "Chrome must read the feature film's full duration");
+
+    const targetTime = await script(
+      "const v=document.querySelector('video.video-element');" +
+      "if (!v || !Number.isFinite(v.duration) || v.duration < 5400) return null;" +
+      "const target=Math.max(0,v.duration-20); v.currentTime=target; return target;"
+    );
+    assert.ok(Number.isFinite(targetTime), "Chrome must be able to seek to the final 20 seconds");
+    let endPlayback = null;
+    for (let attempt = 0; attempt < 90; attempt += 1) {
+      endPlayback = await script(
+        "const v=document.querySelector('video.video-element');" +
+        "return {currentTime:v?.currentTime??0,duration:v?.duration??0," +
+        "readyState:v?.readyState??0,width:v?.videoWidth??0,error:v?.error?.code??null};"
+      );
+      if (endPlayback.readyState >= 2 && endPlayback.currentTime >= targetTime - 2) break;
+      await delay(1000);
+    }
+    console.log("Chrome end-seek diagnostics:", JSON.stringify(endPlayback));
+    assert.ok(endPlayback && endPlayback.duration >= 5400, "Chrome must retain the full feature duration after seeking");
+    assert.ok(endPlayback.readyState >= 2, "Chrome must decode media after seeking near the end");
+    assert.ok(endPlayback.currentTime >= targetTime - 2, "Chrome must reach the final 20 seconds by HTTP range seek");
+    assert.ok(endPlayback.width > 0, "Chrome must continue decoding video after seeking");
+    assert.equal(endPlayback.error, null, "Chrome must not report a media error after the end seek");
     console.log(
-      "PASS browser decode: Chrome played Night of the Living Dead via " +
-      (verifiedHls ? "Rivulet HLS" : "verified direct-file fallback") +
-      "; " + playback.videoWidth + "x" + playback.videoHeight +
-      ", currentTime=" + playback.currentTime.toFixed(2) + "s"
+      "PASS browser byte-range seek: Chrome played the opening and sought to " +
+      endPlayback.currentTime.toFixed(2) + "s / " + endPlayback.duration.toFixed(2) + "s"
     );
   } finally {
     if (sessionId) {
