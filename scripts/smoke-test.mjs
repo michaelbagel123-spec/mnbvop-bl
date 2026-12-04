@@ -443,7 +443,8 @@ try {
     assert.match(session, /^[a-f0-9-]{36}$/i, "Rivulet HLS session must use an opaque UUID");
     const cleanup = await fetch(origin + "/api/rivulet/" + session, { method: "DELETE" });
     assert.equal(cleanup.status, 204, "ALFAMVIES must release the Rivulet session");
-    console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");\n    console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s");
+    console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");
+    console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s");
     console.log("PASS full-length decode: " + fullFilm.decodedSeconds.toFixed(1) + "s / " +
       fullFilm.durationSeconds.toFixed(1) + "s, " + fullFilm.frames + " video frames decoded");
   } else {
