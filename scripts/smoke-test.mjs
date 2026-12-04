@@ -84,7 +84,7 @@ async function verifyRivuletPlayback(playlistPath) {
   return { segmentBytes: firstChunk.value.length, contentType: segmentResponse.headers.get("content-type") };
 }
 
-async function verifyFullLengthPlayback(playlistPath, minimumSeconds = 5400) {
+async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds = 5400) {
   const playlistUrl = new URL(playlistPath, origin).toString();
 
   function runMediaTool(command, args, timeoutMs = 20 * 60 * 1000) {
@@ -125,7 +125,7 @@ async function verifyFullLengthPlayback(playlistPath, minimumSeconds = 5400) {
     "-v", "error",
     "-show_entries", "format=duration",
     "-of", "default=noprint_wrappers=1:nokey=1",
-    playlistUrl
+    sourceUrl
   ]);
   const durationSeconds = Number(probe.stdout.trim());
   assert.ok(Number.isFinite(durationSeconds), "FFprobe must read a finite full-film duration from the ALFAMVIES HLS playlist");
@@ -426,7 +426,7 @@ try {
 
   if (selectedBody.kind === "hls") {
     const hls = await verifyRivuletPlayback(selectedBody.playlistUrl);
-    const fullFilm = await verifyFullLengthPlayback(selectedBody.playlistUrl, 5400);
+    const fullFilm = await verifyFullLengthPlayback(selectedBody.playlistUrl, selectedBody.film.videoUrl, 5400);
     const session = new URL(selectedBody.playlistUrl, origin).pathname.split("/")[3];
     assert.match(session, /^[a-f0-9-]{36}$/i, "Rivulet HLS session must use an opaque UUID");
     const cleanup = await fetch(origin + "/api/rivulet/" + session, { method: "DELETE" });
