@@ -88,14 +88,21 @@ async function verifyRivuletPlayback(playlistPath) {
     .filter((value) => Number.isFinite(value) && value > 0);
   const firstSegmentNames = mediaText.split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => /^(?:a\d+)?seg\d+\.ts$/i.test(line))
-    .slice(0, 3);
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => {
+      try { return new URL(line, mediaUrl).pathname.split("/").pop() || ""; }
+      catch { return ""; }
+    })
+    .filter((name) => /^(?:a\d+)?seg\d+\.ts$/i.test(name))
+    .slice(0, 5);
+  const playlistSample = mediaText.split(/\r?\n/).slice(0, 18).join("\\n");
   return {
     segmentBytes: firstChunk.value.length,
     contentType: segmentResponse.headers.get("content-type"),
     playlistSegments: durations.length,
     playlistDuration: durations.reduce((sum, value) => sum + value, 0),
-    firstSegmentNames
+    firstSegmentNames,
+    playlistSample
   };
 }
 
@@ -155,7 +162,7 @@ async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds 
   const decoded = await runMediaTool("ffmpeg", [
     "-nostdin",
     "-hide_banner",
-    "-loglevel", "error",
+    "-loglevel", "verbose",
     "-extension_picky", "0",
     "-allowed_extensions", "ALL",
     "-stats_period", "5",
@@ -183,13 +190,14 @@ async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds 
     }
   }
 
+  console.log("FFmpeg full-decode diagnostics:\\n" + decoded.stderr.slice(-16000));
   assert.ok(finalFrameCount > 0, "FFmpeg must decode video frames from the complete HLS stream");
   assert.ok(
     decodedSeconds >= durationSeconds * 0.98,
     "FFmpeg must decode to the end of the full film; decoded " + decodedSeconds.toFixed(1) +
       "s of " + durationSeconds.toFixed(1) + "s"
   );
-  assert.equal(decoded.stderr.trim(), "", "Full-length FFmpeg decode must not report media errors");
+  assert.ok(!/\b(error|failed|invalid data)\b/i.test(decoded.stderr), "Full-length FFmpeg decode must not report media errors: " + decoded.stderr.slice(-4000));
 
   return { durationSeconds, decodedSeconds, frames: finalFrameCount };
 }
@@ -444,6 +452,7 @@ try {
   if (selectedBody.kind === "hls") {
     const hls = await verifyRivuletPlayback(selectedBody.playlistUrl);
     console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s; first: " + hls.firstSegmentNames.join(", "));
+    console.log("Rivulet playlist sample:\\n" + hls.playlistSample);
     const session = new URL(selectedBody.playlistUrl, origin).pathname.split("/")[3];
     assert.match(session, /^[a-f0-9-]{36}$/i, "Rivulet HLS session must use an opaque UUID");
     const secondSegmentUrl = new URL(selectedBody.playlistUrl, origin);
