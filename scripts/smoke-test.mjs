@@ -438,13 +438,13 @@ try {
 
   if (selectedBody.kind === "hls") {
     const hls = await verifyRivuletPlayback(selectedBody.playlistUrl);
+    console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s");
     const fullFilm = await verifyFullLengthPlayback(selectedBody.playlistUrl, selectedBody.film.videoUrl, 5400);
     const session = new URL(selectedBody.playlistUrl, origin).pathname.split("/")[3];
     assert.match(session, /^[a-f0-9-]{36}$/i, "Rivulet HLS session must use an opaque UUID");
     const cleanup = await fetch(origin + "/api/rivulet/" + session, { method: "DELETE" });
     assert.equal(cleanup.status, 204, "ALFAMVIES must release the Rivulet session");
     console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");
-    console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s");
     console.log("PASS full-length decode: " + fullFilm.decodedSeconds.toFixed(1) + "s / " +
       fullFilm.durationSeconds.toFixed(1) + "s, " + fullFilm.frames + " video frames decoded");
   } else {
