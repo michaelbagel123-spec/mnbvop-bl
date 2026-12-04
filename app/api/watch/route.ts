@@ -46,16 +46,22 @@ export async function GET(request: NextRequest) {
     const identifier = id.slice("archive:".length);
     const film = await getOpenFilm(identifier);
     if (film) {
-      const session = await createRivuletSession(film.videoUrl);
-      if (session) {
-        return NextResponse.json({
-          kind: "hls",
-          film,
-          session,
-          playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(identifier)}`
-        }, { headers: { "Cache-Control": "no-store" } });
+      // Direct byte-range MP4 playback is the reliable default for verified
+      // Archive sources. Rivulet HLS remains available as an explicit opt-in.
+      if (process.env.ALFAMVIES_USE_RIVULET_HLS === "true") {
+        const session = await createRivuletSession(film.videoUrl);
+        if (session) {
+          return NextResponse.json({
+            kind: "hls",
+            film,
+            session,
+            playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(identifier)}`
+          }, { headers: { "Cache-Control": "no-store" } });
+        }
       }
-      return NextResponse.json({ kind: "direct", film });
+      return NextResponse.json({ kind: "direct", film }, {
+        headers: { "Cache-Control": "no-store" }
+      });
     }
     return NextResponse.json({ kind: "alternative", message: "This title is no longer available as a verified open-license video." });
   }
@@ -122,19 +128,21 @@ export async function GET(request: NextRequest) {
       yearsAreCompatible(mediaYear, film.year)
     );
     if (direct) {
-      // The Archive item has already passed ALFAMVIES' title/year and licence checks.
-      // Rivulet transcodes that exact verified URL to browser-friendly HLS. If the
-      // local engine is unavailable, the original checked MP4 remains the fallback.
-      const session = await createRivuletSession(direct.videoUrl);
-      if (session) {
-        return NextResponse.json({
-          kind: "hls",
-          film: direct,
-          session,
-          playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(direct.archiveId)}`
-        }, { headers: { "Cache-Control": "no-store" } });
+      // Only start the optional HLS transcoder when explicitly requested.
+      if (process.env.ALFAMVIES_USE_RIVULET_HLS === "true") {
+        const session = await createRivuletSession(direct.videoUrl);
+        if (session) {
+          return NextResponse.json({
+            kind: "hls",
+            film: direct,
+            session,
+            playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(direct.archiveId)}`
+          }, { headers: { "Cache-Control": "no-store" } });
+        }
       }
-      return NextResponse.json({ kind: "direct", film: direct });
+      return NextResponse.json({ kind: "direct", film: direct }, {
+        headers: { "Cache-Control": "no-store" }
+      });
     }
 
     const youtubeFilm = await findCreativeCommonsFilm(title, mediaYear);
