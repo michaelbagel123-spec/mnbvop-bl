@@ -81,7 +81,17 @@ async function verifyRivuletPlayback(playlistPath) {
     assert.equal(firstChunk.value[0], 0x47, "MPEG-TS segment must start with the sync byte");
   }
   await reader.cancel();
-  return { segmentBytes: firstChunk.value.length, contentType: segmentResponse.headers.get("content-type") };
+  const durations = mediaText.split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("#EXTINF:"))
+    .map((line) => Number(line.slice("#EXTINF:".length).split(",")[0]))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  return {
+    segmentBytes: firstChunk.value.length,
+    contentType: segmentResponse.headers.get("content-type"),
+    playlistSegments: durations.length,
+    playlistDuration: durations.reduce((sum, value) => sum + value, 0)
+  };
 }
 
 async function verifyFullLengthPlayback(playlistPath, sourceUrl, minimumSeconds = 5400) {
@@ -433,7 +443,7 @@ try {
     assert.match(session, /^[a-f0-9-]{36}$/i, "Rivulet HLS session must use an opaque UUID");
     const cleanup = await fetch(origin + "/api/rivulet/" + session, { method: "DELETE" });
     assert.equal(cleanup.status, 204, "ALFAMVIES must release the Rivulet session");
-    console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");
+    console.log("PASS real movie → Rivulet HLS → media segment: " + hls.segmentBytes + " bytes (" + hls.contentType + ")");\n    console.log("Rivulet VOD playlist: " + hls.playlistSegments + " segments, " + hls.playlistDuration.toFixed(1) + "s");
     console.log("PASS full-length decode: " + fullFilm.decodedSeconds.toFixed(1) + "s / " +
       fullFilm.durationSeconds.toFixed(1) + "s, " + fullFilm.frames + " video frames decoded");
   } else {
