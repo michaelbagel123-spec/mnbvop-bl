@@ -60,6 +60,27 @@ try {
   const invalidWatch = await request("/api/watch?id=not-a-title");
   assert.equal(invalidWatch.status, 400, "Malformed title IDs must be rejected");
 
+  const jellyfinStatusResponse = await request("/api/jellyfin/status");
+  assert.equal(jellyfinStatusResponse.status, 200, "Jellyfin status endpoint must return HTTP 200");
+  const jellyfinStatus = await jellyfinStatusResponse.json();
+  assert.equal(jellyfinStatus.configured, false, "Jellyfin must remain disabled when server credentials are not configured in CI");
+  assert.equal(jellyfinStatus.connected, false, "An unconfigured Jellyfin server must not report connected");
+  assert.ok(!("apiKey" in jellyfinStatus), "Jellyfin status must never expose an API key");
+
+  const jellyfinProxy = await request("/api/jellyfin/proxy/Videos/00000000-0000-0000-0000-000000000000/master.m3u8");
+  assert.equal(jellyfinProxy.status, 404, "Jellyfin proxy must fail closed when no server credentials are configured");
+
+  const tmdbSource = await readFile(new URL("../lib/tmdb.ts", import.meta.url), "utf8");
+  const jellyfinSource = await readFile(new URL("../lib/jellyfin.ts", import.meta.url), "utf8");
+  const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
+  assert.match(tmdbSource, /TMDB_API_KEY/, "TMDB v3 API key must be supported server-side");
+  assert.match(tmdbSource, /TMDB_READ_ACCESS_TOKEN/, "TMDB Read Access Token must remain supported");
+  assert.match(envExample, /JELLYFIN_SERVER_URL=/, "Jellyfin server URL must be documented");
+  assert.match(envExample, /JELLYFIN_API_KEY=/, "Jellyfin API key must be documented");
+  assert.match(envExample, /JELLYFIN_USER_ID=/, "Jellyfin user ID must be documented");
+  assert.match(jellyfinSource, /X-Emby-Token/, "Jellyfin credentials must be attached only by the server integration");
+  assert.match(searchSource, /searchJellyfin/, "Search must query the connected Jellyfin library");
+
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   assert.ok(!watchSource.includes("archive.org") && !watchSource.includes("@/lib/archive"),
@@ -70,6 +91,9 @@ try {
   console.log("PASS homepage and category navigation");
   console.log("PASS metadata search no longer includes Internet Archive");
   console.log("PASS legacy Archive playback IDs are rejected");
+  console.log("PASS TMDB API key and Read Access Token configuration are supported");
+  console.log("PASS Jellyfin status, server-only credentials and fail-closed proxy checks");
+  console.log("NOTE: actual Jellyfin playback requires a reachable configured server and library.");
   console.log("NOTE: commercial supplier playback is not yet configured or end-to-end tested.");
 } catch (error) {
   console.error(error instanceof Error ? error.stack : error);
