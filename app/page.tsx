@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 
 type MediaType = "movie" | "tv";
-type Category = "movie" | "series" | "anime" | "cartoon";
+type Category = "movie" | "series" | "anime" | "cartoon" | "documentary";
 
 type CatalogueItem = {
   id: string;
