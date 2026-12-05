@@ -70,7 +70,7 @@ npm run smoke
 
 ALFAMVIES is a dynamic Next.js app with server-side API routes, so it needs a Next.js host rather than a static GitHub Pages site.
 
-[**Deploy ALFAMVIES with Vercel**](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fmichaelbagel123-spec%2Fmnbvop-bl)
+[**Open Vercel and import the existing GitHub repository**](https://vercel.com/new)
 
 The import flow detects Next.js automatically. The basic site can deploy without provider credentials because Cinemeta supplies the metadata fallback. The generated `.vercel.app` address is public. Connecting a Vercel account to this GitHub repository is a one-time authorization; after that, pushes to `main` can trigger production deployments automatically. Add server-side environment variables later only for optional integrations such as TMDB, Jellyfin, Vimeo OTT or YouTube.
 
