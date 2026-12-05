@@ -465,7 +465,7 @@ export default function Home() {
             </div>
             <div className={shelf.id === "top10" ? "title-grid top-ten-grid" : "title-grid"}>
               {shelf.items.map((item, index) => (
-                <TitleCard item={item} rank={shelf.id === "top10" ? index + 1 : undefined} key={item.id} onOpen={openTitle} />
+                <TitleCard item={item} rank={shelf.id === "top10" ? index + 1 : undefined} key={item.id} openTitle={openTitle} />
               ))}
             </div>
           </section>
