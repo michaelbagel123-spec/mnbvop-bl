@@ -74,6 +74,7 @@ try {
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   const tmdbSource = await readFile(new URL("../lib/tmdb.ts", import.meta.url), "utf8");
   const jellyfinSource = await readFile(new URL("../lib/jellyfin.ts", import.meta.url), "utf8");
+  const discoverSource = await readFile(new URL("../app/api/discover/route.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   assert.match(tmdbSource, /TMDB_API_KEY/, "TMDB v3 API key must be supported server-side");
   assert.match(tmdbSource, /TMDB_READ_ACCESS_TOKEN/, "TMDB Read Access Token must remain supported");
@@ -82,6 +83,10 @@ try {
   assert.match(envExample, /JELLYFIN_USER_ID=/, "Jellyfin user ID must be documented");
   assert.match(jellyfinSource, /X-Emby-Token/, "Jellyfin credentials must be attached only by the server integration");
   assert.match(searchSource, /searchJellyfin/, "Search must query the connected Jellyfin library");
+  assert.match(jellyfinSource, /PlaybackInfo/, "Jellyfin playback must resolve media sources before creating an HLS URL");
+  assert.match(jellyfinSource, /mediaSourceId/, "Jellyfin HLS URL must include the selected media source ID");
+  assert.match(watchSource, /await jellyfinPlaybackUrl/, "Watch Now must await Jellyfin playback resolution");
+  assert.match(discoverSource, /getCinemetaTop/, "Homepage must have a no-key Cinemeta discovery fallback");
 
   assert.ok(!watchSource.includes("archive.org") && !watchSource.includes("@/lib/archive"),
     "Playback resolver must not call Internet Archive");

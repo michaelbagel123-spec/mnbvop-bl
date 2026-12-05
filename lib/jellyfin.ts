@@ -98,6 +98,48 @@ async function jellyfinGet<T>(
   }
 }
 
+type JellyfinPlaybackInfo = {
+  MediaSources?: Array<{
+    Id?: string;
+    SupportsDirectPlay?: boolean;
+    SupportsDirectStream?: boolean;
+    SupportsTranscoding?: boolean;
+  }>;
+  PlaySessionId?: string;
+  ErrorCode?: string;
+};
+
+async function getJellyfinPlaybackInfo(itemId: string): Promise<JellyfinPlaybackInfo | null> {
+  const settings = config();
+  if (!settings || !UUID.test(itemId)) return null;
+
+  try {
+    const response = await fetch(
+      apiUrl("Items/" + itemId + "/PlaybackInfo", { userId: settings.userId }),
+      {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          UserId: settings.userId,
+          EnableDirectPlay: true,
+          EnableDirectStream: true,
+          EnableTranscoding: true,
+          AllowVideoStreamCopy: true,
+          AllowAudioStreamCopy: true,
+          MaxStreamingBitrate: 120000000
+        }),
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(12000)
+      }
+    );
+    if (!response.ok) return null;
+    return await response.json() as JellyfinPlaybackInfo;
+  } catch {
+    return null;
+  }
+}
+
 function primaryImageUrl(item: JellyfinItem): string | null {
   if (!item.ImageTags?.Primary || !UUID.test(item.Id)) return null;
   return "/api/jellyfin/proxy/Items/" + item.Id + "/Images/Primary?maxWidth=500";
@@ -186,9 +228,28 @@ export async function getJellyfinEpisodes(seriesId: string): Promise<JellyfinIte
   return (response?.Items || []).filter((item) => UUID.test(item.Id) && item.Type === "Episode");
 }
 
-export function jellyfinPlaybackUrl(itemId: string): string {
-  if (!UUID.test(itemId)) throw new Error("Invalid Jellyfin item ID.");
-  return "/api/jellyfin/proxy/Videos/" + itemId + "/master.m3u8?EnableSubtitlesInManifest=true";
+export async function jellyfinPlaybackUrl(itemId: string): Promise<string | null> {
+  if (!UUID.test(itemId)) return null;
+
+  // Jellyfin requires the selected MediaSourceId when requesting its HLS master playlist.
+  // Resolve playback info first so multi-version movies and transcoding are handled by Jellyfin.
+  const playbackInfo = await getJellyfinPlaybackInfo(itemId);
+  const mediaSources = playbackInfo?.MediaSources || [];
+  const selectedSource =
+    mediaSources.find((source) =>
+      Boolean(source.Id) &&
+      (source.SupportsDirectPlay || source.SupportsDirectStream || source.SupportsTranscoding)
+    ) || mediaSources.find((source) => Boolean(source.Id));
+
+  if (!selectedSource?.Id) return null;
+
+  const params = new URLSearchParams({
+    mediaSourceId: selectedSource.Id,
+    EnableSubtitlesInManifest: "true"
+  });
+  if (playbackInfo?.PlaySessionId) params.set("PlaySessionId", playbackInfo.PlaySessionId);
+
+  return "/api/jellyfin/proxy/Videos/" + itemId + "/master.m3u8?" + params.toString();
 }
 
 export async function getJellyfinPublicStatus(): Promise<{

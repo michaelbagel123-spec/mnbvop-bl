@@ -70,6 +70,19 @@ export async function searchCinemeta(
     .slice(0, Math.max(1, Math.min(limit, 30)));
 }
 
+export async function getCinemetaTop(type: CinemetaType, limit = 20): Promise<CinemetaMovie[]> {
+  const url = new URL(BASE_URL + "/catalog/" + type + "/top.json");
+  const data = await requestJson<CinemetaMetaResponse>(url);
+  return (data?.metas || [])
+    .filter((item) =>
+      item.type === type &&
+      typeof item.name === "string" &&
+      item.name.trim().length > 0 &&
+      validImdbId(item.imdb_id || item.id || "")
+    )
+    .slice(0, Math.max(1, Math.min(limit, 30)));
+}
+
 export async function getCinemetaItem(type: CinemetaType, imdbId: string): Promise<CinemetaMovie | null> {
   if (!validImdbId(imdbId)) return null;
   const url = new URL(BASE_URL + "/meta/" + type + "/" + encodeURIComponent(imdbId) + ".json");
