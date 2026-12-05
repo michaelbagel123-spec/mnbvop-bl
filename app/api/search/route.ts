@@ -6,7 +6,7 @@ import { posterUrl, regionCode, tmdbRequest } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
 
-type Category = "movie" | "series" | "anime" | "cartoon";
+type Category = "movie" | "series" | "anime" | "cartoon" | "documentary";
 type MediaType = "movie" | "tv";
 type SearchItem = {
   id: number;
@@ -65,7 +65,12 @@ function includeInCategory(item: SearchItem, category: Category): boolean {
   if (category === "series") return item.media_type === "tv";
   if (category === "anime") return isAnimated(item) && isJapanese(item);
   if (category === "cartoon") return isAnimated(item) && !isJapanese(item);
+  if (category === "documentary") return Boolean(item.genre_ids?.includes(99));
   return false;
+}
+
+function includeCinemetaDocumentary(item: CinemetaMovie): boolean {
+  return Boolean(item.genres?.some((genre) => /documentary/i.test(genre)));
 }
 
 function deduplicate<T extends { title: string; year: string; mediaType: MediaType }>(items: T[]): T[] {
@@ -100,7 +105,7 @@ function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
 export async function GET(request: NextRequest) {
   const query = (request.nextUrl.searchParams.get("q") || "").trim().slice(0, 100);
   const requested = request.nextUrl.searchParams.get("type") || "movie";
-  const category: Category = ["movie", "series", "anime", "cartoon"].includes(requested)
+  const category: Category = ["movie", "series", "anime", "cartoon", "documentary"].includes(requested)
     ? requested as Category
     : "movie";
 
@@ -113,7 +118,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const needsMovies = category === "movie" || category === "anime" || category === "cartoon";
+  const needsMovies = category === "movie" || category === "anime" || category === "cartoon" || category === "documentary";
   const needsSeries = category !== "movie";
   const tmdbPath = category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
@@ -155,11 +160,13 @@ export async function GET(request: NextRequest) {
     ...(needsMovies ? cinemetaMovies.filter((item) => {
       if (category === "movie") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
+      if (category === "documentary") return includeCinemetaDocumentary(item);
       return false;
     }).map((item) => fromCinemeta(item, "movie")) : []),
     ...(needsSeries ? cinemetaSeries.filter((item) => {
       if (category === "series") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
+      if (category === "documentary") return includeCinemetaDocumentary(item);
       return false;
     }).map((item) => fromCinemeta(item, "series")) : [])
   ];
