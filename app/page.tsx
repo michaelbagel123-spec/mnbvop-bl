@@ -86,14 +86,14 @@ function categoryLabel(category: Category) {
 function TitleCard({
   item,
   rank,
-  onOpen
+  openTitle
 }: {
   item: CatalogueItem;
   rank?: number;
-  onOpen: (item: CatalogueItem) => void;
+  openTitle: (item: CatalogueItem) => void;
 }) {
   return (
-    <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => onOpen(item)}>
+    <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => void openTitle(item)}>
       <span className="poster-wrap">
         {item.poster
           ? <img className="poster-image" src={item.poster} alt="" loading="lazy" />
@@ -437,7 +437,7 @@ export default function Home() {
             {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
             {!searchLoading && searchItems.length > 0 && (
               <div className="title-grid">
-                {searchItems.map((item) => <TitleCard item={item} key={item.id} onOpen={openTitle} />)}
+                {searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} />)}
               </div>
             )}
             {!searchLoading && searchItems.length === 0 && !searchError && (
