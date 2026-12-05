@@ -205,7 +205,6 @@ export default function Home() {
     setWatchResult(null);
     setWatchLoading(true);
     setPlayerError(false);
-    setHlsError("");
     setPlayerMuted(true);
 
     try {
