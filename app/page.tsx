@@ -66,7 +66,7 @@ type Provider = { id: number; name: string; logo: string | null; type: string };
 
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
-  | { kind: "hls"; film: OpenFilm; session: string; playlistUrl: string }
+  | { kind: "hls"; film: OpenFilm; playlistUrl: string }
   | { kind: "youtube"; film: YouTubeFilm }
   | { kind: "vimeo"; film: VimeoFilm }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
@@ -300,10 +300,6 @@ export default function Home() {
     return () => {
       active = false;
       destroyHls();
-      void fetch("/api/rivulet/" + result.session, {
-        method: "DELETE",
-        keepalive: true
-      }).catch(() => undefined);
     };
   }, [watchResult]);
 
