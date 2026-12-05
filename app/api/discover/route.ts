@@ -1,0 +1,128 @@
+import { NextResponse } from "next/server";
+import { posterUrl, regionCode, tmdbRequest } from "@/lib/tmdb";
+
+export const revalidate = 1800;
+
+type TmdbItem = {
+  id: number;
+  title?: string;
+  name?: string;
+  overview?: string;
+  release_date?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  vote_average?: number;
+  media_type?: "movie" | "tv" | "person";
+  genre_ids?: number[];
+  original_language?: string;
+};
+
+type ShelfItem = {
+  id: string;
+  title: string;
+  year: string;
+  overview: string;
+  poster: string | null;
+  backdrop: string | null;
+  rating: number | null;
+  mediaType: "movie" | "tv";
+  source: "catalogue";
+};
+
+function mapItem(item: TmdbItem, fallbackType?: "movie" | "tv"): ShelfItem | null {
+  const mediaType = item.media_type === "tv" || fallbackType === "tv" ? "tv" : "movie";
+  const title = item.title || item.name || "";
+  if (!title || !Number.isFinite(item.id)) return null;
+
+  return {
+    id: "tmdb:" + mediaType + ":" + item.id,
+    title,
+    year: (item.release_date || item.first_air_date || "").slice(0, 4),
+    overview: item.overview || "Discover more about this title.",
+    poster: posterUrl(item.poster_path),
+    backdrop: posterUrl(item.backdrop_path, "original"),
+    rating: typeof item.vote_average === "number" && item.vote_average > 0
+      ? Math.round(item.vote_average * 10) / 10
+      : null,
+    mediaType,
+    source: "catalogue"
+  };
+}
+
+function mapList(items: TmdbItem[] | undefined, type?: "movie" | "tv", limit = 18): ShelfItem[] {
+  return (items || [])
+    .map((item) => mapItem(item, type))
+    .filter((item): item is ShelfItem => Boolean(item))
+    .filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index)
+    .slice(0, limit);
+}
+
+export async function GET() {
+  const region = regionCode();
+
+  const [
+    trending,
+    nowPlaying,
+    upcoming,
+    popularMovies,
+    popularSeries,
+    topMovies,
+    animeMovies,
+    animeSeries,
+    cartoons,
+    documentaries
+  ] = await Promise.all([
+    tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/week", { language: "en-US" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/movie/now_playing", { language: "en-US", region, page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/movie/upcoming", { language: "en-US", region, page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/movie/popular", { language: "en-US", region, page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/tv/popular", { language: "en-US", page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/movie/top_rated", { language: "en-US", region, page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
+      language: "en-US", sort_by: "popularity.desc", with_genres: "16",
+      with_original_language: "ja", page: "1"
+    }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/discover/tv", {
+      language: "en-US", sort_by: "popularity.desc", with_genres: "16",
+      with_original_language: "ja", page: "1"
+    }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
+      language: "en-US", sort_by: "popularity.desc", with_genres: "16",
+      without_original_language: "ja", page: "1"
+    }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
+      language: "en-US", sort_by: "popularity.desc", with_genres: "99", page: "1"
+    })
+  ]);
+
+  const trendingItems = mapList(trending?.results, undefined, 20);
+  const releases = mapList([
+    ...(nowPlaying?.results || []).map((item) => ({ ...item, media_type: "movie" as const })),
+    ...(upcoming?.results || []).map((item) => ({ ...item, media_type: "movie" as const }))
+  ], "movie", 20);
+
+  const shelves = [
+    { id: "trending", title: "Trending now", eyebrow: "THE TITLES EVERYONE IS TALKING ABOUT", items: trendingItems },
+    { id: "top10", title: "Top 10 in cinema", eyebrow: "POPULARITY, RANKED", items: mapList(popularMovies?.results, "movie", 10) },
+    { id: "new-releases", title: "New releases", eyebrow: "JUST ARRIVED AND COMING SOON", items: releases },
+    { id: "movies", title: "Popular movies", eyebrow: "FEATURE FILMS TO GET LOST IN", items: mapList(popularMovies?.results, "movie") },
+    { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: mapList(popularSeries?.results, "tv") },
+    { id: "anime", title: "Anime", eyebrow: "ANIMATION FROM JAPAN", items: mapList([
+      ...(animeSeries?.results || []).map((item) => ({ ...item, media_type: "tv" as const })),
+      ...(animeMovies?.results || []).map((item) => ({ ...item, media_type: "movie" as const }))
+    ]) },
+    { id: "cartoons", title: "Animation & cartoons", eyebrow: "ANIMATION FOR EVERY MOOD", items: mapList(cartoons?.results, "movie") },
+    { id: "documentaries", title: "Documentaries", eyebrow: "REAL STORIES. BIG IDEAS.", items: mapList(documentaries?.results, "movie") },
+    { id: "critics", title: "Top rated movies", eyebrow: "HIGHLY RATED BY THE COMMUNITY", items: mapList(topMovies?.results, "movie") }
+  ].filter((shelf) => shelf.items.length > 0);
+
+  return NextResponse.json({
+    region,
+    configured: Boolean(process.env.TMDB_READ_ACCESS_TOKEN),
+    featured: trendingItems[0] || releases[0] || popularMovies?.results?.map((item) => mapItem(item, "movie")).find(Boolean) || null,
+    shelves
+  }, {
+    headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" }
+  });
+}
