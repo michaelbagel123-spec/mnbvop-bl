@@ -59,10 +59,18 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    const playbackUrl = await jellyfinPlaybackUrl(item.Id);
+    if (!playbackUrl) {
+      return NextResponse.json({
+        kind: "alternative",
+        message: "Jellyfin found this title but did not return a playable media source. Check the user's playback permissions and the server's transcoding settings."
+      });
+    }
+
     return NextResponse.json({
       kind: "jellyfin",
       title: item.Name || "Jellyfin video",
-      playbackUrl: jellyfinPlaybackUrl(item.Id),
+      playbackUrl,
       captions: (item.MediaSources || []).flatMap((source) =>
         (source.MediaStreams || [])
           .filter((stream) => stream.Type === "Subtitle")
