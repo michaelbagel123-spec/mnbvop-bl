@@ -70,6 +70,8 @@ try {
   const jellyfinProxy = await request("/api/jellyfin/proxy/Videos/00000000-0000-0000-0000-000000000000/master.m3u8");
   assert.equal(jellyfinProxy.status, 404, "Jellyfin proxy must fail closed when no server credentials are configured");
 
+  const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   const tmdbSource = await readFile(new URL("../lib/tmdb.ts", import.meta.url), "utf8");
   const jellyfinSource = await readFile(new URL("../lib/jellyfin.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
@@ -81,8 +83,6 @@ try {
   assert.match(jellyfinSource, /X-Emby-Token/, "Jellyfin credentials must be attached only by the server integration");
   assert.match(searchSource, /searchJellyfin/, "Search must query the connected Jellyfin library");
 
-  const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
-  const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   assert.ok(!watchSource.includes("archive.org") && !watchSource.includes("@/lib/archive"),
     "Playback resolver must not call Internet Archive");
   assert.ok(!searchSource.includes("archive.org") && !searchSource.includes("@/lib/archive"),
