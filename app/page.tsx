@@ -76,7 +76,8 @@ const categoryLabels: Array<{ id: Category; label: string; shelf: string }> = [
   { id: "movie", label: "Movies", shelf: "movies" },
   { id: "series", label: "Series", shelf: "series" },
   { id: "anime", label: "Anime", shelf: "anime" },
-  { id: "cartoon", label: "Animation", shelf: "cartoons" }
+  { id: "cartoon", label: "Cartoons", shelf: "cartoons" },
+  { id: "documentary", label: "Documentaries", shelf: "documentaries" }
 ];
 
 function categoryLabel(category: Category) {
