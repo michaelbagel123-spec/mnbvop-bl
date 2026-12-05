@@ -353,7 +353,7 @@ export default function Home() {
           <a className="nav-link" href="#movies" onClick={() => setMobileMenuOpen(false)}>Movies</a>
           <a className="nav-link" href="#series" onClick={() => setMobileMenuOpen(false)}>Series</a>
           <a className="nav-link" href="#anime" onClick={() => setMobileMenuOpen(false)}>Anime</a>
-          <a className="nav-link" href="#cartoons" onClick={() => setMobileMenuOpen(false)}>Animation</a>
+          <a className="nav-link" href="#cartoons" onClick={() => setMobileMenuOpen(false)}>Cartoons</a>
           <a className="nav-link" href="#documentaries" onClick={() => setMobileMenuOpen(false)}>Documentaries</a>
         </nav>
 
