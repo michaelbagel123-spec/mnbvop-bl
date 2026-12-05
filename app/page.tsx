@@ -543,7 +543,7 @@ export default function Home() {
       <footer className="site-footer">
         <a className="wordmark" href="#"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
         <span>DISCOVER STORIES. RESPECT THE RIGHTS.</span>
-        <span className="tmdb-attribution">This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a></span>
+        <span className="tmdb-attribution"><img className="tmdb-logo" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" /><span>This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a> · <a href="https://www.themoviedb.org/api-terms-of-use" target="_blank" rel="noreferrer">API terms</a></span></span>
         <span>© {new Date().getFullYear()} ALFAMVIES</span>
       </footer>
 
