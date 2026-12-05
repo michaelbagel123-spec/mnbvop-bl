@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 
 type MediaType = "movie" | "tv";
@@ -129,7 +129,6 @@ export default function Home() {
   const [watchLoading, setWatchLoading] = useState(false);
   const [playerError, setPlayerError] = useState(false);
   const [playerMuted, setPlayerMuted] = useState(true);
-  const [hlsError, setHlsError] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
@@ -172,6 +171,7 @@ export default function Home() {
       searchRef.current?.focus();
       return;
     }
+    closeWatch();
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -180,7 +180,6 @@ export default function Home() {
     setSearched(true);
     setSearchLoading(true);
     setSearchError("");
-    closeWatch();
 
     try {
       const response = await fetch(
@@ -261,7 +260,6 @@ export default function Home() {
 
     const fallbackToDirect = (reason: string) => {
       if (!active) return;
-      setHlsError(reason);
       destroyHls();
       setWatchResult({ kind: "direct", film: result.film });
     };
@@ -322,13 +320,6 @@ export default function Home() {
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void searchTitles(query);
-  }
-
-  function activateCard(event: KeyboardEvent<HTMLElement>, item: CatalogueItem) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      void openTitle(item);
-    }
   }
 
   function enableSound() {
