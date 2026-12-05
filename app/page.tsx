@@ -162,7 +162,6 @@ export default function Home() {
     setWatchResult(null);
     setWatchLoading(false);
     setPlayerError(false);
-    setHlsError("");
   }, []);
 
   async function searchTitles(term: string, selectedCategory = category) {
