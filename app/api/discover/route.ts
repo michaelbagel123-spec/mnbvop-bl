@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { posterUrl, regionCode, tmdbRequest } from "@/lib/tmdb";
+import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 
 export const revalidate = 1800;
 
@@ -119,7 +119,7 @@ export async function GET() {
 
   return NextResponse.json({
     region,
-    configured: Boolean(process.env.TMDB_READ_ACCESS_TOKEN),
+    configured: tmdbConfigured(),
     featured: trendingItems[0] || releases[0] || popularMovies?.results?.map((item) => mapItem(item, "movie")).find(Boolean) || null,
     shelves
   }, {
