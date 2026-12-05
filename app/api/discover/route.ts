@@ -54,7 +54,7 @@ function mapItem(item: TmdbItem, fallbackType?: "movie" | "tv"): ShelfItem | nul
 function mapCinemetaItem(item: CinemetaMovie, type: CinemetaType): ShelfItem | null {
   const title = item.name || item.title || "";
   const imdbId = item.imdb_id || item.id;
-  if (!title.trim() || !/^tt\\d{5,12}$/.test(imdbId || "")) return null;
+  if (!title.trim() || !/^tt\d{5,12}$/.test(imdbId || "")) return null;
 
   const yearValue = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
   const ratingValue = item.imdbRating ? Number(item.imdbRating) : NaN;
