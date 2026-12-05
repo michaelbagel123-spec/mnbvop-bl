@@ -8,7 +8,7 @@ type MediaType = "movie" | "tv";
 
 type CatalogueItem = {
   id: string;
-  source: "open" | "catalogue" | "vimeo";
+  source: "catalogue" | "vimeo";
   mediaType: MediaType;
   title: string;
   year: string;
@@ -50,7 +50,7 @@ type YouTubeFilm = {
 type Provider = { id: number; name: string; logo: string | null; type: string };
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
-  | { kind: "hls"; film: OpenFilm; session: string; playlistUrl: string }
+  | { kind: "hls"; film: OpenFilm; playlistUrl: string }
   | { kind: "youtube"; film: YouTubeFilm }
   | { kind: "vimeo"; film: VimeoFilm }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
@@ -261,10 +261,6 @@ export default function Home() {
     return () => {
       active = false;
       destroyHls();
-      void fetch(`/api/rivulet/${watchResult.session}`, {
-        method: "DELETE",
-        keepalive: true
-      }).catch(() => undefined);
     };
   }, [watchResult]);
 
@@ -512,7 +508,7 @@ export default function Home() {
                 {playerError && <div className="player-error" role="alert">Playback could not start from this source.</div>}
                 {muted && !playerError && <button className="sound-toggle" type="button" onClick={enableSound}>ENABLE SOUND</button>}
                 {watchResult.kind === "hls"
-                  ? <div className="source-caption"><span className="pulse-dot" /> VERIFIED OPEN-LICENSE SOURCE · RIVULET HLS TRANSCODE</div>
+                  ? <div className="source-caption"><span className="pulse-dot" /> VERIFIED LICENSED SUPPLIER HLS STREAM</div>
                   : <div className="source-caption"><span className="pulse-dot" /> VERIFIED {watchResult.film.licenseName.toUpperCase()} <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENSE DETAILS ↗</a></div>}
               </div>
             )}
