@@ -1,21 +1,36 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 
-type Category = "movie" | "series" | "anime" | "cartoon";
 type MediaType = "movie" | "tv";
+type Category = "movie" | "series" | "anime" | "cartoon";
 
 type CatalogueItem = {
   id: string;
-  source: "open" | "catalogue" | "vimeo";
+  source?: "open" | "catalogue" | "vimeo";
   mediaType: MediaType;
   title: string;
   year: string;
   overview: string;
   poster: string | null;
+  backdrop?: string | null;
   rating: number | null;
   directAvailable?: boolean;
+};
+
+type Shelf = {
+  id: string;
+  title: string;
+  eyebrow: string;
+  items: CatalogueItem[];
+};
+
+type DiscoveryResponse = {
+  region: string;
+  configured: boolean;
+  featured: CatalogueItem | null;
+  shelves: Shelf[];
 };
 
 type OpenFilm = {
@@ -48,6 +63,7 @@ type YouTubeFilm = {
 };
 
 type Provider = { id: number; name: string; logo: string | null; type: string };
+
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; session: string; playlistUrl: string }
@@ -56,70 +72,130 @@ type WatchResult =
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "alternative"; message?: string };
 
-const categories: Array<{ id: Category; label: string; description: string }> = [
-  { id: "movie", label: "Movies", description: "Feature films and cinema" },
-  { id: "series", label: "Series", description: "Television and episodic stories" },
-  { id: "anime", label: "Anime", description: "Japanese animation" },
-  { id: "cartoon", label: "Cartoons", description: "Animation and family favourites" }
+const categoryLabels: Array<{ id: Category; label: string; shelf: string }> = [
+  { id: "movie", label: "Movies", shelf: "movies" },
+  { id: "series", label: "Series", shelf: "series" },
+  { id: "anime", label: "Anime", shelf: "anime" },
+  { id: "cartoon", label: "Animation", shelf: "cartoons" }
 ];
 
-const quickSearches: Record<Category, string[]> = {
-  movie: ["Spider-Man", "The Dark Knight", "Interstellar", "Classic horror"],
-  series: ["Breaking Bad", "The Office", "Planet Earth", "Sherlock"],
-  anime: ["Naruto", "One Piece", "Death Note", "Akira"],
-  cartoon: ["SpongeBob", "Avatar: The Last Airbender", "Toy Story", "The Simpsons"]
-};
+function categoryLabel(category: Category) {
+  return categoryLabels.find((item) => item.id === category)?.label || "Movies";
+}
 
-function categoryLabel(category: Category): string {
-  return categories.find((item) => item.id === category)?.label || "Movies";
+function TitleCard({
+  item,
+  rank,
+  onOpen
+}: {
+  item: CatalogueItem;
+  rank?: number;
+  onOpen: (item: CatalogueItem) => void;
+}) {
+  return (
+    <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => onOpen(item)}>
+      <span className="poster-wrap">
+        {item.poster
+          ? <img className="poster-image" src={item.poster} alt="" loading="lazy" />
+          : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
+        <span className="poster-shade" />
+        <span className="poster-play"><span>↗</span></span>
+        {item.directAvailable && <span className="card-source-tag">IN-PLAYER</span>}
+        {rank && <span className="rank-number">{rank}</span>}
+      </span>
+      <span className="title-card-copy">
+        <span className="title-row">
+          <strong>{item.title}</strong>
+          {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
+        </span>
+        <span className="title-meta">{item.year || "Feature"} <i>•</i> {item.mediaType === "tv" ? "Series" : "Movie"}</span>
+      </span>
+    </button>
+  );
 }
 
 export default function Home() {
+  const [discovery, setDiscovery] = useState<DiscoveryResponse | null>(null);
+  const [discoveryLoading, setDiscoveryLoading] = useState(true);
+  const [discoveryError, setDiscoveryError] = useState("");
   const [category, setCategory] = useState<Category>("movie");
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<CatalogueItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [searchItems, setSearchItems] = useState<CatalogueItem[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [searched, setSearched] = useState(false);
   const [watching, setWatching] = useState<CatalogueItem | null>(null);
   const [watchResult, setWatchResult] = useState<WatchResult | null>(null);
   const [watchLoading, setWatchLoading] = useState(false);
   const [playerError, setPlayerError] = useState(false);
+  const [playerMuted, setPlayerMuted] = useState(true);
   const [hlsError, setHlsError] = useState("");
-  const [muted, setMuted] = useState(true);
-  const [searchError, setSearchError] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const searchRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
 
-  async function search(term: string, selectedCategory: Category = category) {
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/discover", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Catalogue discovery could not be loaded.");
+        return await response.json() as DiscoveryResponse;
+      })
+      .then((data) => {
+        setDiscovery(data);
+        setDiscoveryError("");
+      })
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setDiscoveryError("The catalogue is temporarily unavailable. Check the TMDB API configuration and try again.");
+      })
+      .finally(() => setDiscoveryLoading(false));
+    return () => controller.abort();
+  }, []);
+
+  const closeWatch = useCallback(() => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setWatching(null);
+    setWatchResult(null);
+    setWatchLoading(false);
+    setPlayerError(false);
+    setHlsError("");
+  }, []);
+
+  async function searchTitles(term: string, selectedCategory = category) {
     const value = term.trim();
     if (!value) {
       searchRef.current?.focus();
       return;
     }
     requestRef.current?.abort();
-    requestRef.current = null;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setQuery(value);
     setCategory(selectedCategory);
-    setLoading(true);
     setSearched(true);
+    setSearchLoading(true);
     setSearchError("");
     closeWatch();
+
     try {
       const response = await fetch(
         "/api/search?q=" + encodeURIComponent(value) + "&type=" + selectedCategory,
-        { cache: "no-store" }
+        { cache: "no-store", signal: controller.signal }
       );
-      if (!response.ok) throw new Error("Catalogue search failed.");
+      if (!response.ok) throw new Error("Search request failed.");
       const data = await response.json() as { results?: CatalogueItem[] };
-      setItems(Array.isArray(data.results) ? data.results : []);
+      if (!controller.signal.aborted) setSearchItems(Array.isArray(data.results) ? data.results : []);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      setItems([]);
+      setSearchItems([]);
       setSearchError("Search is temporarily unavailable. Please try again.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setSearchLoading(false);
     }
   }
 
@@ -132,7 +208,7 @@ export default function Home() {
     setWatchLoading(true);
     setPlayerError(false);
     setHlsError("");
-    setMuted(true);
+    setPlayerMuted(true);
 
     try {
       const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id), {
@@ -146,34 +222,22 @@ export default function Home() {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setWatchResult({
         kind: "alternative",
-        message: "ALFAMVIES could not verify a playable source for this title just now."
+        message: "ALFAMVIES could not verify an authorised playable source for this title."
       });
     } finally {
       if (!controller.signal.aborted) setWatchLoading(false);
     }
   }
 
-  function closeWatch() {
-    requestRef.current?.abort();
-    requestRef.current = null;
-    setWatching(null);
-    setWatchResult(null);
-    setWatchLoading(false);
-    setPlayerError(false);
-    setHlsError("");
-  }
-
   useEffect(() => {
-    if (
-      (watchResult?.kind !== "direct" && watchResult?.kind !== "hls") ||
-      !videoRef.current
-    ) return;
-
+    const result = watchResult;
     const player = videoRef.current;
+    if (!player || (result?.kind !== "direct" && result?.kind !== "hls")) return;
+
     let active = true;
     let hls: Hls | null = null;
     player.muted = true;
-    setMuted(true);
+    setPlayerMuted(true);
     setPlayerError(false);
 
     const destroyHls = () => {
@@ -184,43 +248,35 @@ export default function Home() {
       }
     };
 
-    if (watchResult.kind === "direct") {
+    if (result.kind === "direct") {
       player.load();
-      // Muted autoplay is the browser-compatible fallback after the user chose a title.
       void player.play().catch(() => {
         if (active) setPlayerError(true);
       });
-      return () => { active = false; destroyHls(); };
+      return () => {
+        active = false;
+        destroyHls();
+      };
     }
 
-    const fallbackToDirect = (reason = "") => {
+    const fallbackToDirect = (reason: string) => {
       if (!active) return;
-      if (reason) setHlsError(reason);
+      setHlsError(reason);
       destroyHls();
-      setWatchResult({ kind: "direct", film: watchResult.film });
+      setWatchResult({ kind: "direct", film: result.film });
     };
 
-    const playNativeHls = () => {
-      player.src = watchResult.playlistUrl;
-      player.load();
-      void player.play().catch((error) => {
-        if (active) {
-          setHlsError("Native HLS play() rejected: " + String(error));
-          setPlayerError(true);
-        }
-      });
-    };
-
-    // Prefer HLS.js whenever MediaSource is supported (Chromium/Firefox). Some
-    // Chromium builds report a non-empty canPlayType for HLS while not completing
-    // native HLS segment playback. Safari uses its native HLS implementation.
     void import("hls.js").then(({ default: HlsModule }) => {
       if (!active) return;
       if (!HlsModule.isSupported()) {
         if (player.canPlayType("application/vnd.apple.mpegurl")) {
-          playNativeHls();
+          player.src = result.playlistUrl;
+          player.load();
+          void player.play().catch(() => {
+            if (active) setPlayerError(true);
+          });
         } else {
-          fallbackToDirect("Neither HLS.js nor native HLS is supported by this browser");
+          fallbackToDirect("This browser does not support HLS playback.");
         }
         return;
       }
@@ -229,39 +285,25 @@ export default function Home() {
         enableWorker: true,
         lowLatencyMode: false,
         backBufferLength: 90,
-        maxBufferLength: 30,
-        debug: false
+        maxBufferLength: 30
       });
       hlsRef.current = hls;
-      hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(watchResult.playlistUrl));
+      hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
-        if (active) void player.play().catch((error) => setHlsError("HLS.js play() rejected: " + String(error)));
+        if (active) void player.play().catch(() => setPlayerError(true));
       });
       hls.on(HlsModule.Events.ERROR, (_event, data) => {
-        const responseCode = data.response?.code;
-        const reason = JSON.stringify({
-          type: data.type,
-          details: data.details,
-          fatal: data.fatal,
-          responseCode,
-          url: data.frag?.url || data.url || ""
-        });
-        setHlsError(reason);
-        if (data.fatal) fallbackToDirect(reason);
+        if (data.fatal) {
+          fallbackToDirect("Adaptive stream failed: " + data.details);
+        }
       });
       hls.attachMedia(player);
-    }).catch((error) => {
-      if (player.canPlayType("application/vnd.apple.mpegurl")) {
-        playNativeHls();
-      } else {
-        fallbackToDirect("HLS.js failed to load: " + String(error));
-      }
-    });
+    }).catch(() => fallbackToDirect("The HLS playback engine could not be loaded."));
 
     return () => {
       active = false;
       destroyHls();
-      void fetch(`/api/rivulet/${watchResult.session}`, {
+      void fetch("/api/rivulet/" + result.session, {
         method: "DELETE",
         keepalive: true
       }).catch(() => undefined);
@@ -270,21 +312,16 @@ export default function Home() {
 
   useEffect(() => {
     if (!watching) return;
-    function handleKey(event: globalThis.KeyboardEvent) {
+    const handleKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") closeWatch();
-    }
+    };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [watching]);
+  }, [watching, closeWatch]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void search(query);
-  }
-
-  function chooseCategory(next: Category) {
-    setCategory(next);
-    if (query.trim()) void search(query, next);
+    void searchTitles(query);
   }
 
   function activateCard(event: KeyboardEvent<HTMLElement>, item: CatalogueItem) {
@@ -296,196 +333,182 @@ export default function Home() {
 
   function enableSound() {
     const player = videoRef.current;
-    if (player) {
-      player.muted = false;
-      setMuted(false);
-      void player.play().catch(() => setPlayerError(true));
-    }
+    if (!player) return;
+    player.muted = false;
+    setPlayerMuted(false);
+    void player.play().catch(() => setPlayerError(true));
   }
 
-  return (
-    <main className="app-shell">
-      <div className="ambient ambient-red" aria-hidden="true" />
-      <div className="ambient ambient-violet" aria-hidden="true" />
+  const featured = discovery?.featured || null;
+  const shelves = discovery?.shelves || [];
 
-      <header className="topbar">
-        <a className="brand" href="#" aria-label="ALFAMVIES home">
-          <span className="brand-mark">A</span>
-          <span className="brand-word">ALFAMVIES<span>.</span></span>
+  return (
+    <main className="streaming-app">
+      <div className="ambient ambient-one" aria-hidden="true" />
+      <div className="ambient ambient-two" aria-hidden="true" />
+
+      <header className="site-header">
+        <a className="wordmark" href="#" aria-label="ALFAMVIES home">
+          <span className="wordmark-symbol">A</span>
+          <span>ALFAMVIES<span className="wordmark-period">.</span></span>
         </a>
-        <nav className="category-nav" aria-label="Browse categories">
-          {categories.map((entry) => (
-            <button
-              type="button"
-              key={entry.id}
-              className={category === entry.id ? "nav-category active" : "nav-category"}
-              onClick={() => chooseCategory(entry.id)}
-            >
-              {entry.label}
-            </button>
-          ))}
+
+        <button className="mobile-menu-toggle glass-control" type="button" onClick={() => setMobileMenuOpen((value) => !value)} aria-expanded={mobileMenuOpen} aria-label="Toggle navigation">
+          <span /><span /><span />
+        </button>
+
+        <nav className={mobileMenuOpen ? "main-nav nav-open" : "main-nav"} aria-label="Main navigation">
+          <a className="nav-link active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
+          <a className="nav-link" href="#movies" onClick={() => setMobileMenuOpen(false)}>Movies</a>
+          <a className="nav-link" href="#series" onClick={() => setMobileMenuOpen(false)}>Series</a>
+          <a className="nav-link" href="#anime" onClick={() => setMobileMenuOpen(false)}>Anime</a>
+          <a className="nav-link" href="#cartoons" onClick={() => setMobileMenuOpen(false)}>Animation</a>
+          <a className="nav-link" href="#documentaries" onClick={() => setMobileMenuOpen(false)}>Documentaries</a>
         </nav>
-        <div className="topbar-status"><span /> YOUR CINEMA</div>
+
+        <button className="header-search glass-control" type="button" onClick={() => searchRef.current?.focus()} aria-label="Focus search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+          <span>Search titles</span>
+          <kbd>⌘ K</kbd>
+        </button>
+        <div className="profile-orb" aria-label="ALFAMVIES profile">A</div>
       </header>
 
-      <section className="hero">
-        <div className="hero-copy">
-          <div className="eyebrow"><span /> ALL YOUR STORIES. ONE DESTINATION.</div>
-          <h1>Find it.<br /><em>Press play.</em></h1>
-          <p className="hero-subtitle">
-            Search across movies, series, anime and cartoons. Choose a title once;
-            ALFAMVIES checks for a verified in-player source automatically.
-          </p>
-          <form className="searchbar" onSubmit={submitSearch} role="search">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" />
-            </svg>
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={"Search " + categoryLabel(category).toLowerCase() + "..."}
-              aria-label={"Search " + categoryLabel(category)}
-            />
-            <button type="submit" disabled={!query.trim() || loading}>
-              {loading ? <span className="button-spinner" /> : <>SEARCH <span className="button-arrow">↗</span></>}
-            </button>
-          </form>
-          <div className="quick-searches">
-            <span>POPULAR SEARCHES</span>
-            {quickSearches[category].map((term) => (
-              <button type="button" key={term} onClick={() => void search(term)}>{term}</button>
-            ))}
-          </div>
-          <div className="hero-footnote"><span className="secure-dot" /> Playback is checked when you select a title</div>
+      <section className="hero-feature" id="home">
+        <div
+          className="hero-backdrop"
+          style={featured?.backdrop ? {
+            backgroundImage: "linear-gradient(90deg, rgba(6,7,12,.98) 0%, rgba(6,7,12,.84) 36%, rgba(6,7,12,.22) 75%, rgba(6,7,12,.42) 100%), linear-gradient(0deg, #08090d 0%, transparent 36%), url(" + featured.backdrop + ")"
+          } : undefined}
+        />
+        <div className="hero-content">
+          <div className="hero-kicker"><span className="live-pulse" /> YOUR NEXT STORY STARTS HERE</div>
+          {discoveryLoading && <div className="hero-skeleton"><span /><span /><span /></div>}
+          {!discoveryLoading && featured && (
+            <>
+              <div className="feature-label"><span>FEATURED</span><i /> {featured.mediaType === "tv" ? "SERIES" : "MOVIE"} SPOTLIGHT</div>
+              <h1>{featured.title}</h1>
+              <div className="feature-meta">
+                {featured.year && <span>{featured.year}</span>}
+                {featured.rating !== null && <span className="feature-rating">★ {featured.rating.toFixed(1)} / 10</span>}
+                <span className="hd-chip">CATALOGUE</span>
+              </div>
+              <p className="hero-description">{featured.overview}</p>
+              <div className="hero-actions">
+                <button className="primary-action" type="button" onClick={() => void openTitle(featured)}>
+                  <span>↗</span> {featured.directAvailable ? "Play title" : "Watch options"}
+                </button>
+                <a className="secondary-action glass-control" href="#trending">Explore catalogue <span>↓</span></a>
+              </div>
+              <p className="hero-note">Catalogue availability is not the same as an in-player streaming licence.</p>
+            </>
+          )}
+          {!discoveryLoading && !featured && (
+            <>
+              <div className="feature-label"><span>WELCOME TO</span></div>
+              <h1>ALFAMVIES</h1>
+              <p className="hero-description">Your movies, series, anime and documentaries—brought together in one cinematic library.</p>
+              <p className="hero-note">{discoveryError || "Connect a TMDB API token to populate the discovery shelves."}</p>
+            </>
+          )}
         </div>
-
-        <div className="hero-art" aria-hidden="true">
-          <div className="art-halo" />
-          <div className="art-glass-card">
-            <div className="art-topline"><span>ALFAMVIES ORIGINAL EXPERIENCE</span><i /></div>
-            <div className="art-monogram">A</div>
-            <div className="art-bottomline">
-              <span>YOUR NEXT STORY</span>
-              <strong>STARTS HERE</strong>
-            </div>
-            <div className="art-orbit orbit-one" />
-            <div className="art-orbit orbit-two" />
-          </div>
-          <div className="floating-glass floating-top"><span className="float-icon">✦</span><span>ONE SEARCH<br /><b>ENDLESS STORIES</b></span></div>
-          <div className="floating-glass floating-bottom"><span className="pulse-dot" /> ONE-CLICK PLAYBACK</div>
+        <div className="hero-glass-status glass-surface">
+          <span className="status-icon">✦</span>
+          <span><strong>One destination</strong><small>Movies, series & more</small></span>
+          <i />
         </div>
+        <div className="hero-bottom-fade" />
       </section>
 
-      <section className="browse-section" id="discover">
-        <div className="section-head">
-          <div>
-            <div className="eyebrow"><span /> BROWSE YOUR WAY</div>
-            <h2>{searched ? "Results for " + query : "What are you in the mood for?"}</h2>
-            <p>{searched ? categoryLabel(category) + " · Select any title to open its player." : "Choose a category, search a title, then tap it to launch playback."}</p>
-          </div>
-          {searched && <div className="result-total">{items.length}<span> TITLES</span></div>}
-        </div>
+      <section className="search-dock glass-surface" aria-label="Search catalogue">
+        <form className="search-form" role="search" onSubmit={submitSearch}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={"Search " + categoryLabel(category).toLowerCase() + ", a director, or a franchise"}
+            aria-label="Search movies and series"
+          />
+          <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
+            {categoryLabels.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
+          </select>
+          <button type="submit" disabled={!query.trim() || searchLoading}>{searchLoading ? "Searching…" : "Search"}</button>
+        </form>
+      </section>
 
-        <div className="category-tiles" aria-label="Media categories">
-          {categories.map((entry, index) => (
-            <button
-              type="button"
-              key={entry.id}
-              className={category === entry.id ? "category-tile selected" : "category-tile"}
-              onClick={() => chooseCategory(entry.id)}
-            >
-              <span className={"tile-art tile-art-" + index}>{["M", "S", "A", "C"][index]}</span>
-              <span className="tile-copy"><strong>{entry.label}</strong><small>{entry.description}</small></span>
-              <span className="tile-arrow">↗</span>
-            </button>
-          ))}
-        </div>
-
+      <section className="catalogue-area">
         {searchError && <div className="notice-error" role="alert">{searchError}</div>}
+        {searched && (
+          <section className="shelf search-results" aria-live="polite">
+            <div className="shelf-heading">
+              <div><span className="shelf-eyebrow">CATALOGUE SEARCH</span><h2>Results for “{query}”</h2></div>
+              <button type="button" className="clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Clear results ×</button>
+            </div>
+            {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
+            {!searchLoading && searchItems.length > 0 && (
+              <div className="title-grid">
+                {searchItems.map((item) => <TitleCard item={item} key={item.id} onOpen={openTitle} />)}
+              </div>
+            )}
+            {!searchLoading && searchItems.length === 0 && !searchError && (
+              <div className="empty-search"><strong>No matching titles found</strong><span>Try a different spelling or another category.</span></div>
+            )}
+          </section>
+        )}
 
-        {!searched && (
-          <div className="welcome-panel">
-            <div className="welcome-play">▶</div>
-            <div><h3>Your next watch is one search away.</h3><p>Search a title above. Tap its poster or card and ALFAMVIES will immediately check and open the available in-player source.</p></div>
+        {!searched && discoveryLoading && (
+          <div className="discovery-loading">
+            <div className="loading-shelf"><span /><span /><span /><span /><span /></div>
+            <div className="loading-shelf"><span /><span /><span /><span /><span /></div>
           </div>
         )}
 
-        {loading && (
-          <div className="title-grid" aria-label="Loading titles">
-            {Array.from({ length: 10 }, (_, index) => <div className="title-skeleton" key={index} />)}
+        {!searched && !discoveryLoading && discoveryError && (
+          <div className="catalogue-error" role="alert">
+            <span className="error-symbol">!</span>
+            <div><strong>Catalogue not connected</strong><p>{discoveryError}</p></div>
           </div>
         )}
 
-        {!loading && searched && items.length > 0 && (
-          <div className="title-grid">
-            {items.map((item) => (
-              <article
-                className="title-card"
-                data-media-id={item.id}
-                key={item.id}
-                role="button"
-                tabIndex={0}
-                aria-label={"Open " + item.title + " in the ALFAMVIES player"}
-                onClick={() => void openTitle(item)}
-                onKeyDown={(event) => activateCard(event, item)}
-              >
-                <div className="poster-wrap">
-                  {item.poster
-                    ? <img className="poster-image" src={item.poster} alt="" loading="lazy" />
-                    : <div className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></div>}
-                  <div className="poster-vignette" />
-                  <span className={item.directAvailable ? "availability-tag playable" : "availability-tag"}>
-                    {item.directAvailable ? "PLAYABLE SOURCE" : "TAP TO PLAY"}
-                  </span>
-                  <span className="poster-play"><span>▶</span></span>
-                </div>
-                <div className="title-card-copy">
-                  <div className="title-row">
-                    <h3>{item.title}</h3>
-                    {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
-                  </div>
-                  <p>{item.year || "Title"} <span>·</span> {categoryLabel(category)}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+        {!searched && !discoveryLoading && shelves.map((shelf) => (
+          <section className="shelf" id={shelf.id} key={shelf.id}>
+            <div className="shelf-heading">
+              <div><span className="shelf-eyebrow">{shelf.eyebrow}</span><h2>{shelf.title}</h2></div>
+              <span className="shelf-count">{shelf.items.length} TITLES <i>↗</i></span>
+            </div>
+            <div className={shelf.id === "top10" ? "title-grid top-ten-grid" : "title-grid"}>
+              {shelf.items.map((item, index) => (
+                <TitleCard item={item} rank={shelf.id === "top10" ? index + 1 : undefined} key={item.id} onOpen={openTitle} />
+              ))}
+            </div>
+          </section>
+        ))}
 
-        {!loading && searched && items.length === 0 && (
-          <div className="empty-panel">
-            <span className="empty-icon">⌕</span>
-            <h3>No matching {categoryLabel(category).toLowerCase()} found</h3>
-            <p>Try another title or switch category. The catalogue can only show titles returned by its connected sources.</p>
-          </div>
+        {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && (
+          <div className="catalogue-error"><strong>No discovery shelves are available right now.</strong><p>Check that TMDB is configured and try again.</p></div>
         )}
       </section>
 
-      <footer className="footer">
-        <a className="brand" href="#"><span className="brand-mark">A</span><span className="brand-word">ALFAMVIES<span>.</span></span></a>
-        <p>Find it. Press play. Enjoy the story.</p>
+      <footer className="site-footer">
+        <a className="wordmark" href="#"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
+        <span>DISCOVER STORIES. RESPECT THE RIGHTS.</span>
         <span>© {new Date().getFullYear()} ALFAMVIES</span>
       </footer>
 
       {watching && (
         <div className="player-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
-          <section className="player-window" data-hls-error={hlsError} role="dialog" aria-modal="true" aria-labelledby="player-title">
+          <section className="player-window glass-surface" role="dialog" aria-modal="true" aria-labelledby="player-title">
             <div className="player-topbar">
-              <div className="player-brand"><span className="player-brand-mark">A</span><span>ALFAMVIES</span><i /> NOW PLAYING</div>
-              <button className="player-close" type="button" onClick={closeWatch} aria-label="Close player">×</button>
+              <div className="player-brand"><span className="player-brand-mark">A</span><strong>ALFAMVIES</strong><i /> NOW PLAYING</div>
+              <button className="player-close glass-control" type="button" onClick={closeWatch} aria-label="Close player">×</button>
             </div>
             <div className="player-titlebar">
-              <div><h2 id="player-title">{watching.title}</h2><p>{watching.year || "Selected title"} · {categoryLabel(category)}</p></div>
-              {watchResult?.kind === "direct" && <span className="verified-badge"><i /> VERIFIED SOURCE</span>}
+              <div><h2 id="player-title">{watching.title}</h2><p>{watching.year || "Selected title"} · {watching.mediaType === "tv" ? "Series" : "Movie"}</p></div>
+              {(watchResult?.kind === "direct" || watchResult?.kind === "hls") && <span className="verified-badge"><i /> VERIFIED SOURCE</span>}
             </div>
 
-            {watchLoading && (
-              <div className="player-stage player-loading">
-                <div className="loading-ring" />
-                <strong>STARTING YOUR TITLE</strong>
-                <span>Checking available playback sources…</span>
-              </div>
-            )}
+            {watchLoading && <div className="player-loading"><div className="loading-ring" /><strong>CHECKING PLAYBACK</strong><span>Verifying the available source…</span></div>}
 
             {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && (
               <div className="player-stage">
@@ -497,66 +520,56 @@ export default function Home() {
                   playsInline
                   preload="auto"
                   autoPlay
-                  muted={muted}
+                  muted={playerMuted}
                   onError={() => {
-                    if (watchResult.kind === "hls") {
-                      setHlsError("Video element error while loading HLS: " + String(videoRef.current?.error?.code || "unknown"));
-                      hlsRef.current?.destroy();
-                      hlsRef.current = null;
-                      setWatchResult({ kind: "direct", film: watchResult.film });
-                    } else {
-                      setPlayerError(true);
-                    }
+                    if (watchResult.kind === "hls") setWatchResult({ kind: "direct", film: watchResult.film });
+                    else setPlayerError(true);
                   }}
                 />
                 {playerError && <div className="player-error" role="alert">Playback could not start from this source.</div>}
-                {muted && !playerError && <button className="sound-toggle" type="button" onClick={enableSound}>ENABLE SOUND</button>}
-                {watchResult.kind === "hls"
-                  ? <div className="source-caption"><span className="pulse-dot" /> VERIFIED OPEN-LICENSE SOURCE · RIVULET HLS TRANSCODE</div>
-                  : <div className="source-caption"><span className="pulse-dot" /> VERIFIED {watchResult.film.licenseName.toUpperCase()} <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENSE DETAILS ↗</a></div>}
+                {playerMuted && !playerError && <button className="sound-toggle glass-control" type="button" onClick={enableSound}>Enable sound</button>}
+                <div className="source-caption"><span className="live-pulse" /> VERIFIED {watchResult.film.licenseName.toUpperCase()} <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENCE DETAILS ↗</a></div>
               </div>
             )}
 
             {!watchLoading && watchResult?.kind === "vimeo" && (
               <div className="player-stage">
                 <div className="embed-frame"><iframe src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1&muted=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
-                <div className="source-caption"><span className="pulse-dot" /> CONNECTED PUBLIC VIMEO OTT VIDEO</div>
+                <div className="source-caption"><span className="live-pulse" /> CONNECTED PUBLIC VIMEO VIDEO</div>
               </div>
             )}
 
             {!watchLoading && watchResult?.kind === "youtube" && (
               <div className="player-stage">
                 <div className="embed-frame"><iframe src={watchResult.film.embedUrl + "&mute=1"} title={watchResult.film.videoTitle} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>
-                <div className="source-caption"><span className="pulse-dot" /> YOUTUBE CREATIVE COMMONS · {watchResult.film.channelTitle}</div>
+                <div className="source-caption"><span className="live-pulse" /> CREATIVE COMMONS VIDEO · {watchResult.film.channelTitle}</div>
               </div>
             )}
 
             {!watchLoading && watchResult?.kind === "providers" && (
               <div className="unavailable-stage">
                 <div className="unavailable-symbol">▧</div>
-                <h3>This title isn't playable inside ALFAMVIES yet</h3>
+                <h3>This title is in the catalogue, but not playable inside ALFAMVIES</h3>
                 <p>{watchResult.message}</p>
-                {watchResult.providers.length > 0 && (
-                  <div className="provider-chips">
-                    {watchResult.providers.map((provider) => (
-                      <span className="provider-chip" key={provider.id + provider.type}>
-                        {provider.logo && <img src={provider.logo} alt="" />}
-                        <b>{provider.name}</b><small>{provider.type}</small>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {watchResult.providerPage && <a className="official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">SEE OFFICIAL OPTIONS <span>↗</span></a>}
+                {watchResult.providers.length > 0 && <div className="provider-chips">
+                  {watchResult.providers.map((provider) => <span className="provider-chip" key={provider.id + provider.type}>
+                    {provider.logo && <img src={provider.logo} alt="" />}
+                    <b>{provider.name}</b><small>{provider.type}</small>
+                  </span>)}
+                </div>}
+                {watchResult.providerPage && <a className="official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">VIEW OFFICIAL OPTIONS <span>↗</span></a>}
               </div>
             )}
 
             {!watchLoading && watchResult?.kind === "alternative" && (
               <div className="unavailable-stage">
                 <div className="unavailable-symbol">⌕</div>
-                <h3>We couldn't start this title</h3>
-                <p>{watchResult.message || "No verified in-player stream is connected for this title."}</p>
+                <h3>No verified in-player stream is connected</h3>
+                <p>{watchResult.message || "This title has no authorised playback source in ALFAMVIES yet."}</p>
               </div>
             )}
+
+            {!watchLoading && !watchResult && <div className="player-loading"><div className="loading-ring" /><strong>LOADING</strong></div>}
           </section>
         </div>
       )}
