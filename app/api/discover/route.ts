@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
+import { CinemetaMovie, CinemetaType, getCinemetaTop } from "@/lib/cinemeta";
 
 export const revalidate = 1800;
 
@@ -50,6 +51,26 @@ function mapItem(item: TmdbItem, fallbackType?: "movie" | "tv"): ShelfItem | nul
   };
 }
 
+function mapCinemetaItem(item: CinemetaMovie, type: CinemetaType): ShelfItem | null {
+  const title = item.name || item.title || "";
+  const imdbId = item.imdb_id || item.id;
+  if (!title.trim() || !/^tt\\d{5,12}$/.test(imdbId || "")) return null;
+
+  const yearValue = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
+  const ratingValue = item.imdbRating ? Number(item.imdbRating) : NaN;
+  return {
+    id: "cinemeta:" + type + ":" + imdbId,
+    title,
+    year: yearValue,
+    overview: item.description || "Discover more about this title.",
+    poster: item.poster || null,
+    backdrop: item.background || null,
+    rating: Number.isFinite(ratingValue) ? ratingValue : null,
+    mediaType: type === "series" ? "tv" : "movie",
+    source: "catalogue"
+  };
+}
+
 function mapList(items: TmdbItem[] | undefined, type?: "movie" | "tv", limit = 18): ShelfItem[] {
   return (items || [])
     .map((item) => mapItem(item, type))
@@ -60,6 +81,36 @@ function mapList(items: TmdbItem[] | undefined, type?: "movie" | "tv", limit = 1
 
 export async function GET() {
   const region = regionCode();
+
+  // Cinemeta is a public no-key metadata fallback, so the homepage is not blank
+  // when an operator has not configured a TMDB credential yet.
+  if (!tmdbConfigured()) {
+    const [cinemetaMovies, cinemetaSeries] = await Promise.all([
+      getCinemetaTop("movie", 20),
+      getCinemetaTop("series", 20)
+    ]);
+    const movies = cinemetaMovies
+      .map((item) => mapCinemetaItem(item, "movie"))
+      .filter((item): item is ShelfItem => Boolean(item));
+    const series = cinemetaSeries
+      .map((item) => mapCinemetaItem(item, "series"))
+      .filter((item): item is ShelfItem => Boolean(item));
+    const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
+    const shelves = [
+      { id: "trending", title: "Popular right now", eyebrow: "DISCOVER MOVIES AND SERIES", items: mixed },
+      { id: "movies", title: "Popular movies", eyebrow: "FEATURE FILMS TO GET LOST IN", items: movies },
+      { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: series }
+    ].filter((shelf) => shelf.items.length > 0);
+
+    return NextResponse.json({
+      region,
+      configured: false,
+      featured: mixed[0] || movies[0] || series[0] || null,
+      shelves
+    }, {
+      headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" }
+    });
+  }
 
   const [
     trending,
