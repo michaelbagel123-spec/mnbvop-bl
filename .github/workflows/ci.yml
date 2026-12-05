@@ -1,4 +1,4 @@
-name: Build, typecheck and verify full-length playback
+name: Build, typecheck and verify supplier-readiness smoke tests
 
 on:
   push:
@@ -18,12 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install FFmpeg for full-length media verification
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
       - run: npm install
       - run: npm run typecheck
       - run: npm run build
-      - name: Verify title search → full-length direct playback → browser seek
+      - name: Smoke-test routes and verify Archive has been removed
         run: npm run smoke

@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOpenFilm, searchOpenFilms } from "@/lib/archive";
 import { CinemetaType, getCinemetaItem, validImdbId } from "@/lib/cinemeta";
 import { regionCode, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { findCreativeCommonsFilm } from "@/lib/youtube";
 import { findVimeoPublicFilm, getVimeoPublicFilm } from "@/lib/vimeo-ott";
-import { createRivuletSession } from "@/lib/rivulet";
 
 export const dynamic = "force-dynamic";
 
@@ -18,20 +16,6 @@ type TmdbContent = {
 };
 type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
 
-function normalizeTitle(value: string): string {
-  return value.toLocaleLowerCase().normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-function yearsAreCompatible(movieYear: string, archiveYear?: string): boolean {
-  if (!archiveYear || !movieYear) return true;
-  const a = Number(movieYear);
-  const b = Number(archiveYear);
-  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1;
-}
-
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
@@ -40,30 +24,6 @@ export async function GET(request: NextRequest) {
     const film = await getVimeoPublicFilm(id.slice("vimeo:".length));
     if (film) return NextResponse.json({ kind: "vimeo", film });
     return NextResponse.json({ kind: "alternative", message: "This title is no longer available from the connected Vimeo OTT catalogue." });
-  }
-
-  if (id.startsWith("archive:")) {
-    const identifier = id.slice("archive:".length);
-    const film = await getOpenFilm(identifier);
-    if (film) {
-      // Direct byte-range MP4 playback is the reliable default for verified
-      // Archive sources. Rivulet HLS remains available as an explicit opt-in.
-      if (process.env.ALFAMVIES_USE_RIVULET_HLS === "true") {
-        const session = await createRivuletSession(film.videoUrl);
-        if (session) {
-          return NextResponse.json({
-            kind: "hls",
-            film,
-            session,
-            playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(identifier)}`
-          }, { headers: { "Cache-Control": "no-store" } });
-        }
-      }
-      return NextResponse.json({ kind: "direct", film }, {
-        headers: { "Cache-Control": "no-store" }
-      });
-    }
-    return NextResponse.json({ kind: "alternative", message: "This title is no longer available as a verified open-license video." });
   }
 
   let title = "";
@@ -119,32 +79,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
   }
 
-  // Movie cards first attempt an exact rights-checked source match.
-  // TV series are never matched to an arbitrary episode or clip by title alone.
+  // Metadata-provider availability is not a video stream. Until a licensed
+  // content supplier is connected, only explicitly configured in-player
+  // sources may be returned as playable.
   if (mediaType === "movie") {
-    const possibleOpenFilms = await searchOpenFilms(title, 12);
-    const direct = possibleOpenFilms.find((film) =>
-      normalizeTitle(film.title) === normalizeTitle(title) &&
-      yearsAreCompatible(mediaYear, film.year)
-    );
-    if (direct) {
-      // Only start the optional HLS transcoder when explicitly requested.
-      if (process.env.ALFAMVIES_USE_RIVULET_HLS === "true") {
-        const session = await createRivuletSession(direct.videoUrl);
-        if (session) {
-          return NextResponse.json({
-            kind: "hls",
-            film: direct,
-            session,
-            playlistUrl: `/api/rivulet/${session}/master.m3u8?id=${encodeURIComponent(direct.archiveId)}`
-          }, { headers: { "Cache-Control": "no-store" } });
-        }
-      }
-      return NextResponse.json({ kind: "direct", film: direct }, {
-        headers: { "Cache-Control": "no-store" }
-      });
-    }
-
     const youtubeFilm = await findCreativeCommonsFilm(title, mediaYear);
     if (youtubeFilm) return NextResponse.json({ kind: "youtube", film: youtubeFilm });
 
