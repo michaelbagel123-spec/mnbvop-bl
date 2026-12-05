@@ -54,8 +54,9 @@ TMDB states that its API is free for non-commercial use when attribution require
 
 - Node.js 20.9 or newer
 - `npm install`
-- Copy `.env.example` to `.env.local` and fill in the credentials you obtained.
 - `npm run dev`
+
+No API key is required for basic catalogue search or the homepage fallback; ALFAMVIES uses Cinemeta when TMDB is not configured. Add optional values from `.env.example` to `.env.local` only when connecting TMDB, your own Jellyfin server, Vimeo OTT, or the YouTube Data API.
 
 Verify with:
 
@@ -64,6 +65,16 @@ npm run typecheck
 npm run build
 npm run smoke
 ```
+
+## Deploy on Vercel
+
+ALFAMVIES is a dynamic Next.js app with server-side API routes, so it needs a Next.js host rather than a static GitHub Pages site.
+
+[**Deploy ALFAMVIES with Vercel**](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fmichaelbagel123-spec%2Fmnbvop-bl)
+
+The import flow detects Next.js automatically. The basic site can deploy without provider credentials because Cinemeta supplies the metadata fallback. The generated `.vercel.app` address is public. Connecting a Vercel account to this GitHub repository is a one-time authorization; after that, pushes to `main` can trigger production deployments automatically. Add server-side environment variables later only for optional integrations such as TMDB, Jellyfin, Vimeo OTT or YouTube.
+
+A public deployment does not grant streaming rights or provide commercial movie/anime files. ALFAMVIES plays media that is in a connected Jellyfin library, a connected public Vimeo OTT catalogue, or a verified embeddable Creative Commons YouTube result; other titles show official provider options.
 
 ## API routes
 
