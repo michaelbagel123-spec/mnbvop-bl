@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchOpenFilms } from "@/lib/archive";
 import { CinemetaMovie, CinemetaType, searchCinemeta } from "@/lib/cinemeta";
 import { searchVimeoPublicFilms, vimeoOttConfigured } from "@/lib/vimeo-ott";
 import { posterUrl, regionCode, tmdbRequest } from "@/lib/tmdb";
@@ -114,7 +113,7 @@ export async function GET(request: NextRequest) {
       results: [],
       category,
       configured: Boolean(process.env.TMDB_READ_ACCESS_TOKEN),
-      catalogueSources: ["cinemeta", "internet-archive", ...(vimeoOttConfigured() ? ["vimeo-ott"] : [])]
+      catalogueSources: ["cinemeta", ...(vimeoOttConfigured() ? ["vimeo-ott"] : [])]
     });
   }
 
@@ -122,7 +121,7 @@ export async function GET(request: NextRequest) {
   const needsSeries = category !== "movie";
   const tmdbPath = category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
-  const [tmdb, cinemetaMovies, cinemetaSeries, openFilms, vimeoFilms] = await Promise.all([
+  const [tmdb, cinemetaMovies, cinemetaSeries, vimeoFilms] = await Promise.all([
     tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
       query,
       include_adult: "false",
@@ -132,7 +131,6 @@ export async function GET(request: NextRequest) {
     }),
     needsMovies ? searchCinemeta("movie", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
     needsSeries ? searchCinemeta("series", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
-    needsMovies ? searchOpenFilms(query, 8) : Promise.resolve([]),
     searchVimeoPublicFilms(query, 8)
   ]);
 
@@ -183,19 +181,7 @@ export async function GET(request: NextRequest) {
     directAvailable: true
   }));
 
-  const open = openFilms.map((film) => ({
-    id: film.id,
-    source: "open" as const,
-    mediaType: "movie" as const,
-    title: film.title,
-    year: film.year || "",
-    overview: film.overview,
-    poster: null,
-    rating: null,
-    directAvailable: true
-  }));
-
-  const results = deduplicate([...vimeo, ...open, ...tmdbItems, ...cinemetaItems]).slice(0, 30);
+  const results = deduplicate([...vimeo, ...tmdbItems, ...cinemetaItems]).slice(0, 30);
 
   return NextResponse.json({
     results,
@@ -205,7 +191,6 @@ export async function GET(request: NextRequest) {
       ...(tmdb?.results?.length ? ["tmdb"] : []),
       ...(cinemetaMovies.length ? ["cinemeta-movies"] : []),
       ...(cinemetaSeries.length ? ["cinemeta-series"] : []),
-      ...(open.length ? ["internet-archive"] : []),
       ...(vimeo.length ? ["vimeo-ott"] : [])
     ],
     region: regionCode()
