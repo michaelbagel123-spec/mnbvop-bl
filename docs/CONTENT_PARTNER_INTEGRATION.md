@@ -233,3 +233,33 @@ Supplier public information reviewed for this plan:
 - Fremantle: https://fremantle.com/
 - Vuulr: https://vuulr.com/
 - RightsTrade: https://rightstrade.com/
+
+
+## Additional direct-distribution routes identified
+
+These routes broaden category coverage beyond the managed aggregators. They are sales/inquiry routes, not guaranteed catalogues or turnkey playback APIs.
+
+| Route | What the official source establishes | Why ALFAMVIES should approach it | Must not be assumed |
+|---|---|---|---|
+| Toei Animation Europe | Its EMEA distributor says it distributes/exploits Toei animated TV series and films across Europe, Africa and the Middle East, supplying TV channels, video editors, film distributors and online platforms. Its public catalogue includes One Piece, Dragon Ball, Saint Seiya, Sailor Moon and Digimon. | Best direct anime route identified for Italy/Europe; contact the EMEA team with a streaming-rights brief. | A franchise in its catalogue does not mean all seasons, films or current windows are free for Italian VOD. Confirm exact title, season, episodes, rights group, language and term. |
+| BBC Studios Sales | The official sales portal is a catalogue of material available to licensed customers and offers a formal request-access registration. | Direct route for premium scripted, factual, documentary and entertainment TV if ALFAMVIES qualifies as a buyer. | Registration is not a licence or an offer to supply; the portal terms explicitly state the site is informational and does not itself constitute an offer. |
+| WildBrain Content Sales | WildBrain says it sells kids' and family content to streaming platforms, on-demand services, broadcasters and home-entertainment companies worldwide, with a public content catalogue and screener site. | Direct kids/cartoon supplier candidate for family programming. | Specific rights to any branded property, territory, business model or episode count must be negotiated. |
+| Fremantle Distribution & Rights | Fremantle describes more than 40,000 hours of formats and finished programmes, with rights available across regions and platforms, and a buyer screening website. | Strong route for international series, factual, entertainment and drama catalogue. | The overall library figure is not the number of titles available to ALFAMVIES in Italy. Request title-level avails. |
+| Cineverse Licensing | Cineverse has a dedicated content-licensing inquiry page. | Worth a category-specific request for genre films, anime and specialist content. | The public licensing page does not itself prove a VOD title count, Italy slate or delivery API. |
+| RightsTrade | Buyers can register free and are approved after company review; after buyer approval, the avails search supports filters for acquisition regions, rights groups, genres and project types. Its FAQ says emerging companies may request buyer status by explaining acquisition history or plans. | A concrete route for ALFAMVIES to establish a vetted buyer account and discover title-by-title film/TV offers. | Buyer approval does not grant rights; each seller's chain of title, Italy rights, terms and delivery obligations remain separate. |
+
+### Public contact and onboarding routes
+
+- Allrites: [buyer programme and demo request](https://www.allrites.com/buyer)
+- SoFast: [VOD catalogue request](https://www.sofast.tv/vod/)
+- Filmhub: [buyer contact](https://filmhub.com/contact/buyer) and [channel onboarding](https://help.filmhub.com/channel-onboarding-guide)
+- AniBiz: [licensee registration](https://anibiz.com/sign-up) and [official contact information](https://anibiz.com/about)
+- Toei Animation Europe: [EMEA contact page](https://www.toei-animation.com/contact/)
+- BBC Studios Sales: [request catalogue access](https://sales.bbcstudios.com/) and [sales contacts](https://sales.bbcstudios.com/contact)
+- WildBrain: [content sales contact](https://www.wildbrain.com/content/content-sales)
+- Fremantle: [Distribution & Rights](https://fremantle.com/distribution)
+- Cineverse: [licensing information request](https://explore.cineverse.com/licensing/info-request/)
+- Vuulr: [buyer marketplace](https://vuulr.com/buy/)
+- RightsTrade: [buyer registration and FAQs](https://rightstrade.com/faqs/). Its buyer-status FAQ gives `info@rightstrade.com` for emerging companies.
+
+Do not create accounts or submit forms using a fictitious legal entity or contact identity. Buyer onboarding must use ALFAMVIES' real operating entity and contact details.
