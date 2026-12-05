@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaType, getCinemetaItem, validImdbId } from "@/lib/cinemeta";
-import { regionCode, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
+import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { findCreativeCommonsFilm } from "@/lib/youtube";
 import { findVimeoPublicFilm, getVimeoPublicFilm } from "@/lib/vimeo-ott";
+import { getJellyfinEpisodes, getJellyfinItem, jellyfinPlaybackUrl } from "@/lib/jellyfin";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,64 @@ type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
+
+  if (id.startsWith("jellyfin:")) {
+    const itemId = id.slice("jellyfin:".length);
+    const item = await getJellyfinItem(itemId);
+    if (!item) {
+      return NextResponse.json({
+        kind: "alternative",
+        message: "ALFAMVIES could not reach this item in the connected Jellyfin library."
+      });
+    }
+
+    if (item.Type === "Series") {
+      const episodes = await getJellyfinEpisodes(item.Id);
+      return NextResponse.json({
+        kind: "jellyfin-series",
+        title: item.Name || "Series",
+        episodes: episodes.map((episode) => ({
+          id: episode.Id,
+          title: episode.Name || "Episode",
+          seasonNumber: episode.ParentIndexNumber || 0,
+          episodeNumber: episode.IndexNumber || 0,
+          overview: episode.Overview || "",
+          poster: episode.ImageTags?.Primary
+            ? "/api/jellyfin/proxy/Items/" + episode.Id + "/Images/Primary?maxWidth=500"
+            : null
+        })),
+        message: episodes.length
+          ? "Choose an episode from your Jellyfin library."
+          : "Jellyfin has no playable episodes for this series yet."
+      });
+    }
+
+    if (item.Type !== "Movie" && item.Type !== "Episode" && item.Type !== "Video") {
+      return NextResponse.json({
+        kind: "alternative",
+        message: "This Jellyfin item is not a playable video."
+      });
+    }
+
+    return NextResponse.json({
+      kind: "jellyfin",
+      title: item.Name || "Jellyfin video",
+      playbackUrl: jellyfinPlaybackUrl(item.Id),
+      captions: (item.MediaSources || []).flatMap((source) =>
+        (source.MediaStreams || [])
+          .filter((stream) => stream.Type === "Subtitle")
+          .map((stream) => ({
+            language: stream.Language || "und",
+            label: stream.DisplayTitle || stream.Language || "Subtitle",
+            index: stream.Index,
+            codec: stream.Codec || "unknown",
+            external: Boolean(stream.IsExternal)
+          }))
+      )
+    }, {
+      headers: { "Cache-Control": "no-store" }
+    });
+  }
 
   if (id.startsWith("vimeo:")) {
     const film = await getVimeoPublicFilm(id.slice("vimeo:".length));
@@ -69,7 +128,7 @@ export async function GET(request: NextRequest) {
     mediaType = cinemetaType === "series" ? "tv" : "movie";
     mediaYear = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
 
-    if (item.moviedb_id && process.env.TMDB_READ_ACCESS_TOKEN) {
+    if (item.moviedb_id && tmdbConfigured()) {
       const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
       availability = await tmdbRequest<AvailabilityResponse>(
         endpoint + item.moviedb_id + "/watch/providers"

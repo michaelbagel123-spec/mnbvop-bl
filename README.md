@@ -1,47 +1,61 @@
 # ALFAMVIES
 
-A dark, responsive streaming-discovery experience with iOS-inspired liquid-glass surfaces and an immediate title-card-to-player flow.
+A dark, responsive streaming-discovery experience with an immediate title-card-to-player flow.
 
 ## Main experience
 
-1. Choose Movies, Series, Anime or Cartoons.
-2. Search the title.
-3. Select its poster/card. ALFAMVIES immediately opens the player and attempts playback.
-4. Direct video sources autoplay muted where browser autoplay rules require it; the viewer can enable sound in the player.
+1. Search Movies, Series, Anime, Cartoons or Documentaries.
+2. ALFAMVIES searches TMDB/Cinemeta metadata and, when configured, your Jellyfin library.
+3. Results backed by your Jellyfin library are marked as in-player sources. Select a film to stream it in ALFAMVIES; select a series to choose an episode.
+4. Direct playback uses the ALFAMVIES video player. The viewer can enable sound if browser autoplay starts muted.
 
-There is no second Watch Now button between a title selection and the playback attempt.
+## Catalogue discovery
 
-## Catalogue and source integrations
+- **TMDB** — broad movie/TV metadata, discovery shelves, artwork and regional watch-provider listings.
+- **Cinemeta** — no-key metadata fallback for movie and series searches.
+- **Jellyfin** — optional search of the operator's own Jellyfin library; movies and episodes play inside the ALFAMVIES player.
+- **Vimeo OTT** — optional connected-account catalogue for public uploaded videos.
+- **YouTube Data API** — optional lookup for embeddable Creative Commons videos, played in YouTube's official player.
 
-- **TMDB** — optional movie / TV metadata search and regional provider availability.
-- **Cinemeta** — no-key movie and series metadata search fallback.
-- **Internet Archive** — search and metadata verification for public-domain / compatible Creative Commons movie files.
-- **YouTube Data API** — optional lookup for long-form, embeddable Creative Commons videos, played in YouTube's official player.
-- **Vimeo OTT** — optional connected-account catalogue for public, uploaded videos, played in Vimeo's official player.
+TMDB is a metadata provider, not a source of movie streams or playback rights. A watch-provider listing does not grant ALFAMVIES access to another streaming service's video. The free TMDB developer API terms cover non-commercial use with the required attribution; commercial use requires a separate licence from TMDB. Check the current terms before operating ALFAMVIES commercially.
 
-Anime and cartoon categories use animation genre and Japanese-origin metadata where those fields are available from the source catalogues. Catalogue coverage depends on the connected metadata source and its returned classifications.
+## Jellyfin playback
 
-## Direct playback and limitations
+Set all three server-side variables:
 
-A title is only marked as a known playable source when the search result comes from a connected playable catalogue (currently verified Internet Archive or public Vimeo OTT item). Other catalogue results are checked when the viewer selects them.
+- `JELLYFIN_SERVER_URL` — Jellyfin base URL reachable from the ALFAMVIES Next.js server. It may include a reverse-proxy path prefix.
+- `JELLYFIN_API_KEY` — API key generated in the Jellyfin dashboard.
+- `JELLYFIN_USER_ID` — the Jellyfin user whose library ALFAMVIES should search.
 
-For a movie, the resolver checks title/year-matched, rights-verified Internet Archive files, eligible YouTube Creative Commons uploads, and connected Vimeo OTT public videos. For verified Internet Archive files, ALFAMVIES registers the exact HTTPS media URL with Rivulet and serves its HLS output through a same-origin route. HLS.js plays that output in Chromium/Firefox; browsers with native HLS use their native player. If Rivulet is unavailable or HLS playback fails, the player falls back to the original verified media file. Rivulet sessions are deleted when the player closes and also expire server-side.
+The Next.js server calls Jellyfin for library search and series episodes. Browser video requests go through `/api/jellyfin/proxy/*`, which adds the Jellyfin credentials server-side, proxies HLS playlists and media segments, and rewrites playlist URLs to same-origin ALFAMVIES routes. The API key is never sent as a browser-visible URL parameter or returned by the JSON endpoints.
 
-For series, ALFAMVIES does not mistake a trailer, clip, or arbitrary episode for a complete show. A contracted season/episode playback catalogue is required for direct TV playback.
+Use HTTPS or a private VPN/reverse-proxy path for remote Jellyfin servers. Do not expose Jellyfin's raw server port directly to the public internet. The ALFAMVIES server must be able to reach the configured Jellyfin URL; a Jellyfin server running only on a developer's laptop is not reachable by a cloud-hosted ALFAMVIES deployment unless a secure network path is configured.
 
-If no direct in-player source exists, the player shows that status and, when available, official regional provider options. It does not claim that a metadata record is a stream.
+This connects **the media in the configured Jellyfin library**, not every TMDB title. A title in TMDB but absent from the Jellyfin library still has no Jellyfin stream. The operator must have the rights to host and stream the files in their library.
 
-**Commercial studio movies and series are not universally playable from an IMDb/TMDB ID.** Major streaming services protect streams behind their own apps, subscriptions, playback tokens and DRM. A metadata or availability API does not provide playback rights. To play those titles inside ALFAMVIES, the operator must connect a rights-holder/distributor that supplies an authorized catalogue, per-title playback entitlement, territory checks, and an authorized player session or HLS/DASH source.
+## TMDB setup and licensing
+
+The TMDB API credentials are server-side only:
+
+- `TMDB_API_KEY` — v3 API key.
+- `TMDB_READ_ACCESS_TOKEN` — optional v4 API Read Access Token. If both are set, ALFAMVIES uses the bearer token.
+
+Create credentials in your TMDB account settings under API. Do not commit credentials to Git. Configure them as environment secrets on the deployment platform.
+
+TMDB states that its API is free for non-commercial use when attribution requirements are met. Projects whose primary purpose is revenue are classed as commercial and need a separate agreement. TMDB also requires its logo and the notice: “This product uses the TMDB API but is not endorsed or certified by TMDB.” Review the official FAQ and terms before any monetised launch.
+
+## Playback limitations
+
+- Jellyfin can play titles present in its connected library, subject to the server's codecs, transcoding capacity, network access and the user's permissions.
+- TMDB/Cinemeta search results without a connected playable source still show an availability state, not a fake stream.
+- A universal commercial catalogue needs separate content licences, territory entitlements, delivery assets and (where required) DRM from rights holders/distributors. TMDB does not provide those streams.
 
 ## Run locally
 
 - Node.js 20.9 or newer
 - `npm install`
+- Copy `.env.example` to `.env.local` and fill in the credentials you obtained.
 - `npm run dev`
-
-On Linux Mint, the launcher automatically downloads the pinned Rivulet Engine release into your user cache and starts it on loopback. It also installs FFmpeg/ffprobe with apt when they are missing (sudo permission is required for that one-time system-package install). The engine is not exposed to the LAN. No Comet, MediaFusion, TMDB or streaming-provider account is required for the open-media playback path.
-
-For a deployed server, run Rivulet beside the Next.js app and set `RIVULET_BASE_URL` if it is not listening at `http://127.0.0.1:11470`. Keep Rivulet bound to loopback or a private server network; its engine API is designed as a trusted local service, not a public unauthenticated endpoint.
 
 Verify with:
 
@@ -51,19 +65,12 @@ npm run build
 npm run smoke
 ```
 
-## Environment
-
-- `TMDB_READ_ACCESS_TOKEN` — server-only TMDB API Read Access Token.
-- `VIMEO_OTT_API_KEY` — server-only Vimeo OTT API key for the account's public catalogue.
-- `YOUTUBE_API_KEY` — server-only YouTube Data API v3 key.
-- `YOUTUBE_TRUSTED_CHANNEL_IDS` — optional comma-separated YouTube channel ID allowlist.
-- `STREAMING_REGION` — two-letter country code for provider availability; defaults to `IT`.
-- `RIVULET_BASE_URL` — optional private/loopback Rivulet URL; defaults to `http://127.0.0.1:11470`.
-
 ## API routes
 
 - `GET /api/search?q=...&type=movie`
 - `GET /api/search?q=...&type=series`
 - `GET /api/search?q=...&type=anime`
 - `GET /api/search?q=...&type=cartoon`
-- `GET /api/watch?id=...` — resolves the selected title to an authorized in-player source or official provider availability.
+- `GET /api/watch?id=...`
+- `GET /api/jellyfin/status`
+- `GET /api/jellyfin/proxy/...` — same-origin authenticated Jellyfin media/image proxy.

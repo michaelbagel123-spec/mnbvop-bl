@@ -26,28 +26,32 @@ export type ProviderRegion = {
   buy?: WatchProvider[];
 };
 
+export function tmdbConfigured(): boolean {
+  return Boolean(process.env.TMDB_READ_ACCESS_TOKEN?.trim() || process.env.TMDB_API_KEY?.trim());
+}
+
 export async function tmdbRequest<T>(
   path: string,
   params: Record<string, string> = {}
 ): Promise<T | null> {
-  const token = process.env.TMDB_READ_ACCESS_TOKEN;
-  if (!token) return null;
+  const accessToken = process.env.TMDB_READ_ACCESS_TOKEN?.trim();
+  const apiKey = process.env.TMDB_API_KEY?.trim();
+  if (!accessToken && !apiKey) return null;
 
   const url = new URL(API_BASE + path);
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, value);
-  }
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+
+  const headers = new Headers({ accept: "application/json" });
+  if (accessToken) headers.set("Authorization", "Bearer " + accessToken);
+  else if (apiKey) url.searchParams.set("api_key", apiKey);
 
   try {
     const response = await fetch(url, {
-      headers: {
-        Authorization: "Bearer " + token,
-        accept: "application/json"
-      },
+      headers,
+      cache: "no-store",
       next: { revalidate: 1800 },
       signal: AbortSignal.timeout(8000)
     });
-
     if (!response.ok) return null;
     return (await response.json()) as T;
   } catch {
