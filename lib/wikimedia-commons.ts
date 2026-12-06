@@ -220,3 +220,28 @@ export async function getWikimediaCommonsFilm(pageId: string): Promise<CommonsFi
   const page = Object.values(data?.query?.pages || {})[0];
   return page ? asCommonsFilm(page) : null;
 }
+
+export async function findWikimediaCommonsFilm(title: string, year = ""): Promise<CommonsFilm | null> {
+  const cleanTitle = title.trim();
+  if (!cleanTitle) return null;
+
+  const matches = await searchWikimediaCommonsFilms(cleanTitle, "movie", 20);
+  const normalize = (input: string) => input.toLocaleLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  const expected = normalize(cleanTitle);
+
+  return matches.find((film) => {
+    const candidate = normalize(film.title).replace(/\b(?:18|19|20)\d{2}\b/g, "").trim();
+    const titleMatch = candidate === expected ||
+      candidate.startsWith(expected + " ") ||
+      candidate.endsWith(" " + expected);
+    if (!titleMatch) return false;
+    if (!year || !film.year) return true;
+    const expectedYear = Number(year);
+    const candidateYear = Number(film.year);
+    return Number.isFinite(expectedYear) && Number.isFinite(candidateYear) &&
+      Math.abs(expectedYear - candidateYear) <= 1;
+  }) || null;
+}
