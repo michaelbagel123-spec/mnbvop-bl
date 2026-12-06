@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { CinemetaMovie, CinemetaType, getCinemetaTop } from "@/lib/cinemeta";
+import { searchWikimediaCommonsFilms } from "@/lib/wikimedia-commons";
+import type { CommonsFilm } from "@/lib/wikimedia-commons";
 
 export const revalidate = 1800;
 
@@ -28,7 +30,8 @@ type ShelfItem = {
   backdrop: string | null;
   rating: number | null;
   mediaType: "movie" | "tv";
-  source: "catalogue";
+  source: "catalogue" | "commons";
+  directAvailable?: boolean;
 };
 
 function mapItem(item: TmdbItem, fallbackType?: "movie" | "tv"): ShelfItem | null {
@@ -71,6 +74,20 @@ function mapCinemetaItem(item: CinemetaMovie, type: CinemetaType): ShelfItem | n
   };
 }
 
+function mapCommonsItems(items: CommonsFilm[]): ShelfItem[] {
+  return items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    year: item.year,
+    overview: item.overview,
+    poster: item.poster,
+    backdrop: null,
+    rating: null,
+    mediaType: "movie" as const,
+    source: "commons" as const,
+    directAvailable: true
+  }));
+}
 function mapList(items: TmdbItem[] | undefined, type?: "movie" | "tv", limit = 18): ShelfItem[] {
   return (items || [])
     .map((item) => mapItem(item, type))
@@ -85,9 +102,11 @@ export async function GET() {
   // Cinemeta is a public no-key metadata fallback, so the homepage is not blank
   // when an operator has not configured a TMDB credential yet.
   if (!tmdbConfigured()) {
-    const [cinemetaMovies, cinemetaSeries] = await Promise.all([
+    const [cinemetaMovies, cinemetaSeries, commonsDocumentaries, commonsAnimation] = await Promise.all([
       getCinemetaTop("movie", 20),
-      getCinemetaTop("series", 20)
+      getCinemetaTop("series", 20),
+      searchWikimediaCommonsFilms("short documentary", "documentary", 8),
+      searchWikimediaCommonsFilms("animated short film", "cartoon", 8)
     ]);
     const movies = cinemetaMovies
       .map((item) => mapCinemetaItem(item, "movie"))
@@ -96,16 +115,18 @@ export async function GET() {
       .map((item) => mapCinemetaItem(item, "series"))
       .filter((item): item is ShelfItem => Boolean(item));
     const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
+    const commonsItems = mapCommonsItems([...commonsDocumentaries, ...commonsAnimation]);
     const shelves = [
       { id: "trending", title: "Popular right now", eyebrow: "DISCOVER MOVIES AND SERIES", items: mixed },
       { id: "movies", title: "Popular movies", eyebrow: "FEATURE FILMS TO GET LOST IN", items: movies },
-      { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: series }
+      { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: series },
+      { id: "open-licensed", title: "Openly licensed films & animation", eyebrow: "DIRECT PLAYBACK · OPEN LICENCES", items: commonsItems }
     ].filter((shelf) => shelf.items.length > 0);
 
     return NextResponse.json({
       region,
       configured: false,
-      featured: mixed[0] || movies[0] || series[0] || null,
+      featured: mixed[0] || movies[0] || series[0] || commonsItems[0] || null,
       shelves
     }, {
       headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" }
@@ -122,7 +143,9 @@ export async function GET() {
     animeMovies,
     animeSeries,
     cartoons,
-    documentaries
+    documentaries,
+    commonsDocumentaries,
+    commonsAnimation
   ] = await Promise.all([
     tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/week", { language: "en-US" }),
     tmdbRequest<{ results?: TmdbItem[] }>("/movie/now_playing", { language: "en-US", region, page: "1" }),
@@ -144,7 +167,9 @@ export async function GET() {
     }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
       language: "en-US", sort_by: "popularity.desc", with_genres: "99", page: "1"
-    })
+    }),
+    searchWikimediaCommonsFilms("short documentary", "documentary", 8),
+    searchWikimediaCommonsFilms("animated short film", "cartoon", 8)
   ]);
 
   const trendingItems = mapList(trending?.results, undefined, 20);
@@ -165,7 +190,8 @@ export async function GET() {
     ]) },
     { id: "cartoons", title: "Animation & cartoons", eyebrow: "ANIMATION FOR EVERY MOOD", items: mapList(cartoons?.results, "movie") },
     { id: "documentaries", title: "Documentaries", eyebrow: "REAL STORIES. BIG IDEAS.", items: mapList(documentaries?.results, "movie") },
-    { id: "critics", title: "Top rated movies", eyebrow: "HIGHLY RATED BY THE COMMUNITY", items: mapList(topMovies?.results, "movie") }
+    { id: "critics", title: "Top rated movies", eyebrow: "HIGHLY RATED BY THE COMMUNITY", items: mapList(topMovies?.results, "movie") },
+    { id: "open-licensed", title: "Openly licensed films & animation", eyebrow: "DIRECT PLAYBACK · OPEN LICENCES", items: mapCommonsItems([...commonsDocumentaries, ...commonsAnimation]) }
   ].filter((shelf) => shelf.items.length > 0);
 
   return NextResponse.json({

@@ -263,14 +263,6 @@ a{color:inherit;text-decoration:none}
 }
 
 .tmdb-attribution{max-width:420px;display:flex;align-items:center;justify-content:center;gap:8px;color:#777b86;font-size:8px;line-height:1.55;letter-spacing:0;text-align:left}.tmdb-logo{width:24px;height:18px;flex:0 0 auto;object-fit:contain}.tmdb-attribution>span{display:block}.tmdb-attribution a{color:#c6c8d0;text-decoration:underline;text-underline-offset:2px}
-.jellyfin-series-stage{min-height:300px;gap:12px}
-.jellyfin-episodes{width:min(760px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}
-.jellyfin-episode{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:13px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:rgba(255,255,255,.045);color:#f3f3f6;text-align:left;cursor:pointer;transition:background .18s,border-color .18s}
-.jellyfin-episode:hover{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.09)}
-.jellyfin-episode-number{color:#f18a93;font-size:8px;font-weight:850;letter-spacing:.1em;text-transform:uppercase}
-.jellyfin-episode strong{font-size:11px;line-height:1.4}
-.jellyfin-episode small{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:#a8aab4;font-size:9px;line-height:1.55}
 @media(max-width:720px){
   .tmdb-attribution{order:4;flex-basis:100%;max-width:none;text-align:left}
-  .jellyfin-episodes{grid-template-columns:1fr}
 }
