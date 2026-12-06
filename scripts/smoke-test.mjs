@@ -41,7 +41,7 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
-  for (const category of ["Movies", "Series", "Anime", "Cartoons"]) {
+  for (const category of ["Movies", "Series", "Anime", "Cartoons", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Homepage must expose " + category);
   }
 
@@ -55,6 +55,27 @@ try {
     "Search must not return Internet Archive sources");
   assert.ok(!body.catalogueSources.includes("internet-archive"),
     "Search metadata must not advertise Internet Archive as a source");
+
+  const providersResponse = await request("/api/providers");
+  assert.equal(providersResponse.status, 200, "Provider directory must return HTTP 200");
+  const providerDirectory = await providersResponse.json();
+  assert.ok(Array.isArray(providerDirectory.categories), "Provider coverage must return category records");
+  for (const category of ["live-tv", "sports", "music", "games"]) {
+    assert.ok(providerDirectory.categories.some((item) => item.id === category),
+      "Provider coverage must include " + category);
+  }
+  assert.equal(providerDirectory.providers.find((item) => item.id === "vidy-embed")?.status, "review-required",
+    "Vidy must remain disabled until rights and commercial embedding are verified");
+  assert.equal(providerDirectory.providers.find((item) => item.id === "sofast")?.status, "partner-required",
+    "SoFast must not be presented as connected before a supplier agreement");
+  assert.equal(providerDirectory.providers.find((item) => item.id === "sports-rights-partners")?.status, "partner-required",
+    "Sports streams must not be advertised as connected without rights");
+
+  const sportsSearch = await request("/api/search?q=football&type=sports");
+  assert.equal(sportsSearch.status, 200, "Sports category search must return HTTP 200");
+  const sportsResults = await sportsSearch.json();
+  assert.equal(sportsResults.results.length, 0, "Unconnected sports providers must not produce fake playable results");
+  assert.ok(sportsResults.message, "Unconnected categories must explain their provider status");
 
   const invalidWatch = await request("/api/watch?id=not-a-title");
   assert.equal(invalidWatch.status, 400, "Malformed title IDs must be rejected");
@@ -85,8 +106,9 @@ try {
   assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.toLowerCase().includes("attribution"),
     "Commons adapter must require licence metadata and creator attribution");
 
-  console.log("PASS homepage and category navigation");
+  console.log("PASS homepage navigation across all entertainment categories");
   console.log("PASS catalogue search and source reporting");
+  console.log("PASS universal provider coverage directory and non-fake unconnected category responses");
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS Internet Archive is not a source");

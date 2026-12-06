@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaMovie, CinemetaType, searchCinemeta } from "@/lib/cinemeta";
-import { searchVimeoPublicFilms, vimeoOttConfigured } from "@/lib/vimeo-ott";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
-import { searchWikimediaCommonsFilms } from "@/lib/wikimedia-commons";
+import { searchPlayableCatalogue } from "@/lib/streaming/adapters";
+import { getCategoryCoverage } from "@/lib/streaming/registry";
 
 export const dynamic = "force-dynamic";
 
-type Category = "movie" | "series" | "anime" | "cartoon" | "documentary";
+type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
 type MediaType = "movie" | "tv";
 type SearchItem = {
   id: number;
@@ -105,16 +105,29 @@ function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
 export async function GET(request: NextRequest) {
   const query = (request.nextUrl.searchParams.get("q") || "").trim().slice(0, 100);
   const requested = request.nextUrl.searchParams.get("type") || "movie";
-  const category: Category = ["movie", "series", "anime", "cartoon", "documentary"].includes(requested)
+  const category: Category = ["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports", "music", "games"].includes(requested)
     ? requested as Category
     : "movie";
+  const categoryCoverage = getCategoryCoverage().find((entry) => entry.id === category);
+
+  if (["live-tv", "sports", "music", "games"].includes(category)) {
+    return NextResponse.json({
+      results: [],
+      category,
+      configured: tmdbConfigured(),
+      catalogueSources: [],
+      categoryCoverage,
+      message: categoryCoverage?.summary || "A category-specific provider is not connected yet."
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   if (!query) {
     return NextResponse.json({
       results: [],
       category,
       configured: tmdbConfigured(),
-      catalogueSources: ["cinemeta", "wikimedia-commons", ...(vimeoOttConfigured() ? ["vimeo-ott"] : [])]
+      catalogueSources: ["tmdb", "cinemeta", "wikimedia-commons"],
+      categoryCoverage
     });
   }
 
@@ -122,7 +135,7 @@ export async function GET(request: NextRequest) {
   const needsSeries = category !== "movie";
   const tmdbPath = category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
-  const [tmdb, cinemetaMovies, cinemetaSeries, vimeoFilms, commonsFilms] = await Promise.all([
+  const [tmdb, cinemetaMovies, cinemetaSeries, playableSources] = await Promise.all([
     tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
       query,
       include_adult: "false",
@@ -132,8 +145,7 @@ export async function GET(request: NextRequest) {
     }),
     needsMovies ? searchCinemeta("movie", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
     needsSeries ? searchCinemeta("series", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
-    searchVimeoPublicFilms(query, 8),
-    searchWikimediaCommonsFilms(query, category, 8)
+    searchPlayableCatalogue(query, category, 8)
   ]);
 
   const tmdbItems = (tmdb?.results || [])
@@ -171,31 +183,19 @@ export async function GET(request: NextRequest) {
     }).map((item) => fromCinemeta(item, "series")) : [])
   ];
 
-  const vimeo = vimeoFilms.map((film) => ({
-    id: film.id,
-    source: "vimeo" as const,
-    mediaType: category === "series" ? "tv" as const : "movie" as const,
-    title: film.title,
-    year: film.year,
-    overview: film.overview,
-    poster: film.poster,
+  const streamingItems = playableSources.map((item) => ({
+    id: item.id,
+    source: item.providerId === "vimeo-ott" ? "vimeo" as const : "commons" as const,
+    mediaType: item.mediaType === "tv" ? "tv" as const : "movie" as const,
+    title: item.title,
+    year: item.year,
+    overview: item.overview,
+    poster: item.poster,
     rating: null,
-    directAvailable: true
+    directAvailable: item.playbackAvailable
   }));
 
-  const commons = commonsFilms.map((film) => ({
-    id: film.id,
-    source: "commons" as const,
-    mediaType: "movie" as const,
-    title: film.title,
-    year: film.year,
-    overview: film.overview,
-    poster: film.poster,
-    rating: null,
-    directAvailable: true
-  }));
-
-  const results = deduplicate([...commons, ...vimeo, ...tmdbItems, ...cinemetaItems]).slice(0, 30);
+  const results = deduplicate([...streamingItems, ...tmdbItems, ...cinemetaItems]).slice(0, 30);
 
   return NextResponse.json({
     results,
@@ -205,10 +205,11 @@ export async function GET(request: NextRequest) {
       ...(tmdb?.results?.length ? ["tmdb"] : []),
       ...(cinemetaMovies.length ? ["cinemeta-movies"] : []),
       ...(cinemetaSeries.length ? ["cinemeta-series"] : []),
-      ...(commons.length ? ["wikimedia-commons"] : []),
-      ...(vimeo.length ? ["vimeo-ott"] : [])
+      ...(playableSources.some((item) => item.providerId === "wikimedia-commons") ? ["wikimedia-commons"] : []),
+      ...(playableSources.some((item) => item.providerId === "vimeo-ott") ? ["vimeo-ott"] : [])
     ],
-    region: regionCode()
+    region: regionCode(),
+    categoryCoverage
   }, {
     headers: { "Cache-Control": "no-store" }
   });
