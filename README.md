@@ -1,87 +1,43 @@
 # ALFAMVIES
 
-A dark, responsive streaming-discovery experience with an immediate title-card-to-player flow.
+A dark, responsive movie and series discovery experience with direct in-player playback where a source can be checked.
 
-## Main experience
+## What plays inside ALFAMVIES
 
-1. Search Movies, Series, Anime, Cartoons or Documentaries.
-2. ALFAMVIES searches TMDB/Cinemeta metadata and, when configured, your Jellyfin library.
-3. Results backed by your Jellyfin library are marked as in-player sources. Select a film to stream it in ALFAMVIES; select a series to choose an episode.
-4. Direct playback uses the ALFAMVIES video player. The viewer can enable sound if browser autoplay starts muted.
+- **Wikimedia Commons video files** — keyless search of Commons-hosted MP4 and WebM files. ALFAMVIES only accepts files whose metadata declares CC BY 3.0/4.0, CC BY-SA 3.0/4.0 or CC0; it requires creator/credit information, a Creative Commons licence URL and a direct Wikimedia upload URL.
+- **Vimeo OTT** — optional connected public catalogue. This requires an operator-owned Vimeo OTT API key and only finds public, uploaded videos.
+- **HTML5 / HLS player** — existing ALFAMVIES playback engine. Commons MP4/WebM files play directly in the page; the app does not use a third-party player frame for those files.
+
+Commons records are filtered out when their credit or category metadata points to YouTube or Internet Archive, when the item is marked as needing licence review, when its source URL is not Wikimedia-hosted, or when the file is a trailer, clip, excerpt or preview. Licence and creator attribution are shown in the player.
+
+**Important limitations:** Commons is a community media repository, not a mainstream studio catalogue. Search may return short films, independent films, animation, education and documentary videos; it will not reliably provide current commercial movies, full TV seasons or mainstream anime. A Commons licence declaration is metadata supplied by the uploader and is not an independent legal opinion. Review the individual file record and its licence before commercial use.
 
 ## Catalogue discovery
 
-- **TMDB** — broad movie/TV metadata, discovery shelves, artwork and regional watch-provider listings.
+- **TMDB** — broad movie/TV metadata, posters, discovery shelves and regional provider listings.
 - **Cinemeta** — no-key metadata fallback for movie and series searches.
-- **Jellyfin** — optional search of the operator's own Jellyfin library; movies and episodes play inside the ALFAMVIES player.
-- **Vimeo OTT** — optional connected-account catalogue for public uploaded videos.
-- **YouTube Data API** — optional lookup for embeddable Creative Commons videos, played in YouTube's official player.
+- **Wikimedia Commons** — direct video source for results passing the open-licence checks.
+- **Vimeo OTT** — optional public-content search when connected.
 
-TMDB is a metadata provider, not a source of movie streams or playback rights. A watch-provider listing does not grant ALFAMVIES access to another streaming service's video. The free TMDB developer API terms cover non-commercial use with the required attribution; commercial use requires a separate licence from TMDB. Check the current terms before operating ALFAMVIES commercially.
+TMDB is a metadata provider, not a movie-stream source. A watch-provider listing does not grant ALFAMVIES access to that service's video. The free TMDB developer API terms cover non-commercial use with the required attribution; commercial use requires a separate licence from TMDB. Check current terms before commercial operation.
 
-## Jellyfin playback
+## Excluded integrations
 
-Set all three server-side variables:
+ALFAMVIES does not use YouTube playback, Internet Archive media, Jellyfin, or Streambert's third-party hoster/anime scraping sources. Streambert was inspected as a reference only; its own README describes hoster/aggregator streams and AllManga scraping. Its bundled HLS.js version is older than the one already used by ALFAMVIES.
 
-- `JELLYFIN_SERVER_URL` — Jellyfin base URL reachable from the ALFAMVIES Next.js server. It may include a reverse-proxy path prefix.
-- `JELLYFIN_API_KEY` — API key generated in the Jellyfin dashboard.
-- `JELLYFIN_USER_ID` — the Jellyfin user whose library ALFAMVIES should search.
+## Configuration
 
-The Next.js server calls Jellyfin for library search and series episodes. Browser video requests go through `/api/jellyfin/proxy/*`, which adds the Jellyfin credentials server-side, proxies HLS playlists and media segments, and rewrites playlist URLs to same-origin ALFAMVIES routes. The API key is never sent as a browser-visible URL parameter or returned by the JSON endpoints.
+The Commons source requires no API key or user setup. TMDB credentials are optional for the metadata experience; without them, Cinemeta supplies the homepage fallback. Vimeo OTT is optional and should only be configured by an operator who owns or is authorized to access that catalogue.
 
-Use HTTPS or a private VPN/reverse-proxy path for remote Jellyfin servers. Do not expose Jellyfin's raw server port directly to the public internet. The ALFAMVIES server must be able to reach the configured Jellyfin URL; a Jellyfin server running only on a developer's laptop is not reachable by a cloud-hosted ALFAMVIES deployment unless a secure network path is configured.
+Copy `.env.example` to `.env.local` only when configuring optional services. Keep credentials server-side.
 
-This connects **the media in the configured Jellyfin library**, not every TMDB title. A title in TMDB but absent from the Jellyfin library still has no Jellyfin stream. The operator must have the rights to host and stream the files in their library.
+## Development
 
-## TMDB setup and licensing
+- `npm run dev` — local development
+- `npm run typecheck` — TypeScript checks
+- `npm run build` — production build
+- `npm run smoke` — HTTP smoke tests (requires a completed production build)
 
-The TMDB API credentials are server-side only:
+## Attribution
 
-- `TMDB_API_KEY` — v3 API key.
-- `TMDB_READ_ACCESS_TOKEN` — optional v4 API Read Access Token. If both are set, ALFAMVIES uses the bearer token.
-
-Create credentials in your TMDB account settings under API. Do not commit credentials to Git. Configure them as environment secrets on the deployment platform.
-
-TMDB states that its API is free for non-commercial use when attribution requirements are met. Projects whose primary purpose is revenue are classed as commercial and need a separate agreement. TMDB also requires its logo and the notice: “This product uses the TMDB API but is not endorsed or certified by TMDB.” Review the official FAQ and terms before any monetised launch.
-
-## Playback limitations
-
-- Jellyfin can play titles present in its connected library, subject to the server's codecs, transcoding capacity, network access and the user's permissions.
-- TMDB/Cinemeta search results without a connected playable source still show an availability state, not a fake stream.
-- A universal commercial catalogue needs separate content licences, territory entitlements, delivery assets and (where required) DRM from rights holders/distributors. TMDB does not provide those streams.
-
-## Run locally
-
-- Node.js 20.9 or newer
-- `npm install`
-- `npm run dev`
-
-No API key is required for basic catalogue search or the homepage fallback; ALFAMVIES uses Cinemeta when TMDB is not configured. Add optional values from `.env.example` to `.env.local` only when connecting TMDB, your own Jellyfin server, Vimeo OTT, or the YouTube Data API.
-
-Verify with:
-
-```bash
-npm run typecheck
-npm run build
-npm run smoke
-```
-
-## Deploy on Vercel
-
-ALFAMVIES is a dynamic Next.js app with server-side API routes, so it needs a Next.js host rather than a static GitHub Pages site.
-
-[**Open Vercel and import the existing GitHub repository**](https://vercel.com/new)
-
-The import flow detects Next.js automatically. The basic site can deploy without provider credentials because Cinemeta supplies the metadata fallback. The generated `.vercel.app` address is public. Connecting a Vercel account to this GitHub repository is a one-time authorization; after that, pushes to `main` can trigger production deployments automatically. Add server-side environment variables later only for optional integrations such as TMDB, Jellyfin, Vimeo OTT or YouTube.
-
-A public deployment does not grant streaming rights or provide commercial movie/anime files. ALFAMVIES plays media that is in a connected Jellyfin library, a connected public Vimeo OTT catalogue, or a verified embeddable Creative Commons YouTube result; other titles show official provider options.
-
-## API routes
-
-- `GET /api/search?q=...&type=movie`
-- `GET /api/search?q=...&type=series`
-- `GET /api/search?q=...&type=anime`
-- `GET /api/search?q=...&type=cartoon`
-- `GET /api/watch?id=...`
-- `GET /api/jellyfin/status`
-- `GET /api/jellyfin/proxy/...` — same-origin authenticated Jellyfin media/image proxy.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Wikimedia Commons media retains the creator attribution and licence details returned by Commons; follow each file's licence terms.
