@@ -78,8 +78,10 @@ try {
     "README must document the open-licence video source");
 
   assert.match(commonsSource, /cc-by-sa-4\.0/i, "Commons adapter must allow explicitly declared CC BY-SA 4.0 media");
-  assert.match(commonsSource, /upload\\?\.wikimedia\\?\.org/i, "Commons adapter must restrict direct media to Wikimedia uploads");
-  assert.match(commonsSource, /youtube|archive\\?\.org|internet archive/i, "Commons adapter must reject prohibited upstream credits");
+  assert.ok(commonsSource.includes("upload") && commonsSource.includes("wikimedia.org"),
+    "Commons adapter must restrict direct media to Wikimedia uploads");
+  assert.ok(commonsSource.includes("youtube") && commonsSource.includes("archive.org") && commonsSource.includes("internet archive"),
+    "Commons adapter must reject prohibited upstream credits");
   assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.includes("Attribution"),
     "Commons adapter must require licence metadata and creator attribution");
 
