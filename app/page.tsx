@@ -8,7 +8,7 @@ type Category = "movie" | "series" | "anime" | "cartoon" | "documentary";
 
 type CatalogueItem = {
   id: string;
-  source?: "catalogue" | "vimeo" | "jellyfin";
+  source?: "catalogue" | "vimeo" | "commons";
   mediaType: MediaType;
   title: string;
   year: string;
@@ -41,6 +41,7 @@ type OpenFilm = {
   pageUrl: string;
   licenseName: string;
   licenseUrl: string;
+  attribution?: string;
 };
 
 type VimeoFilm = {
@@ -53,32 +54,11 @@ type VimeoFilm = {
   source: "vimeo";
 };
 
-type YouTubeFilm = {
-  videoId: string;
-  videoTitle: string;
-  channelTitle: string;
-  watchUrl: string;
-  embedUrl: string;
-  license: "Creative Commons";
-};
-
 type Provider = { id: number; name: string; logo: string | null; type: string };
-type JellyfinEpisode = {
-  id: string;
-  title: string;
-  seasonNumber: number;
-  episodeNumber: number;
-  overview: string;
-  poster: string | null;
-};
-
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string }
-  | { kind: "youtube"; film: YouTubeFilm }
   | { kind: "vimeo"; film: VimeoFilm }
-  | { kind: "jellyfin"; title: string; playbackUrl: string; captions: Array<{ language: string; label: string; index?: number; codec: string; external: boolean }> }
-  | { kind: "jellyfin-series"; title: string; episodes: JellyfinEpisode[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "alternative"; message?: string };
 
@@ -236,60 +216,6 @@ export default function Home() {
       if (!controller.signal.aborted) setWatchLoading(false);
     }
   }
-
-  useEffect(() => {
-    const result = watchResult;
-    const player = videoRef.current;
-    if (!player || result?.kind !== "jellyfin") return;
-
-    let active = true;
-    let hls: Hls | null = null;
-    player.muted = true;
-    setPlayerMuted(true);
-    setPlayerError(false);
-    player.removeAttribute("src");
-    player.load();
-
-    void import("hls.js").then(({ default: HlsModule }) => {
-      if (!active) return;
-      if (!HlsModule.isSupported()) {
-        if (player.canPlayType("application/vnd.apple.mpegurl")) {
-          player.src = result.playbackUrl;
-          player.load();
-          void player.play().catch(() => {
-            if (active) setPlayerError(true);
-          });
-        } else {
-          setPlayerError(true);
-        }
-        return;
-      }
-
-      hls = new HlsModule({
-        enableWorker: true,
-        lowLatencyMode: false,
-        backBufferLength: 90,
-        maxBufferLength: 30
-      });
-      hlsRef.current = hls;
-      hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playbackUrl));
-      hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
-        if (active) void player.play().catch(() => setPlayerError(true));
-      });
-      hls.on(HlsModule.Events.ERROR, (_event, data) => {
-        if (data.fatal && active) setPlayerError(true);
-      });
-      hls.attachMedia(player);
-    }).catch(() => {
-      if (active) setPlayerError(true);
-    });
-
-    return () => {
-      active = false;
-      hls?.destroy();
-      if (hlsRef.current === hls) hlsRef.current = null;
-    };
-  }, [watchResult]);
 
   useEffect(() => {
     const result = watchResult;
@@ -556,17 +482,17 @@ export default function Home() {
             </div>
             <div className="player-titlebar">
               <div><h2 id="player-title">{watching.title}</h2><p>{watching.year || "Selected title"} · {watching.mediaType === "tv" ? "Series" : "Movie"}</p></div>
-              {(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "jellyfin") && <span className="verified-badge"><i /> VERIFIED SOURCE</span>}
+              {(watchResult?.kind === "direct" || watchResult?.kind === "hls") && <span className="verified-badge"><i /> OPEN LICENCE</span>}
             </div>
 
             {watchLoading && <div className="player-loading"><div className="loading-ring" /><strong>CHECKING PLAYBACK</strong><span>Verifying the available source…</span></div>}
 
-            {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "jellyfin") && (
+            {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && (
               <div className="player-stage">
                 <video
                   ref={videoRef}
                   className="video-element"
-                  src={watchResult.kind === "direct" ? watchResult.film.videoUrl : watchResult.kind === "jellyfin" ? watchResult.playbackUrl : undefined}
+                  src={watchResult.kind === "direct" ? watchResult.film.videoUrl : undefined}
                   controls
                   playsInline
                   preload="auto"
@@ -579,45 +505,12 @@ export default function Home() {
                 />
                 {playerError && <div className="player-error" role="alert">Playback could not start from this source.</div>}
                 {playerMuted && !playerError && <button className="sound-toggle glass-control" type="button" onClick={enableSound}>Enable sound</button>}
-                {watchResult.kind === "jellyfin"
-                  ? <div className="source-caption"><span className="live-pulse" /> JELLYFIN LIBRARY · YOUR CONNECTED SERVER · {watchResult.captions.length} SUBTITLE TRACKS</div>
-                  : <div className="source-caption"><span className="live-pulse" /> VERIFIED {watchResult.film.licenseName.toUpperCase()} <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENCE DETAILS ↗</a></div>}
-              </div>
-            )}
-
-            {!watchLoading && watchResult?.kind === "jellyfin-series" && (
-              <div className="unavailable-stage jellyfin-series-stage">
-                <div className="unavailable-symbol">▶</div>
-                <h3>Choose an episode</h3>
-                <p>{watchResult.message}</p>
-                {watchResult.episodes.length > 0 && (
-                  <div className="jellyfin-episodes">
-                    {watchResult.episodes.map((episode) => (
-                      <button
-                        type="button"
-                        className="jellyfin-episode"
-                        key={episode.id}
-                        onClick={() => void openTitle({
-                          id: "jellyfin:" + episode.id,
-                          source: "jellyfin",
-                          mediaType: "tv",
-                          title: "S" + String(episode.seasonNumber).padStart(2, "0") +
-                            " E" + String(episode.episodeNumber).padStart(2, "0") + " · " + episode.title,
-                          year: watching.year,
-                          overview: episode.overview,
-                          poster: episode.poster,
-                          rating: null,
-                          directAvailable: true
-                        })}
-                      >
-                        <span className="jellyfin-episode-number">S{episode.seasonNumber} · E{episode.episodeNumber}</span>
-                        <strong>{episode.title}</strong>
-                        {episode.overview && <small>{episode.overview}</small>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="source-caption"><span className="live-pulse" /> YOUR JELLYFIN LIBRARY · EPISODES AVAILABLE INSIDE ALFAMVIES</div>
+                <div className="source-caption">
+                  <span className="live-pulse" /> OPEN LICENCE · {watchResult.film.licenseName.toUpperCase()}
+                  <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENCE DETAILS ↗</a>
+                  {watchResult.film.attribution && <span>BY {watchResult.film.attribution}</span>}
+                  <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">COMMONS SOURCE ↗</a>
+                </div>
               </div>
             )}
 
@@ -625,13 +518,6 @@ export default function Home() {
               <div className="player-stage">
                 <div className="embed-frame"><iframe src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1&muted=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
                 <div className="source-caption"><span className="live-pulse" /> CONNECTED PUBLIC VIMEO VIDEO</div>
-              </div>
-            )}
-
-            {!watchLoading && watchResult?.kind === "youtube" && (
-              <div className="player-stage">
-                <div className="embed-frame"><iframe src={watchResult.film.embedUrl + "&mute=1"} title={watchResult.film.videoTitle} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>
-                <div className="source-caption"><span className="live-pulse" /> CREATIVE COMMONS VIDEO · {watchResult.film.channelTitle}</div>
               </div>
             )}
 
