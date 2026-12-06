@@ -182,10 +182,17 @@ export async function searchWikimediaCommonsFilms(
   const clean = query.trim().slice(0, 100);
   if (!clean || category === "series") return [];
 
+  const termAlreadyPresent = category === "documentary"
+    ? /\bdocumentary\b/i.test(clean)
+    : category === "anime" || category === "cartoon"
+      ? /\b(animation|animated|anime|cartoon)\b/i.test(clean)
+      : /\b(film|movie)\b/i.test(clean);
+  const searchText = clean + (termAlreadyPresent ? "" : " " + categorySearchTerm(category)) + " filetype:video";
+
   const data = await commonsRequest<CommonsApiResponse>({
     action: "query",
     generator: "search",
-    gsrsearch: clean + " " + categorySearchTerm(category) + " filetype:video",
+    gsrsearch: searchText,
     gsrnamespace: "6",
     gsrlimit: String(Math.max(8, Math.min(50, limit * 5))),
     prop: "imageinfo",
