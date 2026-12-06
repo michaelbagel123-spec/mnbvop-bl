@@ -24,7 +24,7 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 
 ### Integrated or configurable sources
 
-- **Wikimedia Commons** — keyless discovery and direct MP4/WebM playback for files whose Commons metadata declares an accepted Creative Commons licence and supplies attribution. ALFAMVIES excludes items with YouTube or Internet Archive credit/source evidence. A Commons metadata declaration is not an independent legal opinion; review individual licences before commercial use.
+- **Wikimedia Commons** — keyless discovery and direct MP4/WebM playback for files whose Commons metadata declares CC BY 3.0/4.0, CC BY-SA 3.0/4.0 or CC0 and supplies creator attribution. ALFAMVIES excludes items with YouTube or Internet Archive credit/source evidence. A Commons metadata declaration is not an independent legal opinion; review individual licences before commercial use.
 - **Vimeo OTT** — optional adapter for an operator-owned or explicitly authorised public catalogue. It requires the server-side `VIMEO_OTT_API_KEY`; it does not search arbitrary Vimeo accounts.
 - **TMDB and Cinemeta** — metadata and discovery only. They do not provide video files or grant playback rights.
 
