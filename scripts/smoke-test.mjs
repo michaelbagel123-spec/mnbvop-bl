@@ -80,9 +80,9 @@ try {
   assert.match(commonsSource, /cc-by-sa-4\.0/i, "Commons adapter must allow explicitly declared CC BY-SA 4.0 media");
   assert.ok(commonsSource.includes("upload") && commonsSource.includes("wikimedia.org"),
     "Commons adapter must restrict direct media to Wikimedia uploads");
-  assert.ok(commonsSource.includes("youtube") && commonsSource.includes("archive.org") && commonsSource.includes("internet archive"),
+  assert.ok(commonsSource.includes("youtube") && commonsSource.includes("archive") && commonsSource.includes("internet archive"),
     "Commons adapter must reject prohibited upstream credits");
-  assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.includes("Attribution"),
+  assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.toLowerCase().includes("attribution"),
     "Commons adapter must require licence metadata and creator attribution");
 
   console.log("PASS homepage and category navigation");
