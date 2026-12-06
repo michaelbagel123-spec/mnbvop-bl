@@ -119,7 +119,10 @@ function asCommonsFilm(page: CommonsPage): CommonsFilm | null {
   if (!/\.(mp4|webm)(?:[?#]|$)/i.test(mediaUrl)) return null;
   if (info.mime !== "video/mp4" && info.mime !== "video/webm") return null;
   if (typeof info.size === "number" && (info.size <= 0 || info.size > MAX_FILE_BYTES)) return null;
-  if (/\b(trailer|teaser|preview|clip|excerpt|fragment|sample|selection)\b/i.test(title)) return null;
+  const description = value(metadata, "ImageDescription");
+  const categories = value(metadata, "Categories");
+  const contentEvidence = [title, description, categories].join(" ");
+  if (/\b(trailer|teaser|preview|clips?|excerpt|fragment|sample|selection|backstage|advertisement|advertising|promo)\b|commercial spot/i.test(contentEvidence)) return null;
   if (isRejectedSource(metadata)) return null;
 
   const license = licenseDetails(metadata);
@@ -130,7 +133,7 @@ function asCommonsFilm(page: CommonsPage): CommonsFilm | null {
   const attribution = artist || credit;
   if (!attribution) return null;
 
-  const description = plainText(value(metadata, "ImageDescription"));
+  const descriptionText = plainText(description);
   const originalDate = value(metadata, "DateTimeOriginal") || value(metadata, "DateTime");
   const yearMatch = originalDate.match(/(?:18|19|20)\d{2}/) || title.match(/\b((?:18|19|20)\d{2})\b/);
 
@@ -138,7 +141,7 @@ function asCommonsFilm(page: CommonsPage): CommonsFilm | null {
     id: "commons:" + page.pageid,
     title,
     year: yearMatch?.[0] || "",
-    overview: description || "Openly licensed video hosted on Wikimedia Commons.",
+    overview: descriptionText || "Openly licensed video hosted on Wikimedia Commons.",
     poster: info.thumburl || null,
     videoUrl: mediaUrl,
     pageUrl,
