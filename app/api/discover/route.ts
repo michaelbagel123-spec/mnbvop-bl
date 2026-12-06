@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { CinemetaMovie, CinemetaType, getCinemetaTop } from "@/lib/cinemeta";
+import { CommonsFilm, searchWikimediaCommonsFilms } from "@/lib/wikimedia-commons";
 
 export const revalidate = 1800;
 
@@ -28,7 +29,8 @@ type ShelfItem = {
   backdrop: string | null;
   rating: number | null;
   mediaType: "movie" | "tv";
-  source: "catalogue";
+  source: "catalogue" | "commons";
+  directAvailable?: boolean;
 };
 
 function mapItem(item: TmdbItem, fallbackType?: "movie" | "tv"): ShelfItem | null {
@@ -71,6 +73,20 @@ function mapCinemetaItem(item: CinemetaMovie, type: CinemetaType): ShelfItem | n
   };
 }
 
+function mapCommonsItems(items: CommonsFilm[]): ShelfItem[] {
+  return items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    year: item.year,
+    overview: item.overview,
+    poster: item.poster,
+    backdrop: null,
+    rating: null,
+    mediaType: "movie" as const,
+    source: "commons" as const,
+    directAvailable: true
+  }));
+}
 function mapList(items: TmdbItem[] | undefined, type?: "movie" | "tv", limit = 18): ShelfItem[] {
   return (items || [])
     .map((item) => mapItem(item, type))
