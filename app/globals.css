@@ -266,3 +266,38 @@ a{color:inherit;text-decoration:none}
 @media(max-width:720px){
   .tmdb-attribution{order:4;flex-basis:100%;max-width:none;text-align:left}
 }
+
+
+/* Universal multi-provider entertainment hub */
+.universal-hub{position:relative;z-index:2;width:min(1440px,100%);margin:0 auto 54px;padding:0 clamp(22px,5.5vw,88px)}
+.universal-hub-heading{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:18px}
+.universal-hub-heading h2{margin:0;color:#f4f4f7;font-size:clamp(21px,2.4vw,28px);font-weight:780;letter-spacing:-.045em}
+.universal-hub-heading p{max-width:680px;margin:9px 0 0;color:#a6a8b3;font-size:11px;line-height:1.7}
+.hub-region{flex:none;padding:7px 10px;border:1px solid rgba(255,255,255,.13);border-radius:8px;color:#b8bac5;font-size:8px;font-weight:800;letter-spacing:.13em}
+.universal-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.universal-category-card{min-width:0;padding:16px;border:1px solid rgba(255,255,255,.105);border-radius:13px;background:linear-gradient(145deg,rgba(255,255,255,.065),rgba(255,255,255,.02));box-shadow:inset 0 1px rgba(255,255,255,.06)}
+.universal-category-icon{width:34px;height:34px;display:grid;place-items:center;margin-bottom:12px;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(255,255,255,.06);color:#ffc0c6;font-size:17px}
+.universal-category-copy{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.universal-category-copy h3{margin:0;color:#f1f1f5;font-size:14px;font-weight:760}
+.universal-category-card>p{min-height:51px;margin:10px 0;color:#a2a5b0;font-size:9px;line-height:1.7}
+.coverage-badge,.provider-state{display:inline-flex;align-items:center;padding:5px 7px;border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#c1c3cd;font-size:7px;font-weight:850;letter-spacing:.08em}
+.coverage-badge.limited-playback,.provider-state.integrated{border-color:rgba(112,208,145,.25);background:rgba(67,155,100,.1);color:#b4e8c2}
+.coverage-badge.catalogue-only,.provider-state.metadata-only{border-color:rgba(240,190,110,.22);background:rgba(180,126,43,.09);color:#e9cf9f}
+.coverage-badge.partner-required,.provider-state.partner-required,.provider-state.review-required,.provider-state.needs-configuration{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.035);color:#b7bac5}
+.coverage-detail{margin-top:7px;color:#c5c6cf;font-size:8px;line-height:1.5}
+.coverage-detail strong{color:#f0a0a8;font-weight:800}
+.provider-directory{margin-top:24px;padding-top:20px;border-top:1px solid rgba(255,255,255,.09)}
+.provider-directory-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin-bottom:13px}
+.provider-directory-heading h3{margin:0;color:#e8e9ef;font-size:16px;letter-spacing:-.025em}
+.provider-directory-heading>span{color:#858995;font-size:8px;font-weight:800;letter-spacing:.12em}
+.provider-directory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.provider-directory-card{min-width:0;padding:13px;border:1px solid rgba(255,255,255,.09);border-radius:11px;background:rgba(255,255,255,.025)}
+.provider-directory-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.provider-directory-title>strong{color:#e7e8ee;font-size:10px}
+.provider-directory-card>p{margin:9px 0 6px;color:#9da0ab;font-size:9px;line-height:1.65}
+.provider-directory-card>small{display:block;color:#bcbec7;font-size:8px;line-height:1.6}
+.provider-directory-card>a{display:inline-block;margin-top:8px;color:#efa0a8;font-size:8px;font-weight:800}
+.hub-loading,.hub-error{padding:18px;border:1px solid rgba(255,255,255,.1);border-radius:11px;color:#b9bbc6;font-size:10px}
+.hub-error{color:#ffc0c4}
+@media(max-width:860px){.universal-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.universal-hub{padding:0 26px}}
+@media(max-width:560px){.universal-hub{margin-bottom:42px;padding:0 15px}.universal-hub-heading{align-items:start;flex-direction:column;gap:10px}.universal-category-grid,.provider-directory-grid{grid-template-columns:1fr}.universal-category-card>p{min-height:0}.provider-directory-heading h3{font-size:14px}}

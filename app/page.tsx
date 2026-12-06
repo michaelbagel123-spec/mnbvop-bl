@@ -2,9 +2,10 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
+import { UniversalEntertainmentHub } from "@/app/components/universal-entertainment-hub";
 
 type MediaType = "movie" | "tv";
-type Category = "movie" | "series" | "anime" | "cartoon" | "documentary";
+type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
 
 type CatalogueItem = {
   id: string;
@@ -67,7 +68,11 @@ const categoryLabels: Array<{ id: Category; label: string; shelf: string }> = [
   { id: "series", label: "Series", shelf: "series" },
   { id: "anime", label: "Anime", shelf: "anime" },
   { id: "cartoon", label: "Cartoons", shelf: "cartoons" },
-  { id: "documentary", label: "Documentaries", shelf: "documentaries" }
+  { id: "documentary", label: "Documentaries", shelf: "documentaries" },
+  { id: "live-tv", label: "Live TV", shelf: "live-tv" },
+  { id: "sports", label: "Sports", shelf: "sports" },
+  { id: "music", label: "Music", shelf: "music" },
+  { id: "games", label: "Games", shelf: "games" }
 ];
 
 function categoryLabel(category: Category) {
@@ -114,6 +119,7 @@ export default function Home() {
   const [searchItems, setSearchItems] = useState<CatalogueItem[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const [searchMessage, setSearchMessage] = useState("");
   const [searched, setSearched] = useState(false);
   const [watching, setWatching] = useState<CatalogueItem | null>(null);
   const [watchResult, setWatchResult] = useState<WatchResult | null>(null);
@@ -170,6 +176,7 @@ export default function Home() {
     setSearched(true);
     setSearchLoading(true);
     setSearchError("");
+    setSearchMessage("");
 
     try {
       const response = await fetch(
@@ -177,8 +184,11 @@ export default function Home() {
         { cache: "no-store", signal: controller.signal }
       );
       if (!response.ok) throw new Error("Search request failed.");
-      const data = await response.json() as { results?: CatalogueItem[] };
-      if (!controller.signal.aborted) setSearchItems(Array.isArray(data.results) ? data.results : []);
+      const data = await response.json() as { results?: CatalogueItem[]; message?: string };
+      if (!controller.signal.aborted) {
+        setSearchItems(Array.isArray(data.results) ? data.results : []);
+        setSearchMessage(data.message || "");
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setSearchItems([]);
@@ -340,6 +350,10 @@ export default function Home() {
           <a className="nav-link" href="#anime" onClick={() => setMobileMenuOpen(false)}>Anime</a>
           <a className="nav-link" href="#cartoons" onClick={() => setMobileMenuOpen(false)}>Cartoons</a>
           <a className="nav-link" href="#documentaries" onClick={() => setMobileMenuOpen(false)}>Documentaries</a>
+          <a className="nav-link" href="#live-tv-coverage" onClick={() => setMobileMenuOpen(false)}>Live TV</a>
+          <a className="nav-link" href="#sports-coverage" onClick={() => setMobileMenuOpen(false)}>Sports</a>
+          <a className="nav-link" href="#music-coverage" onClick={() => setMobileMenuOpen(false)}>Music</a>
+          <a className="nav-link" href="#games-coverage" onClick={() => setMobileMenuOpen(false)}>Games</a>
         </nav>
 
         <button className="header-search glass-control" type="button" onClick={() => searchRef.current?.focus()} aria-label="Focus search">
@@ -413,6 +427,8 @@ export default function Home() {
         </form>
       </section>
 
+      <UniversalEntertainmentHub />
+
       <section className="catalogue-area">
         {searchError && <div className="notice-error" role="alert">{searchError}</div>}
         {searched && (
@@ -428,7 +444,7 @@ export default function Home() {
               </div>
             )}
             {!searchLoading && searchItems.length === 0 && !searchError && (
-              <div className="empty-search"><strong>No matching titles found</strong><span>Try a different spelling or another category.</span></div>
+              <div className="empty-search"><strong>{searchMessage ? "This category is not connected yet" : "No matching titles found"}</strong><span>{searchMessage || "Try a different spelling or another category."}</span></div>
             )}
           </section>
         )}

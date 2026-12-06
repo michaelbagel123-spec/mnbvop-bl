@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaType, getCinemetaItem, validImdbId } from "@/lib/cinemeta";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
-import { findVimeoPublicFilm, getVimeoPublicFilm } from "@/lib/vimeo-ott";
-import { findWikimediaCommonsFilm, getWikimediaCommonsFilm } from "@/lib/wikimedia-commons";
+import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
 
 export const dynamic = "force-dynamic";
 
@@ -20,35 +19,35 @@ export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
 
-  const commonsMatch = /^commons:(\d{1,12})$/.exec(id);
-  if (commonsMatch) {
-    const source = await getWikimediaCommonsFilm(commonsMatch[1]);
-    if (!source) {
-      return NextResponse.json({
-        kind: "alternative",
-        message: "This openly licensed Commons video is no longer available or did not pass the source checks."
-      });
-    }
+  const playback = await resolveProviderPlayback(id);
+  if (playback?.delivery === "file") {
     return NextResponse.json({
       kind: "direct",
       film: {
-        title: source.title,
-        year: source.year,
-        overview: source.overview,
-        videoUrl: source.videoUrl,
-        pageUrl: source.pageUrl,
-        licenseName: source.licenseName,
-        licenseUrl: source.licenseUrl,
-        attribution: source.attribution
+        title: playback.title,
+        year: playback.year,
+        overview: playback.overview,
+        videoUrl: playback.url,
+        pageUrl: playback.referenceUrl || playback.url,
+        licenseName: playback.licenseName || "Declared open licence",
+        licenseUrl: playback.licenseUrl || "",
+        attribution: playback.attribution
       }
-    }, {
-      headers: { "Cache-Control": "no-store" }
-    });
+    }, { headers: { "Cache-Control": "no-store" } });
   }
-  if (id.startsWith("vimeo:")) {
-    const film = await getVimeoPublicFilm(id.slice("vimeo:".length));
-    if (film) return NextResponse.json({ kind: "vimeo", film });
-    return NextResponse.json({ kind: "alternative", message: "This title is no longer available from the connected Vimeo OTT catalogue." });
+  if (playback?.delivery === "embed" && playback.providerId === "vimeo-ott") {
+    return NextResponse.json({
+      kind: "vimeo",
+      film: {
+        id: playback.itemId,
+        title: playback.title,
+        year: playback.year,
+        overview: playback.overview,
+        poster: playback.poster,
+        embedUrl: playback.url,
+        source: "vimeo"
+      }
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 
   let title = "";
@@ -104,31 +103,57 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
   }
 
-  // Metadata-provider availability is not a video stream. Until a licensed
-  // content supplier is connected, only explicitly configured in-player
-  // sources may be returned as playable.
-  if (mediaType === "movie") {
-    const commonsFilm = await findWikimediaCommonsFilm(title, mediaYear);
-    if (commonsFilm) {
+  // Catalogue metadata and availability are not a video stream. Ask only registered,
+  // authorised playback adapters for an exact title match; never infer a stream from TMDB.
+  const sourceCategory = mediaType === "tv" ? "series" : "movie";
+  const sourceCandidates = await searchPlayableCatalogue(title, sourceCategory, 12);
+  const normalizeTitle = (value: string) => value.toLocaleLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  const expectedTitle = normalizeTitle(title);
+  const matchingSource = sourceCandidates.find((candidate) => {
+    const candidateTitle = normalizeTitle(candidate.title);
+    const titleMatch = candidateTitle === expectedTitle ||
+      candidateTitle.startsWith(expectedTitle + " ") ||
+      candidateTitle.endsWith(" " + expectedTitle);
+    if (!titleMatch) return false;
+    if (!mediaYear || !candidate.year) return true;
+    const a = Number(mediaYear);
+    const b = Number(candidate.year);
+    return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1;
+  });
+  if (matchingSource) {
+    const resolved = await resolveProviderPlayback(matchingSource.id);
+    if (resolved?.delivery === "file") {
       return NextResponse.json({
         kind: "direct",
         film: {
-          title: commonsFilm.title,
-          year: commonsFilm.year,
-          overview: commonsFilm.overview,
-          videoUrl: commonsFilm.videoUrl,
-          pageUrl: commonsFilm.pageUrl,
-          licenseName: commonsFilm.licenseName,
-          licenseUrl: commonsFilm.licenseUrl,
-          attribution: commonsFilm.attribution
+          title: resolved.title,
+          year: resolved.year,
+          overview: resolved.overview,
+          videoUrl: resolved.url,
+          pageUrl: resolved.referenceUrl || resolved.url,
+          licenseName: resolved.licenseName || "Declared open licence",
+          licenseUrl: resolved.licenseUrl || "",
+          attribution: resolved.attribution
         }
-      }, {
-        headers: { "Cache-Control": "no-store" }
-      });
+      }, { headers: { "Cache-Control": "no-store" } });
     }
-
-    const vimeoFilm = await findVimeoPublicFilm(title, mediaYear);
-    if (vimeoFilm) return NextResponse.json({ kind: "vimeo", film: vimeoFilm });
+    if (resolved?.delivery === "embed" && resolved.providerId === "vimeo-ott") {
+      return NextResponse.json({
+        kind: "vimeo",
+        film: {
+          id: resolved.itemId,
+          title: resolved.title,
+          year: resolved.year,
+          overview: resolved.overview,
+          poster: resolved.poster,
+          embedUrl: resolved.url,
+          source: "vimeo"
+        }
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
   }
 
   const regionProviders = availability?.results?.[region];
