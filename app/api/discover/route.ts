@@ -142,7 +142,9 @@ export async function GET() {
     animeMovies,
     animeSeries,
     cartoons,
-    documentaries
+    documentaries,
+    commonsDocumentaries,
+    commonsAnimation
   ] = await Promise.all([
     tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/week", { language: "en-US" }),
     tmdbRequest<{ results?: TmdbItem[] }>("/movie/now_playing", { language: "en-US", region, page: "1" }),
@@ -164,7 +166,9 @@ export async function GET() {
     }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
       language: "en-US", sort_by: "popularity.desc", with_genres: "99", page: "1"
-    })
+    }),
+    searchWikimediaCommonsFilms("independent", "documentary", 8),
+    searchWikimediaCommonsFilms("animated short", "cartoon", 8)
   ]);
 
   const trendingItems = mapList(trending?.results, undefined, 20);
@@ -185,7 +189,8 @@ export async function GET() {
     ]) },
     { id: "cartoons", title: "Animation & cartoons", eyebrow: "ANIMATION FOR EVERY MOOD", items: mapList(cartoons?.results, "movie") },
     { id: "documentaries", title: "Documentaries", eyebrow: "REAL STORIES. BIG IDEAS.", items: mapList(documentaries?.results, "movie") },
-    { id: "critics", title: "Top rated movies", eyebrow: "HIGHLY RATED BY THE COMMUNITY", items: mapList(topMovies?.results, "movie") }
+    { id: "critics", title: "Top rated movies", eyebrow: "HIGHLY RATED BY THE COMMUNITY", items: mapList(topMovies?.results, "movie") },
+    { id: "open-licensed", title: "Independent films & animation", eyebrow: "DIRECT PLAYBACK · OPEN LICENCES", items: mapCommonsItems([...commonsDocumentaries, ...commonsAnimation]) }
   ].filter((shelf) => shelf.items.length > 0);
 
   return NextResponse.json({
