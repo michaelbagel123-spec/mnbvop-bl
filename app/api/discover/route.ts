@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { CinemetaMovie, CinemetaType, getCinemetaTop } from "@/lib/cinemeta";
-import { CommonsFilm, searchWikimediaCommonsFilms } from "@/lib/wikimedia-commons";
+import { searchWikimediaCommonsFilms } from "@/lib/wikimedia-commons";
+import type { CommonsFilm } from "@/lib/wikimedia-commons";
 
 export const revalidate = 1800;
 
