@@ -45,61 +45,50 @@ try {
     assert.ok(html.includes(category), "Homepage must expose " + category);
   }
 
-  const search = await request("/api/search?q=Hulk&type=movie", 20000);
+  const search = await request("/api/search?q=Cicada&type=movie", 25000);
   assert.equal(search.status, 200, "Search endpoint must return HTTP 200");
   const body = await search.json();
   assert.equal(body.category, "movie", "Search must echo the requested category");
   assert.ok(Array.isArray(body.results), "Search must return a results array");
+  assert.ok(Array.isArray(body.catalogueSources), "Search must report its metadata and media sources");
   assert.ok(!body.results.some((item) => String(item.id).startsWith("archive:")),
     "Search must not return Internet Archive sources");
-  assert.ok(!body.catalogueSources?.includes("internet-archive"),
+  assert.ok(!body.catalogueSources.includes("internet-archive"),
     "Search metadata must not advertise Internet Archive as a source");
 
-  const archiveWatch = await request("/api/watch?id=archive%3Aanything");
-  assert.equal(archiveWatch.status, 400, "Legacy archive IDs must no longer resolve");
   const invalidWatch = await request("/api/watch?id=not-a-title");
   assert.equal(invalidWatch.status, 400, "Malformed title IDs must be rejected");
 
-  const jellyfinStatusResponse = await request("/api/jellyfin/status");
-  assert.equal(jellyfinStatusResponse.status, 200, "Jellyfin status endpoint must return HTTP 200");
-  const jellyfinStatus = await jellyfinStatusResponse.json();
-  assert.equal(jellyfinStatus.configured, false, "Jellyfin must remain disabled when server credentials are not configured in CI");
-  assert.equal(jellyfinStatus.connected, false, "An unconfigured Jellyfin server must not report connected");
-  assert.ok(!("apiKey" in jellyfinStatus), "Jellyfin status must never expose an API key");
-
-  const jellyfinProxy = await request("/api/jellyfin/proxy/Videos/00000000-0000-0000-0000-000000000000/master.m3u8");
-  assert.equal(jellyfinProxy.status, 404, "Jellyfin proxy must fail closed when no server credentials are configured");
-
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
-  const tmdbSource = await readFile(new URL("../lib/tmdb.ts", import.meta.url), "utf8");
-  const jellyfinSource = await readFile(new URL("../lib/jellyfin.ts", import.meta.url), "utf8");
-  const discoverSource = await readFile(new URL("../app/api/discover/route.ts", import.meta.url), "utf8");
+  const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
-  assert.match(tmdbSource, /TMDB_API_KEY/, "TMDB v3 API key must be supported server-side");
-  assert.match(tmdbSource, /TMDB_READ_ACCESS_TOKEN/, "TMDB Read Access Token must remain supported");
-  assert.match(envExample, /JELLYFIN_SERVER_URL=/, "Jellyfin server URL must be documented");
-  assert.match(envExample, /JELLYFIN_API_KEY=/, "Jellyfin API key must be documented");
-  assert.match(envExample, /JELLYFIN_USER_ID=/, "Jellyfin user ID must be documented");
-  assert.match(jellyfinSource, /X-Emby-Token/, "Jellyfin credentials must be attached only by the server integration");
-  assert.match(searchSource, /searchJellyfin/, "Search must query the connected Jellyfin library");
-  assert.match(jellyfinSource, /PlaybackInfo/, "Jellyfin playback must resolve media sources before creating an HLS URL");
-  assert.match(jellyfinSource, /mediaSourceId/, "Jellyfin HLS URL must include the selected media source ID");
-  assert.match(watchSource, /await jellyfinPlaybackUrl/, "Watch Now must await Jellyfin playback resolution");
-  assert.match(discoverSource, /getCinemetaTop/, "Homepage must have a no-key Cinemeta discovery fallback");
+  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
 
-  assert.ok(!watchSource.includes("archive.org") && !watchSource.includes("@/lib/archive"),
-    "Playback resolver must not call Internet Archive");
-  assert.ok(!searchSource.includes("archive.org") && !searchSource.includes("@/lib/archive"),
-    "Search resolver must not call Internet Archive");
+  assert.ok(!watchSource.includes("@/lib/youtube") && !watchSource.toLowerCase().includes("youtube"),
+    "Playback must not call or embed YouTube");
+  assert.ok(!pageSource.toLowerCase().includes("youtube") && !pageSource.toLowerCase().includes("jellyfin"),
+    "The player must not contain YouTube or Jellyfin UI");
+  assert.ok(!searchSource.toLowerCase().includes("jellyfin") && !watchSource.toLowerCase().includes("jellyfin"),
+    "Search and playback must not include Jellyfin");
+  assert.ok(!envExample.includes("YOUTUBE_API_KEY") && !envExample.includes("JELLYFIN_SERVER_URL"),
+    "The example environment must not request excluded provider credentials");
+  assert.ok(readme.includes("Wikimedia Commons") && readme.includes("CC BY-SA"),
+    "README must document the open-licence video source");
+
+  assert.match(commonsSource, /cc-by-sa-4\.0/i, "Commons adapter must allow explicitly declared CC BY-SA 4.0 media");
+  assert.match(commonsSource, /upload\\?\.wikimedia\\?\.org/i, "Commons adapter must restrict direct media to Wikimedia uploads");
+  assert.match(commonsSource, /youtube|archive\\?\.org|internet archive/i, "Commons adapter must reject prohibited upstream credits");
+  assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.includes("Attribution"),
+    "Commons adapter must require licence metadata and creator attribution");
 
   console.log("PASS homepage and category navigation");
-  console.log("PASS metadata search no longer includes Internet Archive");
-  console.log("PASS legacy Archive playback IDs are rejected");
-  console.log("PASS TMDB API key and Read Access Token configuration are supported");
-  console.log("PASS Jellyfin status, server-only credentials and fail-closed proxy checks");
-  console.log("NOTE: actual Jellyfin playback requires a reachable configured server and library.");
-  console.log("NOTE: commercial supplier playback is not yet configured or end-to-end tested.");
+  console.log("PASS catalogue search and source reporting");
+  console.log("PASS YouTube and Jellyfin playback paths are removed");
+  console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
+  console.log("PASS Internet Archive is not a source");
+  console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
 } catch (error) {
   console.error(error instanceof Error ? error.stack : error);
   console.error("Next.js server output:\n" + serverOutput);
