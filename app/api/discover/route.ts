@@ -101,9 +101,11 @@ export async function GET() {
   // Cinemeta is a public no-key metadata fallback, so the homepage is not blank
   // when an operator has not configured a TMDB credential yet.
   if (!tmdbConfigured()) {
-    const [cinemetaMovies, cinemetaSeries] = await Promise.all([
+    const [cinemetaMovies, cinemetaSeries, commonsDocumentaries, commonsAnimation] = await Promise.all([
       getCinemetaTop("movie", 20),
-      getCinemetaTop("series", 20)
+      getCinemetaTop("series", 20),
+      searchWikimediaCommonsFilms("independent", "documentary", 8),
+      searchWikimediaCommonsFilms("animated short", "cartoon", 8)
     ]);
     const movies = cinemetaMovies
       .map((item) => mapCinemetaItem(item, "movie"))
@@ -112,16 +114,18 @@ export async function GET() {
       .map((item) => mapCinemetaItem(item, "series"))
       .filter((item): item is ShelfItem => Boolean(item));
     const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
+    const commonsItems = mapCommonsItems([...commonsDocumentaries, ...commonsAnimation]);
     const shelves = [
       { id: "trending", title: "Popular right now", eyebrow: "DISCOVER MOVIES AND SERIES", items: mixed },
       { id: "movies", title: "Popular movies", eyebrow: "FEATURE FILMS TO GET LOST IN", items: movies },
-      { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: series }
+      { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: series },
+      { id: "open-licensed", title: "Independent films & animation", eyebrow: "DIRECT PLAYBACK · OPEN LICENCES", items: commonsItems }
     ].filter((shelf) => shelf.items.length > 0);
 
     return NextResponse.json({
       region,
       configured: false,
-      featured: mixed[0] || movies[0] || series[0] || null,
+      featured: mixed[0] || movies[0] || series[0] || commonsItems[0] || null,
       shelves
     }, {
       headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" }
