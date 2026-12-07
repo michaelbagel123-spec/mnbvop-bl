@@ -47,6 +47,17 @@ try {
   assert.ok(!html.includes("Entertainment, all in one place"), "Homepage must not show the provider-directory headline");
   assert.ok(!html.includes("PROVIDER DIRECTORY"), "Homepage must not show provider-directory clutter");
 
+  const discoveryResponse = await request("/api/discover", 25000);
+  assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
+  const discovery = await discoveryResponse.json();
+  assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
+  assert.ok(!discovery.shelves.some((shelf) => shelf.id === "open-licensed"),
+    "Homepage must not include the Openly licensed films & animation shelf");
+  assert.ok(!discovery.shelves.some((shelf) => shelf.items?.some((item) => item.source === "commons")),
+    "Homepage shelves must not include Wikimedia Commons titles");
+  assert.notEqual(discovery.featured?.source, "commons",
+    "A Wikimedia Commons title must not be used as the homepage feature");
+
   const search = await request("/api/search?q=Cicada&type=movie", 25000);
   assert.equal(search.status, 200, "Search endpoint must return HTTP 200");
   const body = await search.json();
@@ -122,7 +133,8 @@ try {
 
   console.log("PASS homepage navigation across all entertainment categories");
   console.log("PASS catalogue search and source reporting");
-  console.log("PASS universal provider coverage directory and non-fake unconnected category responses");
+  console.log("PASS clean homepage discovery with the open-licence video shelf and Commons titles removed");
+  console.log("PASS universal provider coverage API and non-fake unconnected category responses");
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
