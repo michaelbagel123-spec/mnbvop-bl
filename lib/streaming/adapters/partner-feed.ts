@@ -23,8 +23,9 @@ function config() {
   const providerId = process.env.ALFAMVIES_PARTNER_PROVIDER_ID || "";
   const feedUrlValue = process.env.ALFAMVIES_PARTNER_FEED_URL || "";
   const token = process.env.ALFAMVIES_PARTNER_FEED_TOKEN || "";
+  const entitlementsReviewed = process.env.ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED === "true";
   const allowedHosts = new Set((process.env.ALFAMVIES_PARTNER_ALLOWED_HOSTS || "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean));
-  if (!PROVIDERS.has(providerId as PartnerId) || !feedUrlValue || !token || !allowedHosts.size) return null;
+  if (!PROVIDERS.has(providerId as PartnerId) || !feedUrlValue || !token || !allowedHosts.size || !entitlementsReviewed) return null;
   try {
     const feedUrl = new URL(feedUrlValue);
     if (feedUrl.protocol !== "https:" || feedUrl.username || feedUrl.password || !allowedHosts.has(feedUrl.hostname.toLowerCase())) return null;
