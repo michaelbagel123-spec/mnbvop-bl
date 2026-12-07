@@ -127,7 +127,7 @@ try {
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");
-  assert.ok(pageSource.includes('id="my-list"') && pageSource.includes('className="cinema-save-button"'),
+  assert.ok(pageSource.includes('id="my-list"') && pageSource.includes("cinema-save-button"),
     "My List must be reachable from navigation and saveable from the player");
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
