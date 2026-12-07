@@ -257,10 +257,10 @@ export default function Home() {
       };
     }
 
-    const fallbackToDirect = (reason: string) => {
+    const failHlsPlayback = () => {
       if (!active) return;
       destroyHls();
-      setWatchResult({ kind: "direct", film: result.film });
+      setPlayerError(true);
     };
 
     void import("hls.js").then(({ default: HlsModule }) => {
@@ -273,7 +273,7 @@ export default function Home() {
             if (active) setPlayerError(true);
           });
         } else {
-          fallbackToDirect("This browser does not support HLS playback.");
+          failHlsPlayback();
         }
         return;
       }
@@ -291,7 +291,7 @@ export default function Home() {
       });
       hls.on(HlsModule.Events.ERROR, (_event, data) => {
         if (data.fatal) {
-          fallbackToDirect("Adaptive stream failed: " + data.details);
+          failHlsPlayback();
         }
       });
       hls.attachMedia(player);
