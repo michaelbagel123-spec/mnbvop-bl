@@ -80,7 +80,7 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
   const category = raw.category as EntertainmentCategory;
   const mediaType = raw.mediaType as PartnerEntry["mediaType"];
   if ((category === "live-tv" || category === "sports") && (mediaType !== "live" || delivery !== "hls")) return null;
-  if (category !== "live-tv" && mediaType === "live") return null;
+  if (category !== "live-tv" && category !== "sports" && mediaType === "live") return null;
   return {
     id: raw.id, category, mediaType,
     title: raw.title.trim(),
@@ -102,13 +102,29 @@ async function loadFeed(): Promise<PartnerEntry[]> {
   const settings = config();
   if (!settings) return [];
   try {
-    const response = await fetch(settings.feedUrl, {
-      headers: { Authorization: "Bearer " + settings.token, Accept: "application/json", "User-Agent": "ALFAMVIES/1.0 partner-feed" },
-      cache: "no-store", signal: AbortSignal.timeout(10000), redirect: "follow"
-    });
-    if (!response.ok) return [];
-    const finalUrl = new URL(response.url);
-    if (finalUrl.protocol !== "https:" || !settings.allowedHosts.has(finalUrl.hostname.toLowerCase())) return [];
+    let requestUrl = settings.feedUrl;
+    let response: Response | null = null;
+    for (let hop = 0; hop <= 3; hop += 1) {
+      response = await fetch(requestUrl, {
+        headers: {
+          ...(requestUrl.hostname === settings.feedUrl.hostname
+            ? { Authorization: "Bearer " + settings.token } : {}),
+          Accept: "application/json",
+          "User-Agent": "ALFAMVIES/1.0 partner-feed"
+        },
+        cache: "no-store", signal: AbortSignal.timeout(10000), redirect: "manual"
+      });
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location || hop === 3) return [];
+      const nextUrl = new URL(location, requestUrl);
+      if (nextUrl.protocol !== "https:" || nextUrl.username || nextUrl.password ||
+          !settings.allowedHosts.has(nextUrl.hostname.toLowerCase())) return [];
+      // Never forward the supplier bearer token to another host.
+      if (nextUrl.hostname.toLowerCase() !== settings.feedUrl.hostname.toLowerCase()) return [];
+      requestUrl = nextUrl;
+    }
+    if (!response?.ok || response.status >= 300) return [];
     const length = Number(response.headers.get("content-length") || "0");
     if (length > MAX_FEED_BYTES) return [];
     const body = await response.text();
