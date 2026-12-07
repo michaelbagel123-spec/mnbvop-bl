@@ -135,6 +135,14 @@ export default function Home() {
   const requestRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || searched) return;
+    const interval = window.setInterval(() => {
+      setFeaturedIndex((current) => (current + 1) % discovery.featuredItems!.length);
+    }, 7500);
+    return () => window.clearInterval(interval);
+  }, [discovery?.featuredItems, watching, searched]);
+
+  useEffect(() => {
     const controller = new AbortController();
     fetch("/api/discover", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -356,6 +364,7 @@ export default function Home() {
 
       <section className="hero-feature" id="home">
         <div
+          key={activeFeatured?.id || "empty-feature"}
           className="hero-backdrop"
           style={activeFeatured?.backdrop ? {
             backgroundImage: "linear-gradient(90deg, rgba(0,3,8,.96) 0%, rgba(0,5,12,.82) 31%, rgba(0,5,12,.3) 68%, rgba(0,5,12,.14) 100%), linear-gradient(0deg, #02050a 0%, transparent 38%, rgba(0,0,0,.12) 100%), url(" + activeFeatured.backdrop + ")"
