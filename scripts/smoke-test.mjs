@@ -41,9 +41,11 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
-  for (const category of ["Movies", "Series", "Anime", "Cartoons", "Live TV", "Sports", "Music", "Games"]) {
-    assert.ok(html.includes(category), "Homepage must expose " + category);
+  for (const category of ["Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
+    assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
+  assert.ok(!html.includes("Entertainment, all in one place"), "Homepage must not show the provider-directory headline");
+  assert.ok(!html.includes("PROVIDER DIRECTORY"), "Homepage must not show provider-directory clutter");
 
   const search = await request("/api/search?q=Cicada&type=movie", 25000);
   assert.equal(search.status, 200, "Search endpoint must return HTTP 200");
