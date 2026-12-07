@@ -41,6 +41,10 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
+  assert.ok(html.includes("cinema-nav"), "Homepage must render the redesigned streaming navigation");
+  assert.ok(html.includes("cinema-hero"), "Homepage must render the cinematic featured hero");
+  assert.ok(html.includes("cinema-search-dock"), "Homepage must render the redesigned catalogue search surface");
+  assert.ok(html.includes("cinema-footer"), "Homepage must render the redesigned footer");
   for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
@@ -120,6 +124,11 @@ try {
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
+    pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
+    "My List must hydrate from and persist to browser storage");
+  assert.ok(pageSource.includes('id="my-list"') && pageSource.includes('className="cinema-save-button"'),
+    "My List must be reachable from navigation and saveable from the player");
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
@@ -169,6 +178,7 @@ try {
     "Commons adapter must require licence metadata and creator attribution");
 
   console.log("PASS homepage navigation across all entertainment categories");
+  console.log("PASS cinematic home redesign and persisted My List controls");
   console.log("PASS unified all-catalogue search across movies, series and anime");
   console.log("PASS separate credits page and clean homepage footer");
   console.log("PASS catalogue search and source reporting");
