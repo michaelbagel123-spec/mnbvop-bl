@@ -77,4 +77,4 @@ Keep credentials server-side. No credential is hard-coded into the repository.
 
 ## Attribution
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Commons media retains the creator attribution and licence details returned by Commons; follow each file's licence terms.
+The TMDB attribution notice and approved logo are presented on the in-app `/credits` page rather than in the global homepage footer, following TMDB's API attribution guidance. Commons media retains the creator attribution and licence details returned by Commons; follow each file's licence terms.
