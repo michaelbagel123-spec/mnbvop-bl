@@ -107,7 +107,7 @@ try {
     partnerAdapter.includes("operatorApproved") && partnerAdapter.includes("Authorization"),
     "Partner feed adapter must enforce host allowlists, territory rights, validity, explicit operator approval and bearer authentication");
   assert.ok(partnerAdapter.includes("application/vnd.apple.mpegurl") &&
-    partnerAdapter.includes("video/mp4") && partnerAdapter.includes("redirect: \"follow\""),
+    partnerAdapter.includes("video/mp4") && partnerAdapter.includes("redirect: \"manual\""),
     "Partner feed adapter must support explicit file/HLS media types and validate redirects");
 
   assert.match(commonsSource, /cc-by-sa-4\.0/i, "Commons adapter must allow explicitly declared CC BY-SA 4.0 media");
