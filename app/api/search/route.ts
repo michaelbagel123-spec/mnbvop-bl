@@ -7,7 +7,7 @@ import { getCategoryCoverage } from "@/lib/streaming/registry";
 
 export const dynamic = "force-dynamic";
 
-type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
+type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
 type MediaType = "movie" | "tv" | "live";
 type SearchItem = {
   id: number;
@@ -29,6 +29,15 @@ function normalize(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+}
+
+function relevanceRank(title: string, query: string): number {
+  const normalizedTitle = normalize(title);
+  const normalizedQuery = normalize(query);
+  if (normalizedTitle === normalizedQuery) return 0;
+  if (normalizedTitle.startsWith(normalizedQuery)) return 1;
+  if (normalizedTitle.includes(normalizedQuery)) return 2;
+  return 3;
 }
 
 function isJapanese(item: SearchItem | CinemetaMovie): boolean {
@@ -132,11 +141,16 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const needsMovies = category === "movie" || category === "anime" || category === "cartoon" || category === "documentary";
-  const needsSeries = !["movie", "live-tv", "sports"].includes(category);
-  const tmdbPath = category === "movie" ? "/search/movie"
+  const needsMovies = category === "all" || category === "movie" || category === "anime" || category === "cartoon" || category === "documentary";
+  const needsSeries = category === "all" || !["movie", "live-tv", "sports"].includes(category);
+  const needsAnime = category === "all" || category === "anime";
+  const tmdbPath = category === "all" ? "/search/multi"
+    : category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
-  const [tmdb, cinemetaMovies, cinemetaSeries, playableSources, anilistItems] = await Promise.all([
+  const playableCategories: Array<Exclude<Category, "all">> = category === "all"
+    ? ["movie", "series", "anime", "cartoon", "documentary"]
+    : [category];
+  const [tmdb, cinemetaMovies, cinemetaSeries, playableSourceGroups, anilistItems] = await Promise.all([
     ["live-tv", "sports"].includes(category) ? Promise.resolve(null) : tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
       query,
       include_adult: "false",
@@ -144,19 +158,22 @@ export async function GET(request: NextRequest) {
       region: regionCode(),
       page: "1"
     }),
-    needsMovies ? searchCinemeta("movie", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
-    needsSeries ? searchCinemeta("series", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
-    searchPlayableCatalogue(query, category, 8),
-    category === "anime" ? searchAniListAnime(query, 14) : Promise.resolve([])
+    needsMovies ? searchCinemeta("movie", query, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
+    needsSeries ? searchCinemeta("series", query, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
+    Promise.all(playableCategories.map((playableCategory) => searchPlayableCatalogue(query, playableCategory, category === "all" ? 5 : 8))),
+    needsAnime ? searchAniListAnime(query, 20) : Promise.resolve([])
   ]);
+  const playableSources = playableSourceGroups.flat();
 
   const tmdbItems = (tmdb?.results || [])
-    .filter((item) => category === "movie" || category === "series" || includeInCategory(item, category))
+    .filter((item) => category === "all"
+      ? item.media_type === "movie" || item.media_type === "tv"
+      : category === "movie" || category === "series" || includeInCategory(item, category))
     .filter((item) => Boolean(item.title || item.name))
     .map((item) => {
       const mediaType: MediaType = category === "movie" ? "movie"
         : category === "series" ? "tv"
-        : item.media_type || "movie";
+        : item.media_type === "tv" ? "tv" : "movie";
       const title = item.title || item.name || "";
       return {
         id: "tmdb:" + mediaType + ":" + item.id,
@@ -172,13 +189,13 @@ export async function GET(request: NextRequest) {
 
   const cinemetaItems = [
     ...(needsMovies ? cinemetaMovies.filter((item) => {
-      if (category === "movie") return true;
+      if (category === "all" || category === "movie") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
       if (category === "documentary") return includeCinemetaDocumentary(item);
       return false;
     }).map((item) => fromCinemeta(item, "movie")) : []),
     ...(needsSeries ? cinemetaSeries.filter((item) => {
-      if (category === "series") return true;
+      if (category === "all" || category === "series") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
       if (category === "documentary") return includeCinemetaDocumentary(item);
       return false;
@@ -209,7 +226,9 @@ export async function GET(request: NextRequest) {
     directAvailable: item.playbackAvailable
   }));
 
-  const results = deduplicate([...streamingItems, ...tmdbItems, ...cinemetaItems, ...anilistCatalogueItems]).slice(0, 30);
+  const results = deduplicate([...streamingItems, ...tmdbItems, ...cinemetaItems, ...anilistCatalogueItems])
+    .sort((a, b) => relevanceRank(a.title, query) - relevanceRank(b.title, query))
+    .slice(0, category === "all" ? 60 : 30);
 
   return NextResponse.json({
     results,
