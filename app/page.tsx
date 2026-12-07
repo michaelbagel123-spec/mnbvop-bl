@@ -131,6 +131,8 @@ export default function Home() {
   const [playerError, setPlayerError] = useState(false);
   const [playerMuted, setPlayerMuted] = useState(true);
   const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [myList, setMyList] = useState<CatalogueItem[]>([]);
+  const [myListReady, setMyListReady] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(1);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
@@ -142,6 +144,46 @@ export default function Home() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem("alfamvies:my-list");
+      const parsed = stored ? JSON.parse(stored) as unknown : [];
+      if (Array.isArray(parsed)) {
+        setMyList(parsed.filter((item): item is CatalogueItem =>
+          Boolean(item && typeof item === "object" &&
+            typeof item.id === "string" &&
+            typeof item.title === "string" &&
+            (item.mediaType === "movie" || item.mediaType === "tv" || item.mediaType === "live"))
+        ));
+      }
+    } catch {
+      setMyList([]);
+    } finally {
+      setMyListReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!myListReady) return;
+    try {
+      window.localStorage.setItem("alfamvies:my-list", JSON.stringify(myList));
+    } catch {
+      // The list remains usable for the current session when storage is unavailable.
+    }
+  }, [myList, myListReady]);
+
+  useEffect(() => {
+    const handleShortcut = (event: globalThis.KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        searchRef.current?.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   const streamlyServers = useMemo(() => {
     if (watchResult?.kind !== "streamly") return [];
@@ -186,6 +228,12 @@ export default function Home() {
     setWatchLoading(false);
     setPlayerError(false);
   }, []);
+
+  function toggleMyList(item: CatalogueItem) {
+    setMyList((current) => current.some((saved) => saved.id === item.id)
+      ? current.filter((saved) => saved.id !== item.id)
+      : [item, ...current]);
+  }
 
   async function searchTitles(term: string, selectedCategory = category) {
     const value = term.trim();
@@ -423,57 +471,67 @@ export default function Home() {
   const shelves = discovery?.shelves || [];
 
   return (
-    <main className="streaming-app">
-      <div className="ambient ambient-one" aria-hidden="true" />
-      <div className="ambient ambient-two" aria-hidden="true" />
-
-      <header className="site-header">
-        <a className="wordmark" href="#home" aria-label="ALFAMVIES home">
-          <span className="wordmark-symbol">A</span>
+    <main className="streaming-app cinema-home">
+      <header className="site-header cinema-header">
+        <a className="wordmark cinema-wordmark" href="#home" aria-label="ALFAMVIES home">
+          <span className="wordmark-symbol cinema-wordmark-symbol">A</span>
           <span>ALFAMVIES<span className="wordmark-period">.</span></span>
         </a>
-        <div className="header-actions">
-          <button className="header-search glass-control" type="button" onClick={() => {
+        <nav className="cinema-nav" aria-label="Browse">
+          <a className="active" href="#home">Home</a>
+          <a href="#movies">Movies</a>
+          <a href="#series">Series</a>
+          <a href="#anime">Anime</a>
+          <a href="#genres">Genres</a>
+          <a href="#my-list">My List{myList.length > 0 ? <span className="my-list-count">{myList.length}</span> : null}</a>
+        </nav>
+        <div className="header-actions cinema-header-actions">
+          <button className="header-search cinema-search-button" type="button" onClick={() => {
             searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
             searchRef.current?.focus({ preventScroll: true });
           }} aria-label="Focus search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
-            <span>Search titles</span>
+            <span>Search</span>
             <kbd>⌘ K</kbd>
           </button>
         </div>
       </header>
 
-      <section className="hero-feature" id="home">
+      <section className="hero-feature cinema-hero" id="home">
         <div
           key={activeFeatured?.id || "empty-feature"}
-          className="hero-backdrop"
+          className="hero-backdrop cinema-hero-backdrop"
           style={activeFeatured?.backdrop ? {
-            backgroundImage: "linear-gradient(90deg, rgba(0,3,8,.96) 0%, rgba(0,5,12,.82) 31%, rgba(0,5,12,.3) 68%, rgba(0,5,12,.14) 100%), linear-gradient(0deg, #02050a 0%, transparent 38%, rgba(0,0,0,.12) 100%), url(" + activeFeatured.backdrop + ")"
+            backgroundImage: "linear-gradient(90deg, rgba(0,0,0,.96) 0%, rgba(0,0,0,.78) 27%, rgba(0,0,0,.26) 62%, rgba(0,0,0,.10) 100%), linear-gradient(0deg, #090909 0%, transparent 42%, rgba(0,0,0,.1) 100%), url(" + activeFeatured.backdrop + ")"
           } : undefined}
         />
-        <div className="hero-content">
-          <div className="hero-kicker"><span className="live-pulse" /> FEATURED <span className="feature-position">{String(Math.min(featuredIndex + 1, featuredItems.length || 1)).padStart(2, "0")} / {String(Math.max(1, featuredItems.length)).padStart(2, "0")}</span></div>
-          {discoveryLoading && <div className="hero-skeleton"><span /><span /><span /></div>}
+        <div className="cinema-hero-grain" aria-hidden="true" />
+        <div className="hero-content cinema-hero-content">
+          {discoveryLoading && <div className="cinema-hero-loading"><span /><span /><span /><span /></div>}
           {!discoveryLoading && activeFeatured && (
             <>
-              <div className="feature-label"><span>FEATURED</span><i /> {activeFeatured.mediaType === "tv" ? "TV SERIES" : "MOVIE"}</div>
+              <div className="cinema-eyebrow"><span className="cinema-eyebrow-mark">A</span> ALFAMVIES SPOTLIGHT <i /> {String(Math.min(featuredIndex + 1, featuredItems.length || 1)).padStart(2, "0")} / {String(Math.max(1, featuredItems.length)).padStart(2, "0")}</div>
+              <div className="feature-label cinema-feature-label"><span>FEATURED {activeFeatured.mediaType === "tv" ? "SERIES" : "FILM"}</span><i /> {activeFeatured.year || "NOW SHOWING"}</div>
               <h1 key={activeFeatured.id}>{activeFeatured.title}</h1>
-              <div className="feature-meta">
+              <div className="feature-meta cinema-feature-meta">
                 {activeFeatured.year && <span>{activeFeatured.year}</span>}
+                <span className="cinema-maturity-chip">HD CATALOGUE</span>
                 {activeFeatured.rating !== null && <span className="feature-rating">★ {activeFeatured.rating.toFixed(1)} / 10</span>}
-                <span className="hd-chip">CATALOGUE</span>
+                <span>{activeFeatured.mediaType === "tv" ? "Series" : "Movie"}</span>
               </div>
-              <p className="hero-description" key={activeFeatured.id}>{activeFeatured.overview}</p>
-              <div className="hero-actions">
-                <button className="primary-action" type="button" onClick={() => void openTitle(activeFeatured)}>
-                  <span>↗</span> {activeFeatured.directAvailable ? "Play" : "Watch options"}
+              <p className="hero-description cinema-hero-description" key={activeFeatured.id}>{activeFeatured.overview}</p>
+              <div className="hero-actions cinema-hero-actions">
+                <button className="primary-action cinema-primary-action" type="button" onClick={() => void openTitle(activeFeatured)}>
+                  <span className="cinema-play-symbol">▶</span> {activeFeatured.directAvailable ? "Play now" : "Explore title"}
                 </button>
-                <a className="secondary-action glass-control" href="#trending">More like this <span>＋</span></a>
+                <button className="secondary-action cinema-info-action" type="button" onClick={() => toggleMyList(activeFeatured)}>
+                  <span>{myList.some((item) => item.id === activeFeatured.id) ? "✓" : "+"}</span>
+                  {myList.some((item) => item.id === activeFeatured.id) ? "My List" : "My List"}
+                </button>
               </div>
-              <p className="hero-note">Catalogue availability is not the same as an in-player streaming licence.</p>
+              <p className="hero-note cinema-hero-note">Titles are catalogue discoveries. Playback depends on the available source for each title.</p>
               {featuredItems.length > 1 && (
-                <div className="hero-pagination" aria-label="Featured titles">
+                <div className="hero-pagination cinema-hero-pagination" aria-label="Featured titles">
                   <div className="hero-dots">
                     {featuredItems.map((item, index) => (
                       <button
@@ -496,44 +554,66 @@ export default function Home() {
           )}
           {!discoveryLoading && !featured && (
             <>
-              <div className="feature-label"><span>WELCOME TO</span></div>
-              <h1>ALFAMVIES</h1>
-              <p className="hero-description">Movies, series and anime worth your time.</p>
-              <p className="hero-note">{discoveryError || "Connect a TMDB API token to populate the discovery shelves."}</p>
+              <div className="cinema-eyebrow"><span className="cinema-eyebrow-mark">A</span> WELCOME TO ALFAMVIES</div>
+              <h1>Your next story starts here.</h1>
+              <p className="hero-description cinema-hero-description">Discover movies, series and anime from one cinematic home.</p>
+              <p className="hero-note cinema-hero-note">{discoveryError || "The catalogue is temporarily unavailable. Try search or come back shortly."}</p>
             </>
           )}
         </div>
-        <div className="hero-bottom-fade" />
+        <div className="hero-bottom-fade cinema-hero-fade" />
+        {featuredItems.length > 1 && (
+          <div className="cinema-feature-strip" aria-label="Featured selection">
+            {featuredItems.slice(0, 5).map((item, index) => (
+              <button type="button" key={item.id} className={index === featuredIndex ? "cinema-feature-thumb active" : "cinema-feature-thumb"} onClick={() => setFeaturedIndex(index)} aria-label={"Feature " + item.title}>
+                {item.backdrop || item.poster ? <img src={item.backdrop || item.poster || ""} alt="" loading="lazy" /> : <span>{item.title.slice(0, 1)}</span>}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
-      <section className="search-dock glass-surface" aria-label="Search catalogue">
-        <form className="search-form" role="search" onSubmit={submitSearch}>
+      <section className="search-dock cinema-search-dock" aria-label="Search catalogue">
+        <div className="cinema-search-copy">
+          <span className="shelf-eyebrow">THE GOOD STUFF STARTS HERE</span>
+          <h2>Find something worth watching.</h2>
+          <p>Search across movies, series and anime.</p>
+        </div>
+        <form className="search-form cinema-search-form" role="search" onSubmit={submitSearch}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
           <input
             ref={searchRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={"Search " + (category === "all" ? "all titles" : categoryLabel(category).toLowerCase()) + ", a director, or a franchise"}
-            aria-label="Search movies and series"
+            aria-label="Search movies, series and anime"
           />
           <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
             {categoryLabels.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
           </select>
           <button type="submit" disabled={!query.trim() || searchLoading}>{searchLoading ? "Searching…" : "Search"}</button>
         </form>
+        <div className="cinema-category-shortcuts">
+          {categoryLabels.slice(0, 6).map((item) => (
+            <button type="button" key={item.id} className={category === item.id ? "active" : ""} onClick={() => {
+              setCategory(item.id);
+              searchRef.current?.focus();
+            }}>{item.label}</button>
+          ))}
+        </div>
       </section>
 
-      <section className="catalogue-area">
+      <section className="catalogue-area cinema-catalogue" id="catalogue">
         {searchError && <div className="notice-error" role="alert">{searchError}</div>}
         {searched && (
-          <section className="shelf search-results" aria-live="polite">
+          <section className="shelf search-results cinema-shelf" aria-live="polite">
             <div className="shelf-heading">
-              <div><span className="shelf-eyebrow">CATALOGUE SEARCH</span><h2>Results for “{query}”</h2></div>
+              <div><span className="shelf-eyebrow">SEARCH RESULTS · {categoryLabel(category).toUpperCase()}</span><h2>Results for “{query}”</h2></div>
               <button type="button" className="clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Clear results ×</button>
             </div>
             {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
             {!searchLoading && searchItems.length > 0 && (
-              <div className="title-grid">
+              <div className="title-grid cinema-title-grid">
                 {searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} />)}
               </div>
             )}
@@ -553,58 +633,53 @@ export default function Home() {
         {!searched && !discoveryLoading && discoveryError && (
           <div className="catalogue-error" role="alert">
             <span className="error-symbol">!</span>
-            <div><strong>Catalogue not connected</strong><p>{discoveryError}</p></div>
+            <div><strong>Catalogue temporarily unavailable</strong><p>{discoveryError}</p></div>
           </div>
         )}
 
-        {!searched && !discoveryLoading && shelves.map((shelf) => (
-          <section className="shelf" id={shelf.id} key={shelf.id}>
+        {!searched && myList.length > 0 && (
+          <section className="shelf cinema-shelf" id="my-list">
+            <div className="shelf-heading">
+              <div><span className="shelf-eyebrow">YOUR COLLECTION</span><h2>My List</h2></div>
+              <span className="cinema-row-count">{myList.length} SAVED</span>
+            </div>
+            <div className="title-grid cinema-title-grid">
+              {myList.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} />)}
+            </div>
+          </section>
+        )}
+        {!searched && myList.length === 0 && <div id="my-list" className="cinema-anchor" />}
+
+        {!searched && !discoveryLoading && shelves.map((shelf, index) => (
+          <section className="shelf cinema-shelf" id={shelf.id} key={shelf.id}>
             <div className="shelf-heading">
               <div className="shelf-title-group">
-                <span className="shelf-index">[{String(shelves.indexOf(shelf) + 1).padStart(2, "0")}]</span>
+                <span className="shelf-index">{String(index + 1).padStart(2, "0")}</span>
                 <div><span className="shelf-eyebrow">{shelf.eyebrow}</span><h2>{shelf.title}</h2></div>
               </div>
-              <a className="shelf-count" href={"#" + shelf.id} aria-label={"Browse " + shelf.title}>{shelf.items.length} TITLES <i>→</i></a>
+              <span className="cinema-row-count">{shelf.items.length} TITLES</span>
             </div>
-            <div className={shelf.id === "top10" ? "title-grid top-ten-grid" : "title-grid"}>
-              {shelf.items.map((item, index) => (
-                <TitleCard item={item} rank={shelf.id === "top10" ? index + 1 : undefined} key={item.id} openTitle={openTitle} />
+            <div className={shelf.id === "top10" ? "title-grid top-ten-grid cinema-title-grid" : "title-grid cinema-title-grid"}>
+              {shelf.items.map((item, itemIndex) => (
+                <TitleCard item={item} rank={shelf.id === "top10" ? itemIndex + 1 : undefined} key={item.id} openTitle={openTitle} />
               ))}
             </div>
           </section>
         ))}
 
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && (
-          <div className="catalogue-error"><strong>No discovery shelves are available right now.</strong><p>Check that TMDB is configured and try again.</p></div>
+          <div className="catalogue-error"><strong>No discovery shelves are available right now.</strong><p>Try a search above to explore the catalogue.</p></div>
         )}
       </section>
 
       <GenreBrowser openTitle={openTitle} />
 
-      <footer className="site-footer">
-        <a className="wordmark" href="#home"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
-        <span>DISCOVER STORIES. RESPECT THE RIGHTS.</span>
+      <footer className="site-footer cinema-footer">
+        <a className="wordmark cinema-wordmark" href="#home"><span className="wordmark-symbol cinema-wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
+        <span>YOUR NEXT STORY IS WAITING.</span>
         <a className="footer-credits" href="/credits">Credits &amp; sources</a>
         <span>© {new Date().getFullYear()} ALFAMVIES</span>
       </footer>
-
-      <nav className="bottom-dock" aria-label="Main navigation">
-        <a className="bottom-dock-item active" href="#home" aria-label="Home">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg><span>Home</span>
-        </a>
-        <a className="bottom-dock-item" href="#movies" aria-label="Movies">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4" /></svg><span>Movies</span>
-        </a>
-        <a className="bottom-dock-item" href="#series" aria-label="TV shows">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2" /><path d="m8 2 4 3 4-3M8 22h8M12 18v4" /></svg><span>Series</span>
-        </a>
-        <a className="bottom-dock-item" href="#anime" aria-label="Anime">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.7 14.4 8l5.8.6-4.3 4 1.2 5.7L12 15.4l-5.1 2.9 1.2-5.7-4.3-4L9.6 8z" /><path d="M4 20h16" /></svg><span>Anime</span>
-        </a>
-        <a className="bottom-dock-item" href="#genres" aria-label="Genres">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg><span>Genres</span>
-        </a>
-      </nav>
 
       {watching && (
         <div className="player-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
@@ -615,6 +690,9 @@ export default function Home() {
             </div>
             <div className="player-titlebar">
               <div><h2 id="player-title">{watching.title}</h2><p>{watching.year || "Selected title"} · {watching.mediaType === "tv" ? "Series" : "Movie"}</p></div>
+              <button className={myList.some((item) => item.id === watching.id) ? "cinema-save-button saved" : "cinema-save-button"} type="button" onClick={() => toggleMyList(watching)}>
+                {myList.some((item) => item.id === watching.id) ? "✓ In My List" : "+ My List"}
+              </button>
               {(watchResult?.kind === "direct" || watchResult?.kind === "hls") && <span className="verified-badge"><i /> OPEN LICENCE</span>}
               {watchResult?.kind === "streamly" && <span className="external-server-badge"><i /> MULTI-SERVER EMBED</span>}
             </div>
