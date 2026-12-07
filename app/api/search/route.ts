@@ -115,7 +115,7 @@ function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
 export async function GET(request: NextRequest) {
   const query = (request.nextUrl.searchParams.get("q") || "").trim().slice(0, 100);
   const requested = request.nextUrl.searchParams.get("type") || "movie";
-  const category: Category = ["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports", "music", "games"].includes(requested)
+  const category: Category = ["all", "movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports", "music", "games"].includes(requested)
     ? requested as Category
     : "movie";
   const categoryCoverage = getCategoryCoverage().find((entry) => entry.id === category);
