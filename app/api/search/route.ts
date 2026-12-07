@@ -211,7 +211,10 @@ export async function GET(request: NextRequest) {
       ...(playableSources.some((item) => item.providerId === "partner-feed") ? ["authorised-partner-feed"] : [])
     ],
     region: regionCode(),
-    categoryCoverage
+    categoryCoverage,
+    ...((category === "live-tv" || category === "sports") && results.length === 0
+      ? { message: "No authorised partner-feed entries matched this search in region " + regionCode() + "." }
+      : {})
   }, {
     headers: { "Cache-Control": "no-store" }
   });
