@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-servers";
 import type Hls from "hls.js";
 import { GenreBrowser } from "@/app/components/genre-browser";
 
 type MediaType = "movie" | "tv" | "live";
-type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
+type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
 
 type CatalogueItem = {
   id: string;
@@ -61,10 +62,12 @@ type WatchResult =
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string }
   | { kind: "vimeo"; film: VimeoFilm }
+  | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "alternative"; message?: string };
 
 const categoryLabels: Array<{ id: Category; label: string; shelf: string }> = [
+  { id: "all", label: "All", shelf: "all" },
   { id: "movie", label: "Movies", shelf: "movies" },
   { id: "series", label: "Series", shelf: "series" },
   { id: "anime", label: "Anime", shelf: "anime" },
@@ -115,7 +118,7 @@ export default function Home() {
   const [discovery, setDiscovery] = useState<DiscoveryResponse | null>(null);
   const [discoveryLoading, setDiscoveryLoading] = useState(true);
   const [discoveryError, setDiscoveryError] = useState("");
-  const [category, setCategory] = useState<Category>("movie");
+  const [category, setCategory] = useState<Category>("all");
   const [query, setQuery] = useState("");
   const [searchItems, setSearchItems] = useState<CatalogueItem[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -128,11 +131,24 @@ export default function Home() {
   const [playerError, setPlayerError] = useState(false);
   const [playerMuted, setPlayerMuted] = useState(true);
   const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [streamlyServerId, setStreamlyServerId] = useState(1);
+  const [streamlySeason, setStreamlySeason] = useState(1);
+  const [streamlyEpisode, setStreamlyEpisode] = useState(1);
+  const [streamlyReachability, setStreamlyReachability] = useState<Record<number, "checking" | "reachable" | "no-response">>({});
+  const [streamlyIframeLoaded, setStreamlyIframeLoaded] = useState(false);
+  const [streamlyIframeError, setStreamlyIframeError] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+
+  const streamlyServers = useMemo(() => {
+    if (watchResult?.kind !== "streamly") return [];
+    return buildStreamlyServers(watchResult.mediaType, watchResult.tmdbId, streamlySeason, streamlyEpisode);
+  }, [watchResult, streamlySeason, streamlyEpisode]);
+
+  const activeStreamlyServer = streamlyServers.find((server) => server.id === streamlyServerId) || streamlyServers[0] || null;
 
   useEffect(() => {
     if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || searched) return;
@@ -235,6 +251,72 @@ export default function Home() {
     } finally {
       if (!controller.signal.aborted) setWatchLoading(false);
     }
+  }
+
+  useEffect(() => {
+    if (watchResult?.kind !== "streamly") return;
+
+    setStreamlyServerId(watchResult.servers[0]?.id || 1);
+    setStreamlySeason(1);
+    setStreamlyEpisode(1);
+    setStreamlyIframeLoaded(false);
+    setStreamlyIframeError(false);
+    setStreamlyReachability(Object.fromEntries(watchResult.servers.map((server) => [server.id, "checking" as const])));
+
+    let cancelled = false;
+    const probe = async (server: StreamlyServer): Promise<"reachable" | "no-response"> => {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 6500);
+      try {
+        // Opaque cross-origin requests only reveal whether a host answered.
+        // They cannot confirm title availability or successful playback.
+        await fetch(server.url, {
+          method: "HEAD",
+          mode: "no-cors",
+          cache: "no-store",
+          signal: controller.signal
+        });
+        return "reachable";
+      } catch {
+        return "no-response";
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    };
+
+    void Promise.all(watchResult.servers.map(async (server) => ({
+      id: server.id,
+      status: await probe(server)
+    }))).then((results) => {
+      if (cancelled) return;
+      setStreamlyReachability(Object.fromEntries(results.map((result) => [result.id, result.status])));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [watchResult]);
+
+  function selectStreamlyServer(serverId: number) {
+    setStreamlyServerId(serverId);
+    setStreamlyIframeLoaded(false);
+    setStreamlyIframeError(false);
+  }
+
+  function goToNextStreamlyServer() {
+    if (!streamlyServers.length) return;
+    const responding = streamlyServers.filter((server) => streamlyReachability[server.id] !== "no-response");
+    const choices = responding.length ? responding : streamlyServers;
+    const currentIndex = choices.findIndex((server) => server.id === activeStreamlyServer?.id);
+    const next = choices[(currentIndex + 1 + choices.length) % choices.length];
+    if (next) selectStreamlyServer(next.id);
+  }
+
+  function handleStreamlyFrameError() {
+    setStreamlyIframeError(true);
+    const currentIndex = streamlyServers.findIndex((server) => server.id === activeStreamlyServer?.id);
+    const next = streamlyServers.slice(currentIndex + 1).find((server) => streamlyReachability[server.id] !== "no-response");
+    if (next) selectStreamlyServer(next.id);
   }
 
   useEffect(() => {
@@ -431,7 +513,7 @@ export default function Home() {
             ref={searchRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={"Search " + categoryLabel(category).toLowerCase() + ", a director, or a franchise"}
+            placeholder={"Search " + (category === "all" ? "all titles" : categoryLabel(category).toLowerCase()) + ", a director, or a franchise"}
             aria-label="Search movies and series"
           />
           <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
@@ -502,7 +584,7 @@ export default function Home() {
       <footer className="site-footer">
         <a className="wordmark" href="#home"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
         <span>DISCOVER STORIES. RESPECT THE RIGHTS.</span>
-        <span className="tmdb-attribution"><img className="tmdb-logo" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" /><span>This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a> · <a href="https://www.themoviedb.org/api-terms-of-use" target="_blank" rel="noreferrer">API terms</a></span></span>
+        <a className="footer-credits" href="/credits">Credits &amp; sources</a>
         <span>© {new Date().getFullYear()} ALFAMVIES</span>
       </footer>
 
@@ -534,6 +616,7 @@ export default function Home() {
             <div className="player-titlebar">
               <div><h2 id="player-title">{watching.title}</h2><p>{watching.year || "Selected title"} · {watching.mediaType === "tv" ? "Series" : "Movie"}</p></div>
               {(watchResult?.kind === "direct" || watchResult?.kind === "hls") && <span className="verified-badge"><i /> OPEN LICENCE</span>}
+              {watchResult?.kind === "streamly" && <span className="external-server-badge"><i /> MULTI-SERVER EMBED</span>}
             </div>
 
             {watchLoading && <div className="player-loading"><div className="loading-ring" /><strong>CHECKING PLAYBACK</strong><span>Verifying the available source…</span></div>}
@@ -571,6 +654,127 @@ export default function Home() {
               </div>
             )}
 
+            {!watchLoading && watchResult?.kind === "streamly" && (
+              <div className="streamly-player-wrap">
+                {watchResult.mediaType === "tv" && (
+                  <div className="streamly-episode-controls glass-control">
+                    <div className="episode-counter">
+                      <span>EPISODE</span>
+                      <strong>S{String(streamlySeason).padStart(2, "0")} · E{String(streamlyEpisode).padStart(2, "0")}</strong>
+                    </div>
+                    <label>Season
+                      <input
+                        type="number"
+                        min="1"
+                        max="9999"
+                        value={streamlySeason}
+                        onChange={(event) => {
+                          setStreamlySeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
+                          setStreamlyIframeLoaded(false);
+                          setStreamlyIframeError(false);
+                        }}
+                      />
+                    </label>
+                    <label>Episode
+                      <input
+                        type="number"
+                        min="1"
+                        max="9999"
+                        value={streamlyEpisode}
+                        onChange={(event) => {
+                          setStreamlyEpisode(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
+                          setStreamlyIframeLoaded(false);
+                          setStreamlyIframeError(false);
+                        }}
+                      />
+                    </label>
+                    <div className="episode-stepper">
+                      <button type="button" disabled={streamlyEpisode <= 1} onClick={() => {
+                        setStreamlyEpisode((current) => Math.max(1, current - 1));
+                        setStreamlyIframeLoaded(false);
+                        setStreamlyIframeError(false);
+                      }}>‹ Previous</button>
+                      <button type="button" onClick={() => {
+                        setStreamlyEpisode((current) => current + 1);
+                        setStreamlyIframeLoaded(false);
+                        setStreamlyIframeError(false);
+                      }}>Next ›</button>
+                    </div>
+                  </div>
+                )}
+
+                {activeStreamlyServer ? (
+                  <div className="player-stage streamly-stage">
+                    <div className="streamly-embed-frame">
+                      <iframe
+                        key={activeStreamlyServer.url}
+                        src={activeStreamlyServer.url}
+                        title={watching.title + " — " + activeStreamlyServer.name}
+                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                        onLoad={() => {
+                          setStreamlyIframeLoaded(true);
+                          setStreamlyIframeError(false);
+                        }}
+                        onError={handleStreamlyFrameError}
+                      />
+                    </div>
+                    {streamlyIframeError && (
+                      <div className="player-error" role="alert">
+                        This server did not load. ALFAMVIES tried the next responding server where possible.
+                      </div>
+                    )}
+                    <div className="source-caption">
+                      <span className="live-pulse" />
+                      EXTERNAL EMBED · {activeStreamlyServer.name.toUpperCase()}
+                      <span>{streamlyIframeLoaded ? "FRAME LOADED" : "CONNECTING…"}</span>
+                      <a href={activeStreamlyServer.url} target="_blank" rel="noreferrer">OPEN SERVER ↗</a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="unavailable-stage"><h3>No external server could be built for this title.</h3></div>
+                )}
+
+                <div className="streamly-server-panel">
+                  <div className="streamly-server-heading">
+                    <div><span className="shelf-eyebrow">MULTI-SERVER PLAYER</span><h3>Choose a server</h3></div>
+                    <button className="streamly-next-server" type="button" onClick={goToNextStreamlyServer}>Next server ↗</button>
+                  </div>
+                  <div className="streamly-server-grid">
+                    {streamlyServers.map((server) => {
+                      const selected = server.id === activeStreamlyServer?.id;
+                      const status = streamlyReachability[server.id] || "checking";
+                      return (
+                        <button
+                          className={selected ? "streamly-server-button is-selected" : "streamly-server-button"}
+                          type="button"
+                          key={server.id}
+                          onClick={() => selectStreamlyServer(server.id)}
+                          aria-pressed={selected}
+                        >
+                          <span className="streamly-server-name"><b>{server.name}</b>{selected && <i>SELECTED</i>}</span>
+                          <span className={"streamly-server-status " + status}>
+                            {status === "checking" ? "CHECKING" : status === "reachable" ? "HOST RESPONDS" : "NO RESPONSE"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="streamly-server-note">{watchResult.message} A responding host does not confirm that the selected title exists there or that playback will succeed.</p>
+                  {watchResult.providerPage && <a className="official-link streamly-official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">CHECK OFFICIAL STREAMING OPTIONS <span>↗</span></a>}
+                  {watchResult.providers.length > 0 && (
+                    <div className="provider-chips">
+                      {watchResult.providers.map((provider) => <span className="provider-chip" key={provider.id + provider.type}>
+                        {provider.logo && <img src={provider.logo} alt="" />}
+                        <b>{provider.name}</b><small>{provider.type}</small>
+                      </span>)}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {!watchLoading && watchResult?.kind === "providers" && (
               <div className="unavailable-stage">
                 <div className="unavailable-symbol">▧</div>
@@ -582,7 +786,7 @@ export default function Home() {
                     <b>{provider.name}</b><small>{provider.type}</small>
                   </span>)}
                 </div>}
-                {watchResult.providerPage && <a className="official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">VIEW OFFICIAL OPTIONS <span>↗</span></a>}
+                {watchResult.providerPage && <a className="official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">FIND WHERE TO STREAM <span>↗</span></a>}
               </div>
             )}
 

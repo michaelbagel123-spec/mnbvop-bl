@@ -41,11 +41,16 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
-  for (const category of ["Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
+  for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
   assert.ok(!html.includes("Entertainment, all in one place"), "Homepage must not show the provider-directory headline");
   assert.ok(!html.includes("PROVIDER DIRECTORY"), "Homepage must not show provider-directory clutter");
+  assert.ok(!html.includes("This product uses the TMDB API"), "TMDB attribution must not clutter the homepage footer");
+  assert.ok(html.includes("/credits"), "Homepage footer must link to the dedicated credits page");
+  const credits = await request("/credits");
+  assert.equal(credits.status, 200, "Credits page must return HTTP 200");
+  assert.ok((await credits.text()).includes("This product uses the TMDB API but is not endorsed or certified by TMDB."), "Credits page must retain the required TMDB attribution notice");
 
   const discoveryResponse = await request("/api/discover", 25000);
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
@@ -57,6 +62,12 @@ try {
     "Homepage shelves must not include Wikimedia Commons titles");
   assert.notEqual(discovery.featured?.source, "commons",
     "A Wikimedia Commons title must not be used as the homepage feature");
+
+  const allSearch = await request("/api/search?q=Spider-Man&type=all", 25000);
+  assert.equal(allSearch.status, 200, "All-catalogue search must return HTTP 200");
+  const allBody = await allSearch.json();
+  assert.equal(allBody.category, "all", "All-catalogue search must echo the all category");
+  assert.ok(Array.isArray(allBody.results), "All-catalogue search must return a results array");
 
   const search = await request("/api/search?q=Cicada&type=movie", 25000);
   assert.equal(search.status, 200, "Search endpoint must return HTTP 200");
@@ -112,6 +123,7 @@ try {
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+  const streamlyServers = await readFile(new URL("../lib/streamly-servers.ts", import.meta.url), "utf8");
   const partnerAdapter = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
 
   assert.ok(!watchSource.includes("@/lib/youtube") && !watchSource.toLowerCase().includes("youtube"),
@@ -124,6 +136,22 @@ try {
     "The example environment must not request excluded provider credentials");
   assert.ok(readme.includes("Wikimedia Commons") && readme.includes("CC BY-SA"),
     "README must document the open-licence video source");
+  for (const serverName of [
+    "VidFast Pro", "VidKing", "StreamFlix", "VidSrc To", "VidLink Pro",
+    "Smashy Stream", "VidCore", "XPass", "VidRock", "VidNest", "PrimeSrc"
+  ]) {
+    assert.ok(streamlyServers.includes(serverName), "Streamly adapter must include " + serverName);
+  }
+  assert.ok(streamlyServers.includes("vidfast.pro") && streamlyServers.includes("vidking.net") &&
+    streamlyServers.includes("vidsrc.to") && streamlyServers.includes("vidlink.pro") &&
+    streamlyServers.includes("primesrc.me"),
+    "Streamly adapter must use the source's external embed endpoints");
+  assert.ok(watchSource.includes("buildStreamlyServers") && watchSource.includes('kind: "streamly"'),
+    "Watch API must return the generated multi-server list when it has a TMDB ID");
+  assert.ok(pageSource.includes("streamly-server-grid") && pageSource.includes("streamly-episode-controls") &&
+    pageSource.includes("goToNextStreamlyServer"),
+    "Player UI must expose server selection, TV episode controls and server switching");
+
   assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
     partnerAdapter.includes("operatorApproved") && partnerAdapter.includes("Authorization") && partnerAdapter.includes("ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED"),
@@ -141,12 +169,15 @@ try {
     "Commons adapter must require licence metadata and creator attribution");
 
   console.log("PASS homepage navigation across all entertainment categories");
+  console.log("PASS unified all-catalogue search across movies, series and anime");
+  console.log("PASS separate credits page and clean homepage footer");
   console.log("PASS catalogue search and source reporting");
   console.log("PASS clean homepage discovery with the open-licence video shelf and Commons titles removed");
   console.log("PASS universal provider coverage API and non-fake unconnected category responses");
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
+  console.log("PASS Streamly-compatible 11-server embed list, watch API wiring and episode/server controls");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
 } catch (error) {
