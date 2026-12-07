@@ -104,7 +104,7 @@ try {
     "README must document the open-licence video source");
   assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
-    partnerAdapter.includes("operatorApproved") && partnerAdapter.includes("Authorization"),
+    partnerAdapter.includes("operatorApproved") && partnerAdapter.includes("Authorization") && partnerAdapter.includes("ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED"),
     "Partner feed adapter must enforce host allowlists, territory rights, validity, explicit operator approval and bearer authentication");
   assert.ok(partnerAdapter.includes("application/vnd.apple.mpegurl") &&
     partnerAdapter.includes("video/mp4") && partnerAdapter.includes("redirect: \"manual\""),
