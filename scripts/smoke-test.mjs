@@ -123,6 +123,7 @@ try {
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+  const streamlyServers = await readFile(new URL("../lib/streamly-servers.ts", import.meta.url), "utf8");
   const partnerAdapter = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
 
   assert.ok(!watchSource.includes("@/lib/youtube") && !watchSource.toLowerCase().includes("youtube"),
@@ -135,6 +136,22 @@ try {
     "The example environment must not request excluded provider credentials");
   assert.ok(readme.includes("Wikimedia Commons") && readme.includes("CC BY-SA"),
     "README must document the open-licence video source");
+  for (const serverName of [
+    "VidFast Pro", "VidKing", "StreamFlix", "VidSrc To", "VidLink Pro",
+    "Smashy Stream", "VidCore", "XPass", "VidRock", "VidNest", "PrimeSrc"
+  ]) {
+    assert.ok(streamlyServers.includes(serverName), "Streamly adapter must include " + serverName);
+  }
+  assert.ok(streamlyServers.includes("vidfast.pro") && streamlyServers.includes("vidking.net") &&
+    streamlyServers.includes("vidsrc.to") && streamlyServers.includes("vidlink.pro") &&
+    streamlyServers.includes("primesrc.me"),
+    "Streamly adapter must use the source's external embed endpoints");
+  assert.ok(watchSource.includes("buildStreamlyServers") && watchSource.includes('kind: "streamly"'),
+    "Watch API must return the generated multi-server list when it has a TMDB ID");
+  assert.ok(pageSource.includes("streamly-server-grid") && pageSource.includes("streamly-episode-controls") &&
+    pageSource.includes("goToNextStreamlyServer"),
+    "Player UI must expose server selection, TV episode controls and server switching");
+
   assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
     partnerAdapter.includes("operatorApproved") && partnerAdapter.includes("Authorization") && partnerAdapter.includes("ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED"),
@@ -160,6 +177,7 @@ try {
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
+  console.log("PASS Streamly-compatible 11-server embed list, watch API wiring and episode/server controls");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
 } catch (error) {
