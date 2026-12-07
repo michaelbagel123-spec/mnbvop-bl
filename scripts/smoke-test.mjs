@@ -64,6 +64,13 @@ try {
   assert.equal(body.category, "movie", "Search must echo the requested category");
   assert.ok(Array.isArray(body.results), "Search must return a results array");
   assert.ok(Array.isArray(body.catalogueSources), "Search must report its metadata and media sources");
+
+  const animeSearch = await request("/api/search?q=Naruto&type=anime", 25000);
+  assert.equal(animeSearch.status, 200, "Anime search must return HTTP 200");
+  const animeBody = await animeSearch.json();
+  assert.equal(animeBody.category, "anime", "Anime search must preserve its selected category");
+  assert.ok(Array.isArray(animeBody.results), "Anime search must return a results array");
+  assert.ok(Array.isArray(animeBody.catalogueSources), "Anime search must report its metadata sources");
   assert.ok(!body.results.some((item) => String(item.id).startsWith("archive:")),
     "Search must not return Internet Archive sources");
   assert.ok(!body.catalogueSources.includes("internet-archive"),
@@ -73,6 +80,8 @@ try {
   assert.equal(providersResponse.status, 200, "Provider directory must return HTTP 200");
   const providerDirectory = await providersResponse.json();
   assert.ok(Array.isArray(providerDirectory.categories), "Provider coverage must return category records");
+  assert.equal(providerDirectory.providers.find((item) => item.id === "anilist")?.status, "metadata-only",
+    "AniList must be reported as a metadata-only provider, not a playback source");
   for (const category of ["live-tv", "sports", "music", "games"]) {
     assert.ok(providerDirectory.categories.some((item) => item.id === category),
       "Provider coverage must include " + category);

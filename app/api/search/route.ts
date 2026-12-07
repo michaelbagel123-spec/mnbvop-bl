@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaMovie, CinemetaType, searchCinemeta } from "@/lib/cinemeta";
+import { searchAniListAnime } from "@/lib/anilist";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { searchPlayableCatalogue } from "@/lib/streaming/adapters";
 import { getCategoryCoverage } from "@/lib/streaming/registry";
@@ -126,7 +127,7 @@ export async function GET(request: NextRequest) {
       results: [],
       category,
       configured: tmdbConfigured(),
-      catalogueSources: ["tmdb", "cinemeta", "wikimedia-commons"],
+      catalogueSources: ["tmdb", "cinemeta", "anilist", "wikimedia-commons"],
       categoryCoverage
     });
   }
@@ -135,7 +136,7 @@ export async function GET(request: NextRequest) {
   const needsSeries = !["movie", "live-tv", "sports"].includes(category);
   const tmdbPath = category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
-  const [tmdb, cinemetaMovies, cinemetaSeries, playableSources] = await Promise.all([
+  const [tmdb, cinemetaMovies, cinemetaSeries, playableSources, anilistItems] = await Promise.all([
     ["live-tv", "sports"].includes(category) ? Promise.resolve(null) : tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
       query,
       include_adult: "false",
@@ -145,7 +146,8 @@ export async function GET(request: NextRequest) {
     }),
     needsMovies ? searchCinemeta("movie", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
     needsSeries ? searchCinemeta("series", query, 14, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
-    searchPlayableCatalogue(query, category, 8)
+    searchPlayableCatalogue(query, category, 8),
+    category === "anime" ? searchAniListAnime(query, 14) : Promise.resolve([])
   ]);
 
   const tmdbItems = (tmdb?.results || [])
@@ -183,6 +185,17 @@ export async function GET(request: NextRequest) {
     }).map((item) => fromCinemeta(item, "series")) : [])
   ];
 
+  const anilistCatalogueItems = anilistItems.map((item) => ({
+    id: "anilist:" + item.id,
+    source: "catalogue" as const,
+    mediaType: item.mediaType,
+    title: item.title,
+    year: item.year,
+    overview: item.overview,
+    poster: item.poster,
+    rating: item.rating
+  }));
+
   const streamingItems = playableSources.map((item) => ({
     id: item.id,
     source: item.providerId === "vimeo-ott" ? "vimeo" as const
@@ -196,7 +209,7 @@ export async function GET(request: NextRequest) {
     directAvailable: item.playbackAvailable
   }));
 
-  const results = deduplicate([...streamingItems, ...tmdbItems, ...cinemetaItems]).slice(0, 30);
+  const results = deduplicate([...streamingItems, ...tmdbItems, ...cinemetaItems, ...anilistCatalogueItems]).slice(0, 30);
 
   return NextResponse.json({
     results,
@@ -208,7 +221,8 @@ export async function GET(request: NextRequest) {
       ...(cinemetaSeries.length ? ["cinemeta-series"] : []),
       ...(playableSources.some((item) => item.providerId === "wikimedia-commons") ? ["wikimedia-commons"] : []),
       ...(playableSources.some((item) => item.providerId === "vimeo-ott") ? ["vimeo-ott"] : []),
-      ...(playableSources.some((item) => item.providerId === "partner-feed") ? ["authorised-partner-feed"] : [])
+      ...(playableSources.some((item) => item.providerId === "partner-feed") ? ["authorised-partner-feed"] : []),
+      ...(anilistItems.length ? ["anilist"] : [])
     ],
     region: regionCode(),
     categoryCoverage,

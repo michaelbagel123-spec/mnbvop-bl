@@ -124,6 +124,17 @@ export function getProviderDirectory(): ProviderDescriptor[] {
       "https://github.com/Stremio/stremio-addons"
     ),
     provider(
+      "anilist",
+      "AniList",
+      "metadata-only",
+      true,
+      ["anime"],
+      ["catalogue"],
+      "Public anime metadata, posters, summaries, formats and popularity. AniList does not provide video streams.",
+      "Use it for anime discovery; connect a separately authorised anime playback catalogue for in-player viewing.",
+      "https://anilist.co/"
+    ),
+    provider(
       "vidy-embed",
       "Vidy embed player (1Flow's player)",
       "review-required",

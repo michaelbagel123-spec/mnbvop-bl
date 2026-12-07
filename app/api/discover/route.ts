@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { CinemetaMovie, CinemetaType, getCinemetaTop } from "@/lib/cinemeta";
+import { getAniListTrendingAnime, type AniListAnimeItem } from "@/lib/anilist";
 
 export const revalidate = 1800;
 
@@ -71,6 +72,20 @@ function mapCinemetaItem(item: CinemetaMovie, type: CinemetaType): ShelfItem | n
   };
 }
 
+function mapAniListItem(item: AniListAnimeItem): ShelfItem {
+  return {
+    id: "anilist:" + item.id,
+    title: item.title,
+    year: item.year,
+    overview: item.overview,
+    poster: item.poster,
+    backdrop: item.backdrop,
+    rating: item.rating,
+    mediaType: item.mediaType,
+    source: "catalogue"
+  };
+}
+
 function mapList(items: TmdbItem[] | undefined, type?: "movie" | "tv", limit = 18): ShelfItem[] {
   return (items || [])
     .map((item) => mapItem(item, type))
@@ -85,9 +100,10 @@ export async function GET() {
   // Cinemeta is a public no-key metadata fallback, so the homepage is not blank
   // when an operator has not configured a TMDB credential yet.
   if (!tmdbConfigured()) {
-    const [cinemetaMovies, cinemetaSeries] = await Promise.all([
+    const [cinemetaMovies, cinemetaSeries, trendingAnime] = await Promise.all([
       getCinemetaTop("movie", 20),
-      getCinemetaTop("series", 20)
+      getCinemetaTop("series", 20),
+      getAniListTrendingAnime(20)
     ]);
     const movies = cinemetaMovies
       .map((item) => mapCinemetaItem(item, "movie"))
@@ -96,16 +112,18 @@ export async function GET() {
       .map((item) => mapCinemetaItem(item, "series"))
       .filter((item): item is ShelfItem => Boolean(item));
     const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
+    const anime = trendingAnime.map(mapAniListItem);
     const shelves = [
       { id: "trending", title: "Popular right now", eyebrow: "DISCOVER MOVIES AND SERIES", items: mixed },
       { id: "movies", title: "Popular movies", eyebrow: "FEATURE FILMS TO GET LOST IN", items: movies },
-      { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: series }
+      { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: series },
+      { id: "anime", title: "Trending anime", eyebrow: "ANIME DISCOVERY POWERED BY ANILIST", items: anime }
     ].filter((shelf) => shelf.items.length > 0);
 
     return NextResponse.json({
       region,
       configured: false,
-      featured: mixed[0] || movies[0] || series[0] || null,
+      featured: mixed[0] || anime[0] || movies[0] || series[0] || null,
       shelves
     }, {
       headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" }
@@ -122,7 +140,8 @@ export async function GET() {
     animeMovies,
     animeSeries,
     cartoons,
-    documentaries
+    documentaries,
+    trendingAnime
   ] = await Promise.all([
     tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/week", { language: "en-US" }),
     tmdbRequest<{ results?: TmdbItem[] }>("/movie/now_playing", { language: "en-US", region, page: "1" }),
@@ -144,10 +163,16 @@ export async function GET() {
     }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
       language: "en-US", sort_by: "popularity.desc", with_genres: "99", page: "1"
-    })
+    }),
+    getAniListTrendingAnime(20)
   ]);
 
   const trendingItems = mapList(trending?.results, undefined, 20);
+  const anilistAnimeItems = trendingAnime.map(mapAniListItem);
+  const tmdbAnimeItems = mapList([
+    ...(animeSeries?.results || []).map((item) => ({ ...item, media_type: "tv" as const })),
+    ...(animeMovies?.results || []).map((item) => ({ ...item, media_type: "movie" as const }))
+  ]);
   const releases = mapList([
     ...(nowPlaying?.results || []).map((item) => ({ ...item, media_type: "movie" as const })),
     ...(upcoming?.results || []).map((item) => ({ ...item, media_type: "movie" as const }))
@@ -159,10 +184,7 @@ export async function GET() {
     { id: "new-releases", title: "New releases", eyebrow: "JUST ARRIVED AND COMING SOON", items: releases },
     { id: "movies", title: "Popular movies", eyebrow: "FEATURE FILMS TO GET LOST IN", items: mapList(popularMovies?.results, "movie") },
     { id: "series", title: "Popular series", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: mapList(popularSeries?.results, "tv") },
-    { id: "anime", title: "Anime", eyebrow: "ANIMATION FROM JAPAN", items: mapList([
-      ...(animeSeries?.results || []).map((item) => ({ ...item, media_type: "tv" as const })),
-      ...(animeMovies?.results || []).map((item) => ({ ...item, media_type: "movie" as const }))
-    ]) },
+    { id: "anime", title: "Trending anime", eyebrow: "ANIME DISCOVERY POWERED BY ANILIST", items: anilistAnimeItems.length ? anilistAnimeItems : tmdbAnimeItems },
     { id: "cartoons", title: "Animation & cartoons", eyebrow: "ANIMATION FOR EVERY MOOD", items: mapList(cartoons?.results, "movie") },
     { id: "documentaries", title: "Documentaries", eyebrow: "REAL STORIES. BIG IDEAS.", items: mapList(documentaries?.results, "movie") },
     { id: "critics", title: "Top rated movies", eyebrow: "HIGHLY RATED BY THE COMMUNITY", items: mapList(topMovies?.results, "movie") }
