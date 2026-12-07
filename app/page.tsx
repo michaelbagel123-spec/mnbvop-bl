@@ -4,12 +4,12 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { UniversalEntertainmentHub } from "@/app/components/universal-entertainment-hub";
 
-type MediaType = "movie" | "tv";
+type MediaType = "movie" | "tv" | "live";
 type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
 
 type CatalogueItem = {
   id: string;
-  source?: "catalogue" | "vimeo" | "commons";
+  source?: "catalogue" | "vimeo" | "commons" | "partner";
   mediaType: MediaType;
   title: string;
   year: string;
@@ -104,7 +104,7 @@ function TitleCard({
           <strong>{item.title}</strong>
           {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
         </span>
-        <span className="title-meta">{item.year || "Feature"} <i>•</i> {item.mediaType === "tv" ? "Series" : "Movie"}</span>
+        <span className="title-meta">{item.year || "Feature"} <i>•</i> {item.mediaType === "live" ? "Live" : item.mediaType === "tv" ? "Series" : "Movie"}</span>
       </span>
     </button>
   );
