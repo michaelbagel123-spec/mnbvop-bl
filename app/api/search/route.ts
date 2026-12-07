@@ -7,7 +7,7 @@ import { getCategoryCoverage } from "@/lib/streaming/registry";
 export const dynamic = "force-dynamic";
 
 type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
-type MediaType = "movie" | "tv";
+type MediaType = "movie" | "tv" | "live";
 type SearchItem = {
   id: number;
   title?: string;
@@ -187,7 +187,7 @@ export async function GET(request: NextRequest) {
     id: item.id,
     source: item.providerId === "vimeo-ott" ? "vimeo" as const
       : item.providerId === "wikimedia-commons" ? "commons" as const : "partner" as const,
-    mediaType: item.mediaType === "tv" || item.mediaType === "live" ? "tv" as const : "movie" as const,
+    mediaType: item.mediaType === "live" ? "live" as const : item.mediaType === "tv" ? "tv" as const : "movie" as const,
     title: item.title,
     year: item.year,
     overview: item.overview,
