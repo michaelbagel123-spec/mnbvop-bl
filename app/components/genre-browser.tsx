@@ -125,6 +125,9 @@ export function GenreBrowser({
 
   const selectedGenre = genres.find((genre) => genre.id === selectedGenreId);
 
+  // Keep the homepage clean when genre metadata is not connected yet.
+  if (!loadingGenres && genres.length === 0) return null;
+
   return (
     <section className="genre-browser" id="genres" aria-label="Browse movie genres">
       <div className="genre-browser-heading">
