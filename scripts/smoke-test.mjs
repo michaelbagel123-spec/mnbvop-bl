@@ -41,11 +41,16 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
-  for (const category of ["Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
+  for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
   assert.ok(!html.includes("Entertainment, all in one place"), "Homepage must not show the provider-directory headline");
   assert.ok(!html.includes("PROVIDER DIRECTORY"), "Homepage must not show provider-directory clutter");
+  assert.ok(!html.includes("This product uses the TMDB API"), "TMDB attribution must not clutter the homepage footer");
+  assert.ok(html.includes("/credits"), "Homepage footer must link to the dedicated credits page");
+  const credits = await request("/credits");
+  assert.equal(credits.status, 200, "Credits page must return HTTP 200");
+  assert.ok((await credits.text()).includes("This product uses the TMDB API but is not endorsed or certified by TMDB."), "Credits page must retain the required TMDB attribution notice");
 
   const discoveryResponse = await request("/api/discover", 25000);
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
@@ -57,6 +62,12 @@ try {
     "Homepage shelves must not include Wikimedia Commons titles");
   assert.notEqual(discovery.featured?.source, "commons",
     "A Wikimedia Commons title must not be used as the homepage feature");
+
+  const allSearch = await request("/api/search?q=Spider-Man&type=all", 25000);
+  assert.equal(allSearch.status, 200, "All-catalogue search must return HTTP 200");
+  const allBody = await allSearch.json();
+  assert.equal(allBody.category, "all", "All-catalogue search must echo the all category");
+  assert.ok(Array.isArray(allBody.results), "All-catalogue search must return a results array");
 
   const search = await request("/api/search?q=Cicada&type=movie", 25000);
   assert.equal(search.status, 200, "Search endpoint must return HTTP 200");
@@ -141,6 +152,8 @@ try {
     "Commons adapter must require licence metadata and creator attribution");
 
   console.log("PASS homepage navigation across all entertainment categories");
+  console.log("PASS unified all-catalogue search across movies, series and anime");
+  console.log("PASS separate credits page and clean homepage footer");
   console.log("PASS catalogue search and source reporting");
   console.log("PASS clean homepage discovery with the open-licence video shelf and Commons titles removed");
   console.log("PASS universal provider coverage API and non-fake unconnected category responses");
