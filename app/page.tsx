@@ -338,28 +338,20 @@ export default function Home() {
       <div className="ambient ambient-two" aria-hidden="true" />
 
       <header className="site-header">
-        <a className="wordmark" href="#" aria-label="ALFAMVIES home">
+        <a className="wordmark" href="#home" aria-label="ALFAMVIES home">
           <span className="wordmark-symbol">A</span>
           <span>ALFAMVIES<span className="wordmark-period">.</span></span>
         </a>
-
-        <button className="mobile-menu-toggle glass-control" type="button" onClick={() => setMobileMenuOpen((value) => !value)} aria-expanded={mobileMenuOpen} aria-label="Toggle navigation">
-          <span /><span /><span />
-        </button>
-
-        <nav className={mobileMenuOpen ? "main-nav nav-open" : "main-nav"} aria-label="Main navigation">
-          <a className="nav-link active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
-          <a className="nav-link" href="#movies" onClick={() => setMobileMenuOpen(false)}>Movies</a>
-          <a className="nav-link" href="#series" onClick={() => setMobileMenuOpen(false)}>Series</a>
-          <a className="nav-link" href="#anime" onClick={() => setMobileMenuOpen(false)}>Anime</a>
-          <a className="nav-link" href="#genres" onClick={() => setMobileMenuOpen(false)}>Genres</a>
-        </nav>
-
-        <button className="header-search glass-control" type="button" onClick={() => searchRef.current?.focus()} aria-label="Focus search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
-          <span>Search titles</span>
-          <kbd>⌘ K</kbd>
-        </button>
+        <div className="header-actions">
+          <button className="header-search glass-control" type="button" onClick={() => {
+            searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            searchRef.current?.focus({ preventScroll: true });
+          }} aria-label="Focus search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+            <span>Search titles</span>
+            <kbd>⌘ K</kbd>
+          </button>
+        </div>
       </header>
 
       <section className="hero-feature" id="home">
