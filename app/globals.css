@@ -262,9 +262,9 @@ a{color:inherit;text-decoration:none}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
-.tmdb-attribution{max-width:420px;display:flex;align-items:center;justify-content:center;gap:8px;color:#777b86;font-size:8px;line-height:1.55;letter-spacing:0;text-align:left}.tmdb-logo{width:24px;height:18px;flex:0 0 auto;object-fit:contain}.tmdb-attribution>span{display:block}.tmdb-attribution a{color:#c6c8d0;text-decoration:underline;text-underline-offset:2px}
+
 @media(max-width:720px){
-  .tmdb-attribution{order:4;flex-basis:100%;max-width:none;text-align:left}
+
 }
 
 
@@ -770,7 +770,7 @@ body{background:#02050a;color:#f4f9ff}
 .official-link:hover{border-color:rgba(109,215,255,.55);background:rgba(43,147,214,.2)}
 .official-link span{color:#86e5ff}
 .verified-badge{backdrop-filter:blur(15px);border-radius:999px}
-.tmdb-attribution a{color:#c8eaff}
+
 
 /* Glass treatment for the auxiliary category and metadata panels. */
 .universal-hub-heading p,.genre-browser-heading p{color:#a9c2d2}
