@@ -4,12 +4,12 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { UniversalEntertainmentHub } from "@/app/components/universal-entertainment-hub";
 
-type MediaType = "movie" | "tv";
+type MediaType = "movie" | "tv" | "live";
 type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
 
 type CatalogueItem = {
   id: string;
-  source?: "catalogue" | "vimeo" | "commons";
+  source?: "catalogue" | "vimeo" | "commons" | "partner";
   mediaType: MediaType;
   title: string;
   year: string;
@@ -104,7 +104,7 @@ function TitleCard({
           <strong>{item.title}</strong>
           {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
         </span>
-        <span className="title-meta">{item.year || "Feature"} <i>•</i> {item.mediaType === "tv" ? "Series" : "Movie"}</span>
+        <span className="title-meta">{item.year || "Feature"} <i>•</i> {item.mediaType === "live" ? "Live" : item.mediaType === "tv" ? "Series" : "Movie"}</span>
       </span>
     </button>
   );
@@ -257,10 +257,10 @@ export default function Home() {
       };
     }
 
-    const fallbackToDirect = (reason: string) => {
+    const failHlsPlayback = () => {
       if (!active) return;
       destroyHls();
-      setWatchResult({ kind: "direct", film: result.film });
+      setPlayerError(true);
     };
 
     void import("hls.js").then(({ default: HlsModule }) => {
@@ -273,7 +273,7 @@ export default function Home() {
             if (active) setPlayerError(true);
           });
         } else {
-          fallbackToDirect("This browser does not support HLS playback.");
+          failHlsPlayback();
         }
         return;
       }
@@ -291,11 +291,11 @@ export default function Home() {
       });
       hls.on(HlsModule.Events.ERROR, (_event, data) => {
         if (data.fatal) {
-          fallbackToDirect("Adaptive stream failed: " + data.details);
+          failHlsPlayback();
         }
       });
       hls.attachMedia(player);
-    }).catch(() => fallbackToDirect("The HLS playback engine could not be loaded."));
+    }).catch(() => failHlsPlayback());
 
     return () => {
       active = false;
@@ -515,17 +515,16 @@ export default function Home() {
                   autoPlay
                   muted={playerMuted}
                   onError={() => {
-                    if (watchResult.kind === "hls") setWatchResult({ kind: "direct", film: watchResult.film });
-                    else setPlayerError(true);
+                    setPlayerError(true);
                   }}
                 />
                 {playerError && <div className="player-error" role="alert">Playback could not start from this source.</div>}
                 {playerMuted && !playerError && <button className="sound-toggle glass-control" type="button" onClick={enableSound}>Enable sound</button>}
                 <div className="source-caption">
-                  <span className="live-pulse" /> OPEN LICENCE · {watchResult.film.licenseName.toUpperCase()}
-                  <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENCE DETAILS ↗</a>
+                  <span className="live-pulse" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "AUTHORISED PARTNER FEED" : "OPEN LICENCE"} · {watchResult.film.licenseName.toUpperCase()}
+                  {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENCE DETAILS ↗</a>}
                   {watchResult.film.attribution && <span>BY {watchResult.film.attribution}</span>}
-                  <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">COMMONS SOURCE ↗</a>
+                  <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">{watchResult.film.licenseName.startsWith("Partner entitlement:") ? "SUPPLIER RECORD ↗" : "COMMONS SOURCE ↗"}</a>
                 </div>
               </div>
             )}

@@ -6,10 +6,12 @@ import type {
 } from "@/lib/streaming/contracts";
 import { commonsAdapter } from "@/lib/streaming/adapters/commons";
 import { vimeoOttAdapter } from "@/lib/streaming/adapters/vimeo-ott";
+import { partnerFeedAdapter } from "@/lib/streaming/adapters/partner-feed";
 
 export const playbackAdapters: readonly StreamingProviderAdapter[] = [
   commonsAdapter,
-  vimeoOttAdapter
+  vimeoOttAdapter,
+  partnerFeedAdapter
 ];
 
 export async function searchPlayableCatalogue(
@@ -40,9 +42,11 @@ export async function searchPlayableCatalogue(
 }
 
 export async function resolveProviderPlayback(id: string): Promise<ResolvedPlayback | null> {
-  const adapter = playbackAdapters.find((candidate) =>
-    id.startsWith(candidate.id === "wikimedia-commons" ? "commons:" : "vimeo:")
-  );
+  const adapter = playbackAdapters.find((candidate) => {
+    if (candidate.id === "wikimedia-commons") return id.startsWith("commons:");
+    if (candidate.id === "vimeo-ott") return id.startsWith("vimeo:");
+    return candidate.id === "partner-feed" && id.startsWith("partner:");
+  });
   if (!adapter || !adapter.configured()) return null;
   try {
     return await adapter.resolve(id);

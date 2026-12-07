@@ -74,8 +74,12 @@ try {
   const sportsSearch = await request("/api/search?q=football&type=sports");
   assert.equal(sportsSearch.status, 200, "Sports category search must return HTTP 200");
   const sportsResults = await sportsSearch.json();
-  assert.equal(sportsResults.results.length, 0, "Unconnected sports providers must not produce fake playable results");
-  assert.ok(sportsResults.message, "Unconnected categories must explain their provider status");
+  if (!process.env.ALFAMVIES_PARTNER_FEED_TOKEN) {
+    assert.equal(sportsResults.results.length, 0, "Unconnected sports providers must not produce fake playable results");
+  }
+  if (sportsResults.results.length === 0) {
+    assert.ok(sportsResults.message, "Empty live/sports searches must explain provider availability");
+  }
 
   const invalidWatch = await request("/api/watch?id=not-a-title");
   assert.equal(invalidWatch.status, 400, "Malformed title IDs must be rejected");
@@ -86,6 +90,7 @@ try {
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+  const partnerAdapter = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
 
   assert.ok(!watchSource.includes("@/lib/youtube") && !watchSource.toLowerCase().includes("youtube"),
     "Playback must not call or embed YouTube");
@@ -97,6 +102,13 @@ try {
     "The example environment must not request excluded provider credentials");
   assert.ok(readme.includes("Wikimedia Commons") && readme.includes("CC BY-SA"),
     "README must document the open-licence video source");
+  assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
+    partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
+    partnerAdapter.includes("operatorApproved") && partnerAdapter.includes("Authorization") && partnerAdapter.includes("ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED"),
+    "Partner feed adapter must enforce host allowlists, territory rights, validity, explicit operator approval and bearer authentication");
+  assert.ok(partnerAdapter.includes("application/vnd.apple.mpegurl") &&
+    partnerAdapter.includes("video/mp4") && partnerAdapter.includes("redirect: \"manual\""),
+    "Partner feed adapter must support explicit file/HLS media types and validate redirects");
 
   assert.match(commonsSource, /cc-by-sa-4\.0/i, "Commons adapter must allow explicitly declared CC BY-SA 4.0 media");
   assert.ok(commonsSource.includes("upload") && commonsSource.includes("wikimedia.org"),
@@ -111,6 +123,7 @@ try {
   console.log("PASS universal provider coverage directory and non-fake unconnected category responses");
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
+  console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
 } catch (error) {

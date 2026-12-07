@@ -1,0 +1,168 @@
+import { regionCode } from "@/lib/tmdb";
+import type { EntertainmentCategory, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
+
+type PartnerId = "sofast" | "fast-channels-tv";
+type PartnerEntry = {
+  id: string;
+  category: EntertainmentCategory;
+  mediaType: "movie" | "tv" | "live";
+  title: string;
+  year: string;
+  overview: string;
+  poster: string | null;
+  playback: { delivery: "file" | "hls"; url: string; mimeType: string };
+  referenceUrl: string;
+  rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
+};
+type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
+const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv"]);
+const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports"]);
+const MAX_FEED_BYTES = 8 * 1024 * 1024;
+
+function config() {
+  const providerId = process.env.ALFAMVIES_PARTNER_PROVIDER_ID || "";
+  const feedUrlValue = process.env.ALFAMVIES_PARTNER_FEED_URL || "";
+  const token = process.env.ALFAMVIES_PARTNER_FEED_TOKEN || "";
+  const entitlementsReviewed = process.env.ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED === "true";
+  const allowedHosts = new Set((process.env.ALFAMVIES_PARTNER_ALLOWED_HOSTS || "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean));
+  if (!PROVIDERS.has(providerId as PartnerId) || !feedUrlValue || !token || !allowedHosts.size || !entitlementsReviewed) return null;
+  try {
+    const feedUrl = new URL(feedUrlValue);
+    if (feedUrl.protocol !== "https:" || feedUrl.username || feedUrl.password || !allowedHosts.has(feedUrl.hostname.toLowerCase())) return null;
+    return { providerId: providerId as PartnerId, feedUrl, token, allowedHosts };
+  } catch { return null; }
+}
+
+export function partnerFeedProviderId(): PartnerId | null { return config()?.providerId || null; }
+export function partnerFeedConfigured(): boolean { return config() !== null; }
+
+function allowedUrl(value: unknown, hosts: Set<string>): string | null {
+  if (typeof value !== "string" || value.length > 4096) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || !hosts.has(url.hostname.toLowerCase())) return null;
+    return url.toString();
+  } catch { return null; }
+}
+
+function dateAllowed(value: unknown, now: number, lower: boolean): boolean {
+  if (value === undefined || value === null || value === "") return true;
+  if (typeof value !== "string") return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && (lower ? now >= time : now <= time);
+}
+
+function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const playback = raw.playback as Record<string, unknown> | undefined;
+  const rights = raw.rights as Record<string, unknown> | undefined;
+  if (typeof raw.id !== "string" || !/^[a-zA-Z0-9._:-]{1,128}$/.test(raw.id)) return null;
+  if (typeof raw.category !== "string" || !CATEGORIES.has(raw.category as EntertainmentCategory)) return null;
+  if (!["movie", "tv", "live"].includes(String(raw.mediaType))) return null;
+  if (typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 240) return null;
+  if (typeof raw.overview !== "string" || raw.overview.length > 3000 || !playback || !rights) return null;
+  const delivery = playback.delivery;
+  const url = allowedUrl(playback.url, hosts);
+  const referenceUrl = allowedUrl(raw.referenceUrl, hosts);
+  const mimeType = typeof playback.mimeType === "string" ? playback.mimeType : "";
+  if (!url || !referenceUrl) return null;
+  if (delivery !== "file" && delivery !== "hls") return null;
+  if (delivery === "file" && !["video/mp4", "video/webm"].includes(mimeType)) return null;
+  if (delivery === "hls" && !["application/vnd.apple.mpegurl", "application/x-mpegURL"].includes(mimeType)) return null;
+  if (delivery === "hls" && !/\.m3u8(?:$|[?#])/i.test(url)) return null;
+  if (rights.operatorApproved !== true) return null;
+  if (typeof rights.reference !== "string" || !rights.reference.trim() || rights.reference.length > 200) return null;
+  if (!Array.isArray(rights.territories) || !rights.territories.every((item) => typeof item === "string")) return null;
+  const territories = rights.territories.map((item) => item.toUpperCase());
+  if (!territories.includes("*") && !territories.includes("WORLDWIDE") && !territories.includes(regionCode().toUpperCase())) return null;
+  const now = Date.now();
+  if (!dateAllowed(rights.validFrom, now, true) || !dateAllowed(rights.validUntil, now, false)) return null;
+  const category = raw.category as EntertainmentCategory;
+  const mediaType = raw.mediaType as PartnerEntry["mediaType"];
+  if ((category === "live-tv" || category === "sports") && (mediaType !== "live" || delivery !== "hls")) return null;
+  if (category !== "live-tv" && category !== "sports" && mediaType === "live") return null;
+  return {
+    id: raw.id, category, mediaType,
+    title: raw.title.trim(),
+    year: typeof raw.year === "string" && /^\d{4}$/.test(raw.year) ? raw.year : "",
+    overview: raw.overview,
+    poster: allowedUrl(raw.poster, hosts),
+    playback: { delivery, url, mimeType },
+    referenceUrl,
+    rights: {
+      reference: rights.reference.trim(), territories, operatorApproved: true,
+      validFrom: typeof rights.validFrom === "string" ? rights.validFrom : undefined,
+      validUntil: typeof rights.validUntil === "string" ? rights.validUntil : undefined,
+      attribution: typeof rights.attribution === "string" ? rights.attribution.slice(0, 500) : undefined
+    }
+  };
+}
+
+async function loadFeed(): Promise<PartnerEntry[]> {
+  const settings = config();
+  if (!settings) return [];
+  try {
+    let requestUrl = settings.feedUrl;
+    let response: Response | null = null;
+    for (let hop = 0; hop <= 3; hop += 1) {
+      response = await fetch(requestUrl, {
+        headers: {
+          ...(requestUrl.hostname === settings.feedUrl.hostname
+            ? { Authorization: "Bearer " + settings.token } : {}),
+          Accept: "application/json",
+          "User-Agent": "ALFAMVIES/1.0 partner-feed"
+        },
+        cache: "no-store", signal: AbortSignal.timeout(10000), redirect: "manual"
+      });
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location || hop === 3) return [];
+      const nextUrl = new URL(location, requestUrl);
+      if (nextUrl.protocol !== "https:" || nextUrl.username || nextUrl.password ||
+          !settings.allowedHosts.has(nextUrl.hostname.toLowerCase())) return [];
+      // Never forward the supplier bearer token to another host.
+      if (nextUrl.hostname.toLowerCase() !== settings.feedUrl.hostname.toLowerCase()) return [];
+      requestUrl = nextUrl;
+    }
+    if (!response?.ok || response.status >= 300) return [];
+    const length = Number(response.headers.get("content-length") || "0");
+    if (length > MAX_FEED_BYTES) return [];
+    const body = await response.text();
+    if (new TextEncoder().encode(body).byteLength > MAX_FEED_BYTES) return [];
+    const feed = JSON.parse(body) as Partial<Feed>;
+    if (feed.schemaVersion !== 1 || feed.providerId !== settings.providerId || !Array.isArray(feed.entries)) return [];
+    return feed.entries.map((entry) => parseEntry(entry, settings.allowedHosts)).filter((entry): entry is PartnerEntry => entry !== null);
+  } catch { return []; }
+}
+
+export const partnerFeedAdapter: StreamingProviderAdapter = {
+  id: "partner-feed",
+  name: "Authorised partner feed",
+  categories: Array.from(CATEGORIES),
+  configured: partnerFeedConfigured,
+  async search(query, category, limit = 8): Promise<StreamingCatalogueItem[]> {
+    if (!partnerFeedConfigured() || !CATEGORIES.has(category) || !query.trim()) return [];
+    const term = query.toLocaleLowerCase().trim();
+    const entries = await loadFeed();
+    return entries.filter((entry) => entry.category === category && entry.title.toLocaleLowerCase().includes(term))
+      .slice(0, Math.max(1, Math.min(20, limit)))
+      .map((entry) => ({
+        id: "partner:" + partnerFeedProviderId() + ":" + entry.id, providerId: "partner-feed",
+        category: entry.category, mediaType: entry.mediaType, title: entry.title, year: entry.year,
+        overview: entry.overview, poster: entry.poster, playbackAvailable: true, rightsBasis: "operator-managed-catalogue" as const
+      }));
+  },
+  async resolve(id): Promise<ResolvedPlayback | null> {
+    const match = /^partner:(sofast|fast-channels-tv):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
+    if (!match || !partnerFeedConfigured() || match[1] !== partnerFeedProviderId()) return null;
+    const entry = (await loadFeed()).find((candidate) => candidate.id === match[2]);
+    if (!entry) return null;
+    return {
+      providerId: "partner-feed", itemId: entry.id, delivery: entry.playback.delivery, url: entry.playback.url,
+      mimeType: entry.playback.mimeType, title: entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
+      rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
+      licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution
+    };
+  }
+};

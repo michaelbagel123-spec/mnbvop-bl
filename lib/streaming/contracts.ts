@@ -57,7 +57,8 @@ export type ProviderStatus =
   | "needs-configuration"
   | "metadata-only"
   | "partner-required"
-  | "review-required";
+  | "review-required"
+  | "connected-unverified";
 
 export type ProviderDescriptor = {
   id: string;
