@@ -5,7 +5,7 @@ import type Hls from "hls.js";
 import { GenreBrowser } from "@/app/components/genre-browser";
 
 type MediaType = "movie" | "tv" | "live";
-type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
+type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
 
 type CatalogueItem = {
   id: string;
@@ -65,6 +65,7 @@ type WatchResult =
   | { kind: "alternative"; message?: string };
 
 const categoryLabels: Array<{ id: Category; label: string; shelf: string }> = [
+  { id: "all", label: "All", shelf: "all" },
   { id: "movie", label: "Movies", shelf: "movies" },
   { id: "series", label: "Series", shelf: "series" },
   { id: "anime", label: "Anime", shelf: "anime" },
@@ -115,7 +116,7 @@ export default function Home() {
   const [discovery, setDiscovery] = useState<DiscoveryResponse | null>(null);
   const [discoveryLoading, setDiscoveryLoading] = useState(true);
   const [discoveryError, setDiscoveryError] = useState("");
-  const [category, setCategory] = useState<Category>("movie");
+  const [category, setCategory] = useState<Category>("all");
   const [query, setQuery] = useState("");
   const [searchItems, setSearchItems] = useState<CatalogueItem[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -431,7 +432,7 @@ export default function Home() {
             ref={searchRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={"Search " + categoryLabel(category).toLowerCase() + ", a director, or a franchise"}
+            placeholder={"Search " + (category === "all" ? "all titles" : categoryLabel(category).toLowerCase()) + ", a director, or a franchise"}
             aria-label="Search movies and series"
           />
           <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
@@ -502,7 +503,7 @@ export default function Home() {
       <footer className="site-footer">
         <a className="wordmark" href="#home"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
         <span>DISCOVER STORIES. RESPECT THE RIGHTS.</span>
-        <span className="tmdb-attribution"><img className="tmdb-logo" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" /><span>This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a> · <a href="https://www.themoviedb.org/api-terms-of-use" target="_blank" rel="noreferrer">API terms</a></span></span>
+        <a className="footer-credits" href="/credits">Credits &amp; sources</a>
         <span>© {new Date().getFullYear()} ALFAMVIES</span>
       </footer>
 
@@ -582,7 +583,7 @@ export default function Home() {
                     <b>{provider.name}</b><small>{provider.type}</small>
                   </span>)}
                 </div>}
-                {watchResult.providerPage && <a className="official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">VIEW OFFICIAL OPTIONS <span>↗</span></a>}
+                {watchResult.providerPage && <a className="official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">FIND WHERE TO STREAM <span>↗</span></a>}
               </div>
             )}
 
