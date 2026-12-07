@@ -12,7 +12,7 @@ type PartnerEntry = {
   poster: string | null;
   playback: { delivery: "file" | "hls"; url: string; mimeType: string };
   referenceUrl: string;
-  rights: { reference: string; territories: string[]; validFrom?: string; validUntil?: string; attribution?: string };
+  rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
 };
 type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
 const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv"]);
@@ -70,6 +70,7 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
   if (delivery === "file" && !["video/mp4", "video/webm"].includes(mimeType)) return null;
   if (delivery === "hls" && !["application/vnd.apple.mpegurl", "application/x-mpegURL"].includes(mimeType)) return null;
   if (delivery === "hls" && !/\.m3u8(?:$|[?#])/i.test(url)) return null;
+  if (rights.operatorApproved !== true) return null;
   if (typeof rights.reference !== "string" || !rights.reference.trim() || rights.reference.length > 200) return null;
   if (!Array.isArray(rights.territories) || !rights.territories.every((item) => typeof item === "string")) return null;
   const territories = rights.territories.map((item) => item.toUpperCase());
@@ -89,7 +90,7 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     playback: { delivery, url, mimeType },
     referenceUrl,
     rights: {
-      reference: rights.reference.trim(), territories,
+      reference: rights.reference.trim(), territories, operatorApproved: true,
       validFrom: typeof rights.validFrom === "string" ? rights.validFrom : undefined,
       validUntil: typeof rights.validUntil === "string" ? rights.validUntil : undefined,
       attribution: typeof rights.attribution === "string" ? rights.attribution.slice(0, 500) : undefined
