@@ -2,7 +2,6 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
-import { UniversalEntertainmentHub } from "@/app/components/universal-entertainment-hub";
 import { GenreBrowser } from "@/app/components/genre-browser";
 
 type MediaType = "movie" | "tv" | "live";
@@ -347,15 +346,9 @@ export default function Home() {
         <nav className={mobileMenuOpen ? "main-nav nav-open" : "main-nav"} aria-label="Main navigation">
           <a className="nav-link active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
           <a className="nav-link" href="#movies" onClick={() => setMobileMenuOpen(false)}>Movies</a>
-          <a className="nav-link" href="#genres" onClick={() => setMobileMenuOpen(false)}>Genres</a>
           <a className="nav-link" href="#series" onClick={() => setMobileMenuOpen(false)}>Series</a>
           <a className="nav-link" href="#anime" onClick={() => setMobileMenuOpen(false)}>Anime</a>
-          <a className="nav-link" href="#cartoons" onClick={() => setMobileMenuOpen(false)}>Cartoons</a>
-          <a className="nav-link" href="#documentaries" onClick={() => setMobileMenuOpen(false)}>Documentaries</a>
-          <a className="nav-link" href="#live-tv-coverage" onClick={() => setMobileMenuOpen(false)}>Live TV</a>
-          <a className="nav-link" href="#sports-coverage" onClick={() => setMobileMenuOpen(false)}>Sports</a>
-          <a className="nav-link" href="#music-coverage" onClick={() => setMobileMenuOpen(false)}>Music</a>
-          <a className="nav-link" href="#games-coverage" onClick={() => setMobileMenuOpen(false)}>Games</a>
+          <a className="nav-link" href="#genres" onClick={() => setMobileMenuOpen(false)}>Genres</a>
         </nav>
 
         <button className="header-search glass-control" type="button" onClick={() => searchRef.current?.focus()} aria-label="Focus search">
@@ -363,7 +356,6 @@ export default function Home() {
           <span>Search titles</span>
           <kbd>⌘ K</kbd>
         </button>
-        <div className="profile-orb" aria-label="ALFAMVIES profile">A</div>
       </header>
 
       <section className="hero-feature" id="home">
@@ -374,7 +366,7 @@ export default function Home() {
           } : undefined}
         />
         <div className="hero-content">
-          <div className="hero-kicker"><span className="live-pulse" /> YOUR NEXT STORY STARTS HERE</div>
+          <div className="hero-kicker"><span className="live-pulse" /> FEATURED THIS WEEK</div>
           {discoveryLoading && <div className="hero-skeleton"><span /><span /><span /></div>}
           {!discoveryLoading && featured && (
             <>
@@ -390,7 +382,7 @@ export default function Home() {
                 <button className="primary-action" type="button" onClick={() => void openTitle(featured)}>
                   <span>↗</span> {featured.directAvailable ? "Play title" : "Watch options"}
                 </button>
-                <a className="secondary-action glass-control" href="#trending">Explore catalogue <span>↓</span></a>
+                <a className="secondary-action glass-control" href="#trending">Browse movies <span>↓</span></a>
               </div>
               <p className="hero-note">Catalogue availability is not the same as an in-player streaming licence.</p>
             </>
@@ -399,15 +391,10 @@ export default function Home() {
             <>
               <div className="feature-label"><span>WELCOME TO</span></div>
               <h1>ALFAMVIES</h1>
-              <p className="hero-description">Your movies, series, anime and documentaries—brought together in one cinematic library.</p>
+              <p className="hero-description">Movies, series and anime worth your time.</p>
               <p className="hero-note">{discoveryError || "Connect a TMDB API token to populate the discovery shelves."}</p>
             </>
           )}
-        </div>
-        <div className="hero-glass-status glass-surface">
-          <span className="status-icon">✦</span>
-          <span><strong>One destination</strong><small>Movies, series & more</small></span>
-          <i />
         </div>
         <div className="hero-bottom-fade" />
       </section>
@@ -428,10 +415,6 @@ export default function Home() {
           <button type="submit" disabled={!query.trim() || searchLoading}>{searchLoading ? "Searching…" : "Search"}</button>
         </form>
       </section>
-
-      <UniversalEntertainmentHub />
-
-      <GenreBrowser openTitle={openTitle} />
 
       <section className="catalogue-area">
         {searchError && <div className="notice-error" role="alert">{searchError}</div>}
@@ -485,6 +468,8 @@ export default function Home() {
           <div className="catalogue-error"><strong>No discovery shelves are available right now.</strong><p>Check that TMDB is configured and try again.</p></div>
         )}
       </section>
+
+      <GenreBrowser openTitle={openTitle} />
 
       <footer className="site-footer">
         <a className="wordmark" href="#"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>

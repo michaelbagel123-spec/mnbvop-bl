@@ -322,3 +322,58 @@ a{color:inherit;text-decoration:none}
 .genre-load-more span{color:#f18a95;font-size:14px}
 @media(max-width:860px){.genre-browser{padding:0 26px}}
 @media(max-width:560px){.genre-browser{margin-bottom:42px;padding:0 15px}.genre-browser-heading{align-items:start;flex-direction:column;gap:8px}.genre-browser-heading h2{font-size:21px}.genre-chip{padding:8px 11px;font-size:8px}.genre-results-heading h3{font-size:14px}}
+
+
+/* MeowTV-inspired homepage refinement: quieter header, stronger title hierarchy, clean catalogue shelves. */
+:root{
+  --bg:#0a0a0a;
+  --panel:rgba(20,20,24,.82);
+  --line:rgba(255,255,255,.11);
+  --muted:#a3a6b2;
+  --muted-2:#777b89;
+}
+body{background:#0a0a0a}
+.streaming-app{background:linear-gradient(180deg,#0a0a0a 0%,#09090b 56%,#0a0a0a 100%)}
+.site-header{height:74px;gap:clamp(22px,3vw,42px);border-bottom-color:rgba(255,255,255,.065);background:rgba(10,10,10,.88)}
+.wordmark{font-size:14px;letter-spacing:.095em}
+.main-nav{gap:clamp(17px,2.1vw,29px)}
+.nav-link{font-size:12px}
+.hero-feature{height:min(660px,70vw);min-height:555px;padding-top:58px;padding-bottom:102px}
+.hero-backdrop{background:radial-gradient(ellipse at 78% 39%,rgba(90,52,68,.27),transparent 46%),linear-gradient(90deg,#09090b 0%,rgba(9,9,11,.86) 42%,rgba(9,9,11,.22) 100%),linear-gradient(0deg,#0a0a0a 0%,transparent 34%)}
+.hero-content{width:min(630px,64%);margin-top:0}
+.hero-kicker,.feature-label,.shelf-eyebrow{letter-spacing:.16em}
+.hero-content h1,.shelf-heading h2,.genre-browser-heading h2{font-family:"Bricolage Grotesque",Inter,ui-sans-serif,system-ui,sans-serif}
+.hero-content h1{max-width:680px;font-size:clamp(46px,5.8vw,78px);font-weight:800;letter-spacing:-.055em;line-height:.98}
+.hero-description{max-width:470px;font-size:12px;line-height:1.75;color:#c5c5cc}
+.hero-note{font-size:8px}
+.search-dock{width:min(900px,calc(100% - 44px));margin:-32px auto 48px;padding:8px;border-radius:14px;background:rgba(20,20,23,.94)}
+.search-form{min-height:46px}
+.search-form input{font-size:12px}
+.search-form button{background:linear-gradient(135deg,#ef5c73,#c43b5d)}
+.catalogue-area{padding-bottom:68px}
+.shelf{margin-bottom:42px}
+.shelf-heading{margin-bottom:15px}
+.shelf-heading h2{font-size:clamp(21px,2.2vw,26px);font-weight:700;letter-spacing:-.035em}
+.title-grid{gap:16px}
+.title-card{width:clamp(145px,13.8vw,188px);flex-basis:clamp(145px,13.8vw,188px)}
+.poster-wrap{border-radius:10px}
+.title-row strong{font-size:10px}
+.genre-browser{margin-top:10px;padding-bottom:32px}
+.genre-browser-heading h2{font-weight:700;letter-spacing:-.035em}
+.genre-chip{background:#141417}
+.genre-chip:hover,.genre-chip.active{border-color:rgba(241,75,88,.48);background:rgba(241,75,88,.13)}
+.site-footer{background:#080809}
+@media(max-width:860px){
+  .site-header{gap:15px}
+  .main-nav{gap:0}
+  .hero-feature{min-height:530px;height:68vw;padding-bottom:105px}
+  .hero-content{width:min(650px,84%)}
+}
+@media(max-width:560px){
+  .site-header{height:64px}
+  .hero-feature{min-height:510px;padding-top:54px;padding-bottom:112px}
+  .hero-content h1{font-size:clamp(42px,11vw,60px)}
+  .search-dock{margin:-24px auto 38px}
+  .shelf{margin-bottom:33px}
+  .title-card{width:132px;flex-basis:132px}
+}
