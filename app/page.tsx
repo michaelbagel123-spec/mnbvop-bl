@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { UniversalEntertainmentHub } from "@/app/components/universal-entertainment-hub";
+import { GenreBrowser } from "@/app/components/genre-browser";
 
 type MediaType = "movie" | "tv" | "live";
 type Category = "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
@@ -346,6 +347,7 @@ export default function Home() {
         <nav className={mobileMenuOpen ? "main-nav nav-open" : "main-nav"} aria-label="Main navigation">
           <a className="nav-link active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
           <a className="nav-link" href="#movies" onClick={() => setMobileMenuOpen(false)}>Movies</a>
+          <a className="nav-link" href="#genres" onClick={() => setMobileMenuOpen(false)}>Genres</a>
           <a className="nav-link" href="#series" onClick={() => setMobileMenuOpen(false)}>Series</a>
           <a className="nav-link" href="#anime" onClick={() => setMobileMenuOpen(false)}>Anime</a>
           <a className="nav-link" href="#cartoons" onClick={() => setMobileMenuOpen(false)}>Cartoons</a>
@@ -428,6 +430,8 @@ export default function Home() {
       </section>
 
       <UniversalEntertainmentHub />
+
+      <GenreBrowser openTitle={openTitle} />
 
       <section className="catalogue-area">
         {searchError && <div className="notice-error" role="alert">{searchError}</div>}
