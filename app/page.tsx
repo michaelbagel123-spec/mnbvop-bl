@@ -295,7 +295,7 @@ export default function Home() {
         }
       });
       hls.attachMedia(player);
-    }).catch(() => fallbackToDirect("The HLS playback engine could not be loaded."));
+    }).catch(() => failHlsPlayback());
 
     return () => {
       active = false;
@@ -515,17 +515,16 @@ export default function Home() {
                   autoPlay
                   muted={playerMuted}
                   onError={() => {
-                    if (watchResult.kind === "hls") setWatchResult({ kind: "direct", film: watchResult.film });
-                    else setPlayerError(true);
+                    setPlayerError(true);
                   }}
                 />
                 {playerError && <div className="player-error" role="alert">Playback could not start from this source.</div>}
                 {playerMuted && !playerError && <button className="sound-toggle glass-control" type="button" onClick={enableSound}>Enable sound</button>}
                 <div className="source-caption">
-                  <span className="live-pulse" /> OPEN LICENCE · {watchResult.film.licenseName.toUpperCase()}
-                  <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENCE DETAILS ↗</a>
+                  <span className="live-pulse" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "AUTHORISED PARTNER FEED" : "OPEN LICENCE"} · {watchResult.film.licenseName.toUpperCase()}
+                  {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENCE DETAILS ↗</a>}
                   {watchResult.film.attribution && <span>BY {watchResult.film.attribution}</span>}
-                  <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">COMMONS SOURCE ↗</a>
+                  <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">{watchResult.film.licenseName.startsWith("Partner entitlement:") ? "SUPPLIER RECORD ↗" : "COMMONS SOURCE ↗"}</a>
                 </div>
               </div>
             )}
