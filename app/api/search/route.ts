@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
     : "movie";
   const categoryCoverage = getCategoryCoverage().find((entry) => entry.id === category);
 
-  if (["live-tv", "sports", "music", "games"].includes(category)) {
+  if (["music", "games"].includes(category)) {
     return NextResponse.json({
       results: [],
       category,
@@ -132,11 +132,11 @@ export async function GET(request: NextRequest) {
   }
 
   const needsMovies = category === "movie" || category === "anime" || category === "cartoon" || category === "documentary";
-  const needsSeries = category !== "movie";
+  const needsSeries = category === "series";
   const tmdbPath = category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
   const [tmdb, cinemetaMovies, cinemetaSeries, playableSources] = await Promise.all([
-    tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
+    ["live-tv", "sports"].includes(category) ? Promise.resolve(null) : tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
       query,
       include_adult: "false",
       language: "en-US",
@@ -185,8 +185,9 @@ export async function GET(request: NextRequest) {
 
   const streamingItems = playableSources.map((item) => ({
     id: item.id,
-    source: item.providerId === "vimeo-ott" ? "vimeo" as const : "commons" as const,
-    mediaType: item.mediaType === "tv" ? "tv" as const : "movie" as const,
+    source: item.providerId === "vimeo-ott" ? "vimeo" as const
+      : item.providerId === "wikimedia-commons" ? "commons" as const : "partner" as const,
+    mediaType: item.mediaType === "tv" || item.mediaType === "live" ? "tv" as const : "movie" as const,
     title: item.title,
     year: item.year,
     overview: item.overview,
@@ -206,7 +207,8 @@ export async function GET(request: NextRequest) {
       ...(cinemetaMovies.length ? ["cinemeta-movies"] : []),
       ...(cinemetaSeries.length ? ["cinemeta-series"] : []),
       ...(playableSources.some((item) => item.providerId === "wikimedia-commons") ? ["wikimedia-commons"] : []),
-      ...(playableSources.some((item) => item.providerId === "vimeo-ott") ? ["vimeo-ott"] : [])
+      ...(playableSources.some((item) => item.providerId === "vimeo-ott") ? ["vimeo-ott"] : []),
+      ...(playableSources.some((item) => item.providerId === "partner-feed") ? ["authorised-partner-feed"] : [])
     ],
     region: regionCode(),
     categoryCoverage
