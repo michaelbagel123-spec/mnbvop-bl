@@ -20,6 +20,21 @@ export async function GET(request: NextRequest) {
   const region = regionCode();
 
   const playback = await resolveProviderPlayback(id);
+  if (playback?.delivery === "hls") {
+    const film = {
+      title: playback.title,
+      year: playback.year,
+      overview: playback.overview,
+      videoUrl: playback.url,
+      pageUrl: playback.referenceUrl || playback.url,
+      licenseName: playback.licenseName || "Partner entitlement",
+      licenseUrl: playback.licenseUrl || "",
+      attribution: playback.attribution
+    };
+    return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url }, {
+      headers: { "Cache-Control": "no-store" }
+    });
+  }
   if (playback?.delivery === "file") {
     return NextResponse.json({
       kind: "direct",
@@ -139,6 +154,21 @@ export async function GET(request: NextRequest) {
           attribution: resolved.attribution
         }
       }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (resolved?.delivery === "hls") {
+      const film = {
+        title: resolved.title,
+        year: resolved.year,
+        overview: resolved.overview,
+        videoUrl: resolved.url,
+        pageUrl: resolved.referenceUrl || resolved.url,
+        licenseName: resolved.licenseName || "Partner entitlement",
+        licenseUrl: resolved.licenseUrl || "",
+        attribution: resolved.attribution
+      };
+      return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url }, {
+        headers: { "Cache-Control": "no-store" }
+      });
     }
     if (resolved?.delivery === "embed" && resolved.providerId === "vimeo-ott") {
       return NextResponse.json({
