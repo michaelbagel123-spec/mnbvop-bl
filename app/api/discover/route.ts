@@ -127,7 +127,7 @@ export async function GET() {
       .filter((item) => item.genres?.some((value) => value.toLocaleLowerCase() === genre.toLocaleLowerCase()))
       .map((item) => mapCinemetaItem(item, item.type === "series" ? "series" : "movie"))
       .filter((item): item is ShelfItem => Boolean(item));
-    const featuredItems = mixed.slice(0, 6);
+    const featuredItems = [...movies.slice(0, 3), ...series.slice(0, 3)];
     const shelves = [
       { id: "trending", title: "Trending This Week", eyebrow: "THE TITLES EVERYONE IS TALKING ABOUT", items: mixed },
       { id: "movies", title: "Popular Movies", eyebrow: "MOVIES WORTH YOUR TIME", items: movies },
