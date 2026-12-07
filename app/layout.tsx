@@ -3,11 +3,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ALFAMVIES — Movies, series & anime",
-  description: "Browse movies, TV series and anime, explore genres, and check verified in-player playback on ALFAMVIES."
+  description: "Discover movies, TV series and anime in a cinematic streaming catalogue by ALFAMVIES."
 };
 
 export const viewport: Viewport = {
-  themeColor: "#02050a"
+  themeColor: "#080808"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
