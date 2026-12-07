@@ -32,6 +32,7 @@ type DiscoveryResponse = {
   configured: boolean;
   featured: CatalogueItem | null;
   shelves: Shelf[];
+  featuredItems?: CatalogueItem[];
 };
 
 type OpenFilm = {
@@ -126,12 +127,20 @@ export default function Home() {
   const [watchLoading, setWatchLoading] = useState(false);
   const [playerError, setPlayerError] = useState(false);
   const [playerMuted, setPlayerMuted] = useState(true);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [featuredIndex, setFeaturedIndex] = useState(0);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || searched) return;
+    const interval = window.setInterval(() => {
+      setFeaturedIndex((current) => (current + 1) % discovery.featuredItems!.length);
+    }, 7500);
+    return () => window.clearInterval(interval);
+  }, [discovery?.featuredItems, watching, searched]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -142,6 +151,7 @@ export default function Home() {
       })
       .then((data) => {
         setDiscovery(data);
+        setFeaturedIndex(0);
         setDiscoveryError("");
       })
       .catch((error) => {
@@ -326,6 +336,8 @@ export default function Home() {
   }
 
   const featured = discovery?.featured || null;
+  const featuredItems = discovery?.featuredItems?.length ? discovery.featuredItems : featured ? [featured] : [];
+  const activeFeatured = featuredItems[Math.min(featuredIndex, Math.max(0, featuredItems.length - 1))] || featured;
   const shelves = discovery?.shelves || [];
 
   return (
@@ -334,57 +346,70 @@ export default function Home() {
       <div className="ambient ambient-two" aria-hidden="true" />
 
       <header className="site-header">
-        <a className="wordmark" href="#" aria-label="ALFAMVIES home">
+        <a className="wordmark" href="#home" aria-label="ALFAMVIES home">
           <span className="wordmark-symbol">A</span>
           <span>ALFAMVIES<span className="wordmark-period">.</span></span>
         </a>
-
-        <button className="mobile-menu-toggle glass-control" type="button" onClick={() => setMobileMenuOpen((value) => !value)} aria-expanded={mobileMenuOpen} aria-label="Toggle navigation">
-          <span /><span /><span />
-        </button>
-
-        <nav className={mobileMenuOpen ? "main-nav nav-open" : "main-nav"} aria-label="Main navigation">
-          <a className="nav-link active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
-          <a className="nav-link" href="#movies" onClick={() => setMobileMenuOpen(false)}>Movies</a>
-          <a className="nav-link" href="#series" onClick={() => setMobileMenuOpen(false)}>Series</a>
-          <a className="nav-link" href="#anime" onClick={() => setMobileMenuOpen(false)}>Anime</a>
-          <a className="nav-link" href="#genres" onClick={() => setMobileMenuOpen(false)}>Genres</a>
-        </nav>
-
-        <button className="header-search glass-control" type="button" onClick={() => searchRef.current?.focus()} aria-label="Focus search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
-          <span>Search titles</span>
-          <kbd>⌘ K</kbd>
-        </button>
+        <div className="header-actions">
+          <button className="header-search glass-control" type="button" onClick={() => {
+            searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            searchRef.current?.focus({ preventScroll: true });
+          }} aria-label="Focus search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+            <span>Search titles</span>
+            <kbd>⌘ K</kbd>
+          </button>
+        </div>
       </header>
 
       <section className="hero-feature" id="home">
         <div
+          key={activeFeatured?.id || "empty-feature"}
           className="hero-backdrop"
-          style={featured?.backdrop ? {
-            backgroundImage: "linear-gradient(90deg, rgba(6,7,12,.98) 0%, rgba(6,7,12,.84) 36%, rgba(6,7,12,.22) 75%, rgba(6,7,12,.42) 100%), linear-gradient(0deg, #08090d 0%, transparent 36%), url(" + featured.backdrop + ")"
+          style={activeFeatured?.backdrop ? {
+            backgroundImage: "linear-gradient(90deg, rgba(0,3,8,.96) 0%, rgba(0,5,12,.82) 31%, rgba(0,5,12,.3) 68%, rgba(0,5,12,.14) 100%), linear-gradient(0deg, #02050a 0%, transparent 38%, rgba(0,0,0,.12) 100%), url(" + activeFeatured.backdrop + ")"
           } : undefined}
         />
         <div className="hero-content">
-          <div className="hero-kicker"><span className="live-pulse" /> FEATURED THIS WEEK</div>
+          <div className="hero-kicker"><span className="live-pulse" /> FEATURED <span className="feature-position">{String(Math.min(featuredIndex + 1, featuredItems.length || 1)).padStart(2, "0")} / {String(Math.max(1, featuredItems.length)).padStart(2, "0")}</span></div>
           {discoveryLoading && <div className="hero-skeleton"><span /><span /><span /></div>}
-          {!discoveryLoading && featured && (
+          {!discoveryLoading && activeFeatured && (
             <>
-              <div className="feature-label"><span>FEATURED</span><i /> {featured.mediaType === "tv" ? "SERIES" : "MOVIE"} SPOTLIGHT</div>
-              <h1>{featured.title}</h1>
+              <div className="feature-label"><span>FEATURED</span><i /> {activeFeatured.mediaType === "tv" ? "TV SERIES" : "MOVIE"}</div>
+              <h1 key={activeFeatured.id}>{activeFeatured.title}</h1>
               <div className="feature-meta">
-                {featured.year && <span>{featured.year}</span>}
-                {featured.rating !== null && <span className="feature-rating">★ {featured.rating.toFixed(1)} / 10</span>}
+                {activeFeatured.year && <span>{activeFeatured.year}</span>}
+                {activeFeatured.rating !== null && <span className="feature-rating">★ {activeFeatured.rating.toFixed(1)} / 10</span>}
                 <span className="hd-chip">CATALOGUE</span>
               </div>
-              <p className="hero-description">{featured.overview}</p>
+              <p className="hero-description" key={activeFeatured.id}>{activeFeatured.overview}</p>
               <div className="hero-actions">
-                <button className="primary-action" type="button" onClick={() => void openTitle(featured)}>
-                  <span>↗</span> {featured.directAvailable ? "Play title" : "Watch options"}
+                <button className="primary-action" type="button" onClick={() => void openTitle(activeFeatured)}>
+                  <span>↗</span> {activeFeatured.directAvailable ? "Play" : "Watch options"}
                 </button>
-                <a className="secondary-action glass-control" href="#trending">Browse movies <span>↓</span></a>
+                <a className="secondary-action glass-control" href="#trending">More like this <span>＋</span></a>
               </div>
               <p className="hero-note">Catalogue availability is not the same as an in-player streaming licence.</p>
+              {featuredItems.length > 1 && (
+                <div className="hero-pagination" aria-label="Featured titles">
+                  <div className="hero-dots">
+                    {featuredItems.map((item, index) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        className={index === featuredIndex ? "hero-dot active" : "hero-dot"}
+                        onClick={() => setFeaturedIndex(index)}
+                        aria-label={"Show featured title " + (index + 1) + ": " + item.title}
+                        aria-current={index === featuredIndex ? "true" : undefined}
+                      />
+                    ))}
+                  </div>
+                  <div className="hero-arrows">
+                    <button type="button" onClick={() => setFeaturedIndex((value) => (value - 1 + featuredItems.length) % featuredItems.length)} aria-label="Previous featured title">‹</button>
+                    <button type="button" onClick={() => setFeaturedIndex((value) => (value + 1) % featuredItems.length)} aria-label="Next featured title">›</button>
+                  </div>
+                </div>
+              )}
             </>
           )}
           {!discoveryLoading && !featured && (
@@ -453,8 +478,11 @@ export default function Home() {
         {!searched && !discoveryLoading && shelves.map((shelf) => (
           <section className="shelf" id={shelf.id} key={shelf.id}>
             <div className="shelf-heading">
-              <div><span className="shelf-eyebrow">{shelf.eyebrow}</span><h2>{shelf.title}</h2></div>
-              <span className="shelf-count">{shelf.items.length} TITLES <i>↗</i></span>
+              <div className="shelf-title-group">
+                <span className="shelf-index">[{String(shelves.indexOf(shelf) + 1).padStart(2, "0")}]</span>
+                <div><span className="shelf-eyebrow">{shelf.eyebrow}</span><h2>{shelf.title}</h2></div>
+              </div>
+              <a className="shelf-count" href={"#" + shelf.id} aria-label={"Browse " + shelf.title}>{shelf.items.length} TITLES <i>→</i></a>
             </div>
             <div className={shelf.id === "top10" ? "title-grid top-ten-grid" : "title-grid"}>
               {shelf.items.map((item, index) => (
@@ -472,11 +500,29 @@ export default function Home() {
       <GenreBrowser openTitle={openTitle} />
 
       <footer className="site-footer">
-        <a className="wordmark" href="#"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
+        <a className="wordmark" href="#home"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
         <span>DISCOVER STORIES. RESPECT THE RIGHTS.</span>
         <span className="tmdb-attribution"><img className="tmdb-logo" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB" /><span>This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a> · <a href="https://www.themoviedb.org/api-terms-of-use" target="_blank" rel="noreferrer">API terms</a></span></span>
         <span>© {new Date().getFullYear()} ALFAMVIES</span>
       </footer>
+
+      <nav className="bottom-dock" aria-label="Main navigation">
+        <a className="bottom-dock-item active" href="#home" aria-label="Home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg><span>Home</span>
+        </a>
+        <a className="bottom-dock-item" href="#movies" aria-label="Movies">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4" /></svg><span>Movies</span>
+        </a>
+        <a className="bottom-dock-item" href="#series" aria-label="TV shows">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2" /><path d="m8 2 4 3 4-3M8 22h8M12 18v4" /></svg><span>Series</span>
+        </a>
+        <a className="bottom-dock-item" href="#anime" aria-label="Anime">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.7 14.4 8l5.8.6-4.3 4 1.2 5.7L12 15.4l-5.1 2.9 1.2-5.7-4.3-4L9.6 8z" /><path d="M4 20h16" /></svg><span>Anime</span>
+        </a>
+        <a className="bottom-dock-item" href="#genres" aria-label="Genres">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg><span>Genres</span>
+        </a>
+      </nav>
 
       {watching && (
         <div className="player-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
