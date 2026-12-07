@@ -1410,3 +1410,19 @@ body{overflow-x:hidden}
 @media(prefers-reduced-motion:reduce){
   .hero-dot,.hero-arrows button,.bottom-dock-item,.poster-wrap,.poster-image{transition:none!important}
 }
+
+
+/* A little motion gives the feature reel a lived-in, cinematic feel. */
+.hero-backdrop{animation:alfamviesFeatureReveal .62s cubic-bezier(.2,.72,.24,1) both}
+.hero-content h1,.hero-description{animation:alfamviesTextReveal .38s ease-out both}
+@keyframes alfamviesFeatureReveal{
+  from{opacity:.42;transform:scale(1.04)}
+  to{opacity:1;transform:scale(1.015)}
+}
+@keyframes alfamviesTextReveal{
+  from{opacity:.55;transform:translateY(7px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-backdrop,.hero-content h1,.hero-description{animation:none!important}
+}
