@@ -32,6 +32,7 @@ type DiscoveryResponse = {
   configured: boolean;
   featured: CatalogueItem | null;
   shelves: Shelf[];
+  featuredItems?: CatalogueItem[];
 };
 
 type OpenFilm = {
@@ -126,7 +127,7 @@ export default function Home() {
   const [watchLoading, setWatchLoading] = useState(false);
   const [playerError, setPlayerError] = useState(false);
   const [playerMuted, setPlayerMuted] = useState(true);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [featuredIndex, setFeaturedIndex] = useState(0);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -142,6 +143,7 @@ export default function Home() {
       })
       .then((data) => {
         setDiscovery(data);
+        setFeaturedIndex(0);
         setDiscoveryError("");
       })
       .catch((error) => {
@@ -326,6 +328,8 @@ export default function Home() {
   }
 
   const featured = discovery?.featured || null;
+  const featuredItems = discovery?.featuredItems?.length ? discovery.featuredItems : featured ? [featured] : [];
+  const activeFeatured = featuredItems[Math.min(featuredIndex, Math.max(0, featuredItems.length - 1))] || featured;
   const shelves = discovery?.shelves || [];
 
   return (
