@@ -28,9 +28,17 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 - **Vimeo OTT** — optional adapter for an operator-owned or explicitly authorised public catalogue. It requires the server-side `VIMEO_OTT_API_KEY`; it does not search arbitrary Vimeo accounts.
 - **TMDB and Cinemeta** — metadata and discovery only. They do not provide video files or grant playback rights.
 
+### Authorised commercial partner-feed adapter
+
+The optional `partner-feed` adapter is ready for a supplier-provided JSON feed after ALFAMVIES has a distribution agreement and credentials. It supports MP4/WebM files and HLS playlists for movies, series, anime, cartoons, documentaries, live TV and authorised sports events. It does not scrape unofficial hosts or infer playable streams from metadata.
+
+The feed must use schema version `1` and identify its supplier as `sofast` or `fast-channels-tv`. Each item supplies an ID, category, media type, title, playback URL and MIME type, a supplier reference URL, and rights evidence (an entitlement reference, territories, and optional start/end dates). Items without current rights for `STREAMING_REGION` are filtered out. Feed, media, poster and reference URLs must use HTTPS and an exact host listed in `ALFAMVIES_PARTNER_ALLOWED_HOSTS`. The feed requires a server-side bearer token. HLS delivery also requires supplier CORS permission for manifests and media segments. DASH and arbitrary iframe embeds are intentionally not enabled by this generic adapter.
+
+Configure `ALFAMVIES_PARTNER_PROVIDER_ID`, `ALFAMVIES_PARTNER_FEED_URL`, `ALFAMVIES_PARTNER_FEED_TOKEN` and `ALFAMVIES_PARTNER_ALLOWED_HOSTS` only after a supplier provides them. A populated environment is labelled **feed set — verify**, not fully integrated. Returned titles still need rights review and an actual in-player test before public launch. No supplier credential or agreement is included in this repository.
+
 ### Supplier integrations prepared, but not connected
 
-- **SoFast** and **FAST Channels TV** are commercial VOD/FAST supplier candidates. They are listed as partner-required, not working ALFAMVIES sources. A signed agreement, territory entitlements and a supplier feed/API are still needed.
+- **SoFast** and **FAST Channels TV** remain commercial VOD/FAST candidates. Neither has issued an ALFAMVIES agreement, content entitlement or technical feed yet.
 - **Sports** needs event/competition rights and an authorised live/replay feed.
 - **Music** needs label, publisher, performer and territory permissions.
 - **Games** needs a game publisher/distribution or cloud-gaming integration.
@@ -55,6 +63,7 @@ ALFAMVIES does not use YouTube playback, Internet Archive, Jellyfin or Streamber
 - Node.js 20.9 or newer.
 - `TMDB_API_KEY` or `TMDB_READ_ACCESS_TOKEN` is optional for broader metadata discovery. Review TMDB's current API terms before commercial use.
 - `VIMEO_OTT_API_KEY` is optional and should only be supplied for an account/catalogue the operator owns or is authorised to use.
+- The four `ALFAMVIES_PARTNER_*` values are optional and should only be supplied by an authorised VOD/FAST supplier after a distribution agreement.
 - `STREAMING_REGION` defaults to `IT`.
 
 Keep credentials server-side. No credential is hard-coded into the repository.
