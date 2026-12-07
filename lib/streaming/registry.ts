@@ -202,13 +202,13 @@ export function getCategoryCoverage(): CategoryCoverage[] {
   return allCategories.map((category) => {
     const matching = providers.filter((entry) => entry.categories.includes(category.id));
     const playbackProviders = matching
-      .filter((entry) => entry.status === "integrated" && entry.capabilities.includes("playback"))
+      .filter((entry) => (entry.status === "integrated" || entry.status === "connected-unverified") && entry.capabilities.includes("playback"))
       .map((entry) => entry.name);
     const metadataProviders = matching
       .filter((entry) => entry.status === "metadata-only")
       .map((entry) => entry.name);
     const partnerTargets = matching
-      .filter((entry) => entry.status === "partner-required" || entry.status === "review-required" || entry.status === "connected-unverified")
+      .filter((entry) => entry.status === "partner-required" || entry.status === "review-required")
       .map((entry) => entry.name);
     const status: CategoryCoverage["status"] = playbackProviders.length
       ? "limited-playback"
