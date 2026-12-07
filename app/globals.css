@@ -349,7 +349,7 @@ body{background:#02050a}
 .search-dock{width:min(900px,calc(100% - 44px));margin:-32px auto 48px;padding:8px;border-radius:14px;background:rgba(20,20,23,.94)}
 .search-form{min-height:46px}
 .search-form input{font-size:12px}
-.search-form button{background:linear-gradient(135deg,#ef5c73,#287fc0)}
+.search-form button{background:linear-gradient(135deg,#4b9ee8,#287fc0)}
 .catalogue-area{padding-bottom:68px}
 .shelf{margin-bottom:42px}
 .shelf-heading{margin-bottom:15px}
