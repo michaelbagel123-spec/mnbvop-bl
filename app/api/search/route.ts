@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
   }
 
   const needsMovies = category === "movie" || category === "anime" || category === "cartoon" || category === "documentary";
-  const needsSeries = category === "series";
+  const needsSeries = !["movie", "live-tv", "sports"].includes(category);
   const tmdbPath = category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
   const [tmdb, cinemetaMovies, cinemetaSeries, playableSources] = await Promise.all([
