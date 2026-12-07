@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaType, getCinemetaItem, validImdbId } from "@/lib/cinemeta";
+import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
 
@@ -12,8 +13,16 @@ type TmdbContent = {
   first_air_date?: string;
   overview?: string;
   id?: number;
+  media_type?: "movie" | "tv" | "person";
 };
 type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
+
+function normalizeTitle(value: string): string {
+  return value.toLocaleLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
 
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
@@ -74,6 +83,8 @@ export async function GET(request: NextRequest) {
   const tmdbType = tmdbMatch ? (tmdbMatch[1] === "tv" ? "tv" : "movie") : null;
   const tmdbId = tmdbMatch ? (tmdbMatch[2] || tmdbMatch[1]) : null;
   const cinemetaMatch = /^cinemeta:(movie|series):(tt\d{5,12})$/.exec(id) || /^cinemeta:(tt\d{5,12})$/.exec(id);
+  const anilistMatch = /^anilist:(\d+)$/.exec(id);
+  let sourceCategory: "movie" | "series" | "anime" = "movie";
   const cinemetaType: CinemetaType | null = cinemetaMatch
     ? (cinemetaMatch[1] === "series" ? "series" : "movie")
     : null;
@@ -81,6 +92,7 @@ export async function GET(request: NextRequest) {
 
   if (tmdbId && tmdbType) {
     mediaType = tmdbType;
+    sourceCategory = tmdbType === "tv" ? "series" : "movie";
     const endpoint = tmdbType === "tv" ? "/tv/" : "/movie/";
     const [content, providers] = await Promise.all([
       tmdbRequest<TmdbContent>(endpoint + tmdbId, { language: "en-US" }),
@@ -96,6 +108,7 @@ export async function GET(request: NextRequest) {
     mediaYear = (content.release_date || content.first_air_date || "").slice(0, 4);
     availability = providers;
   } else if (imdbId && cinemetaType && validImdbId(imdbId)) {
+    sourceCategory = cinemetaType === "series" ? "series" : "movie";
     const item = await getCinemetaItem(cinemetaType, imdbId);
     if (!item?.name) {
       return NextResponse.json({
@@ -114,18 +127,47 @@ export async function GET(request: NextRequest) {
         endpoint + item.moviedb_id + "/watch/providers"
       );
     }
+  } else if (anilistMatch) {
+    sourceCategory = "anime";
+    const anime = await getAniListAnime(Number(anilistMatch[1]));
+    if (!anime) {
+      return NextResponse.json({
+        kind: "alternative",
+        message: "AniList could not load this anime title. Please try the search again."
+      }, { status: 404 });
+    }
+    title = anime.title;
+    mediaType = anime.mediaType;
+    mediaYear = anime.year;
+
+    if (tmdbConfigured()) {
+      const tmdbSearch = await tmdbRequest<{ results?: TmdbContent[] }>("/search/multi", {
+        query: title,
+        include_adult: "false",
+        language: "en-US",
+        page: "1"
+      });
+      const expectedTitle = normalizeTitle(title);
+      const tmdbMatch = (tmdbSearch?.results || []).find((candidate) => {
+        if (!candidate.id || candidate.media_type !== mediaType) return false;
+        const candidateTitle = normalizeTitle(candidate.title || candidate.name || "");
+        if (candidateTitle !== expectedTitle) return false;
+        const candidateYear = (candidate.release_date || candidate.first_air_date || "").slice(0, 4);
+        if (!mediaYear || !candidateYear) return true;
+        return Math.abs(Number(mediaYear) - Number(candidateYear)) <= 1;
+      });
+      if (tmdbMatch?.id) {
+        const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
+        availability = await tmdbRequest<AvailabilityResponse>(endpoint + tmdbMatch.id + "/watch/providers");
+      }
+    }
   } else {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
   }
 
   // Catalogue metadata and availability are not a video stream. Ask only registered,
   // authorised playback adapters for an exact title match; never infer a stream from TMDB.
-  const sourceCategory = mediaType === "tv" ? "series" : "movie";
   const sourceCandidates = await searchPlayableCatalogue(title, sourceCategory, 12);
-  const normalizeTitle = (value: string) => value.toLocaleLowerCase().normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
   const expectedTitle = normalizeTitle(title);
   const matchingSource = sourceCandidates.find((candidate) => {
     const candidateTitle = normalizeTitle(candidate.title);
