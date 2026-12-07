@@ -15,7 +15,7 @@ type CategoryCoverage = {
 type Provider = {
   id: string;
   name: string;
-  status: "integrated" | "needs-configuration" | "metadata-only" | "partner-required" | "review-required";
+  status: "integrated" | "needs-configuration" | "metadata-only" | "partner-required" | "review-required" | "connected-unverified";
   description: string;
   nextStep: string;
   website?: string;
@@ -50,7 +50,8 @@ const providerStatusLabels: Record<Provider["status"], string> = {
   "needs-configuration": "NOT CONNECTED",
   "metadata-only": "METADATA ONLY",
   "partner-required": "PARTNER NEEDED",
-  "review-required": "REVIEW REQUIRED"
+  "review-required": "REVIEW REQUIRED",
+  "connected-unverified": "FEED SET — VERIFY"
 };
 
 export function UniversalEntertainmentHub() {
