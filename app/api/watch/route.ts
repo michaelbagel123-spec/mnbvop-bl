@@ -24,6 +24,13 @@ function normalizeTitle(value: string): string {
     .trim();
 }
 
+function justWatchSearchUrl(title: string, region: string): string {
+  const country = /^[A-Z]{2}$/.test(region) ? region.toLowerCase() : "it";
+  const url = new URL("https://www.justwatch.com/" + country + "/search");
+  url.searchParams.set("q", title);
+  return url.toString();
+}
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
@@ -248,13 +255,13 @@ export async function GET(request: NextRequest) {
     title,
     mediaType,
     region,
-    providerPage: regionProviders?.link || null,
+    providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
     providers,
     message: mediaType === "tv"
-      ? "This series is in the catalogue. A licensed season-and-episode playback source is not connected yet."
+      ? "A licensed season-and-episode stream is not connected inside ALFAMVIES yet. Check legal services in your region using the link below."
       : providers.length
-        ? "Official viewing options are available for this title in your region."
-        : "This title is in the catalogue, but no verified in-player source is connected."
+        ? "These are regional streaming-provider listings. The link below opens the viewing options outside ALFAMVIES."
+        : "ALFAMVIES does not have a verified in-player stream for this title yet. Check legal services in your region using the link below."
   }, {
     headers: { "Cache-Control": "no-store" }
   });
