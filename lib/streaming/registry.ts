@@ -7,6 +7,7 @@ import type {
   ProviderStatus
 } from "@/lib/streaming/contracts";
 import { playbackAdapters } from "@/lib/streaming/adapters";
+import { partnerFeedConfigured, partnerFeedProviderId } from "@/lib/streaming/adapters/partner-feed";
 
 const allCategories: Array<{ id: EntertainmentCategory; title: string; summary: string }> = [
   {
@@ -74,6 +75,8 @@ export function getProviderDirectory(): ProviderDescriptor[] {
   const commons = playbackAdapters.find((adapter) => adapter.id === "wikimedia-commons");
   const vimeoReady = vimeoOttConfigured();
   const tmdbReady = tmdbConfigured();
+  const partnerReady = partnerFeedConfigured();
+  const partnerId = partnerFeedProviderId();
 
   return [
     provider(
@@ -134,23 +137,31 @@ export function getProviderDirectory(): ProviderDescriptor[] {
     provider(
       "sofast",
       "SoFast",
-      "partner-required",
-      false,
-      ["movie", "series", "documentary", "cartoon", "live-tv"],
+      partnerReady && partnerId === "sofast" ? "connected-unverified" : "partner-required",
+      partnerReady && partnerId === "sofast",
+      ["movie", "series", "documentary", "cartoon", "live-tv", "sports"],
       ["catalogue", "playback", "live", "on-demand"],
-      "Commercial VOD and FAST-channel supplier candidate. No ALFAMVIES contract, feed or entitlement has been established.",
-      "Negotiate content rights, territory coverage, delivery format, feed/API access and commercial terms.",
+      partnerReady && partnerId === "sofast"
+        ? "SoFast feed settings are present. The feed is not independently verified; rows appear only when they pass territory and rights checks."
+        : "Commercial VOD and FAST-channel supplier candidate. No ALFAMVIES contract, feed or entitlement has been established.",
+      partnerReady && partnerId === "sofast"
+        ? "Verify the supplier agreement, Italian entitlements, stream access, CORS and in-player playback before launch."
+        : "Negotiate content rights, territory coverage, delivery format, feed/API access and commercial terms.",
       "https://www.sofast.tv/catalogue/"
     ),
     provider(
       "fast-channels-tv",
       "FAST Channels TV",
-      "partner-required",
-      false,
-      ["movie", "series", "documentary", "cartoon", "live-tv"],
+      partnerReady && partnerId === "fast-channels-tv" ? "connected-unverified" : "partner-required",
+      partnerReady && partnerId === "fast-channels-tv",
+      ["movie", "series", "documentary", "cartoon", "live-tv", "sports"],
       ["catalogue", "playback", "live", "on-demand"],
-      "FAST/VOD supplier candidate. No ALFAMVIES content agreement or technical feed is connected.",
-      "Confirm catalogue, territory rights, player/feed options and platform distribution terms.",
+      partnerReady && partnerId === "fast-channels-tv"
+        ? "FAST Channels TV feed settings are present. The feed is not independently verified; rows appear only when they pass territory and rights checks."
+        : "FAST/VOD supplier candidate. No ALFAMVIES content agreement or technical feed is connected.",
+      partnerReady && partnerId === "fast-channels-tv"
+        ? "Verify the supplier agreement, Italian entitlements, stream access, CORS and in-player playback before launch."
+        : "Confirm catalogue, territory rights, player/feed options and platform distribution terms.",
       "https://fastchannelstv.com/"
     ),
     provider(
@@ -197,7 +208,7 @@ export function getCategoryCoverage(): CategoryCoverage[] {
       .filter((entry) => entry.status === "metadata-only")
       .map((entry) => entry.name);
     const partnerTargets = matching
-      .filter((entry) => entry.status === "partner-required" || entry.status === "review-required")
+      .filter((entry) => entry.status === "partner-required" || entry.status === "review-required" || entry.status === "connected-unverified")
       .map((entry) => entry.name);
     const status: CategoryCoverage["status"] = playbackProviders.length
       ? "limited-playback"
