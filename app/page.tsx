@@ -357,28 +357,28 @@ export default function Home() {
       <section className="hero-feature" id="home">
         <div
           className="hero-backdrop"
-          style={featured?.backdrop ? {
-            backgroundImage: "linear-gradient(90deg, rgba(6,7,12,.98) 0%, rgba(6,7,12,.84) 36%, rgba(6,7,12,.22) 75%, rgba(6,7,12,.42) 100%), linear-gradient(0deg, #08090d 0%, transparent 36%), url(" + featured.backdrop + ")"
+          style={activeFeatured?.backdrop ? {
+            backgroundImage: "linear-gradient(90deg, rgba(0,3,8,.96) 0%, rgba(0,5,12,.82) 31%, rgba(0,5,12,.3) 68%, rgba(0,5,12,.14) 100%), linear-gradient(0deg, #02050a 0%, transparent 38%, rgba(0,0,0,.12) 100%), url(" + activeFeatured.backdrop + ")"
           } : undefined}
         />
         <div className="hero-content">
-          <div className="hero-kicker"><span className="live-pulse" /> FEATURED THIS WEEK</div>
+          <div className="hero-kicker"><span className="live-pulse" /> FEATURED <span className="feature-position">{String(Math.min(featuredIndex + 1, featuredItems.length || 1)).padStart(2, "0")} / {String(Math.max(1, featuredItems.length)).padStart(2, "0")}</span></div>
           {discoveryLoading && <div className="hero-skeleton"><span /><span /><span /></div>}
-          {!discoveryLoading && featured && (
+          {!discoveryLoading && activeFeatured && (
             <>
-              <div className="feature-label"><span>FEATURED</span><i /> {featured.mediaType === "tv" ? "SERIES" : "MOVIE"} SPOTLIGHT</div>
-              <h1>{featured.title}</h1>
+              <div className="feature-label"><span>FEATURED</span><i /> {activeFeatured.mediaType === "tv" ? "TV SERIES" : "MOVIE"}</div>
+              <h1 key={activeFeatured.id}>{activeFeatured.title}</h1>
               <div className="feature-meta">
-                {featured.year && <span>{featured.year}</span>}
-                {featured.rating !== null && <span className="feature-rating">★ {featured.rating.toFixed(1)} / 10</span>}
+                {activeFeatured.year && <span>{activeFeatured.year}</span>}
+                {activeFeatured.rating !== null && <span className="feature-rating">★ {activeFeatured.rating.toFixed(1)} / 10</span>}
                 <span className="hd-chip">CATALOGUE</span>
               </div>
-              <p className="hero-description">{featured.overview}</p>
+              <p className="hero-description" key={activeFeatured.id}>{activeFeatured.overview}</p>
               <div className="hero-actions">
-                <button className="primary-action" type="button" onClick={() => void openTitle(featured)}>
-                  <span>↗</span> {featured.directAvailable ? "Play title" : "Watch options"}
+                <button className="primary-action" type="button" onClick={() => void openTitle(activeFeatured)}>
+                  <span>↗</span> {activeFeatured.directAvailable ? "Play" : "Watch options"}
                 </button>
-                <a className="secondary-action glass-control" href="#trending">Browse movies <span>↓</span></a>
+                <a className="secondary-action glass-control" href="#trending">More like this <span>＋</span></a>
               </div>
               <p className="hero-note">Catalogue availability is not the same as an in-player streaming licence.</p>
             </>
