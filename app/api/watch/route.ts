@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CinemetaType, getCinemetaItem, validImdbId } from "@/lib/cinemeta";
+import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/lib/cinemeta";
+import { buildStreamlyServers } from "@/lib/streamly-servers";
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
@@ -89,6 +90,7 @@ export async function GET(request: NextRequest) {
   const tmdbMatch = /^tmdb:(movie|tv):(\d+)$/.exec(id) || /^tmdb:(\d+)$/.exec(id);
   const tmdbType = tmdbMatch ? (tmdbMatch[1] === "tv" ? "tv" : "movie") : null;
   const tmdbId = tmdbMatch ? (tmdbMatch[2] || tmdbMatch[1]) : null;
+  let streamlyTmdbId: string | null = tmdbId;
   const cinemetaMatch = /^cinemeta:(movie|series):(tt\d{5,12})$/.exec(id) || /^cinemeta:(tt\d{5,12})$/.exec(id);
   const anilistMatch = /^anilist:(\d+)$/.exec(id);
   let sourceCategory: "movie" | "series" | "anime" = "movie";
@@ -127,6 +129,7 @@ export async function GET(request: NextRequest) {
     title = item.name;
     mediaType = cinemetaType === "series" ? "tv" : "movie";
     mediaYear = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
+    if (item.moviedb_id && Number.isInteger(item.moviedb_id)) streamlyTmdbId = String(item.moviedb_id);
 
     if (item.moviedb_id && tmdbConfigured()) {
       const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
@@ -164,9 +167,25 @@ export async function GET(request: NextRequest) {
         return Math.abs(Number(mediaYear) - Number(candidateYear)) <= 1;
       });
       if (tmdbMatch?.id) {
+        streamlyTmdbId = String(tmdbMatch.id);
         const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
         availability = await tmdbRequest<AvailabilityResponse>(endpoint + tmdbMatch.id + "/watch/providers");
       }
+    }
+
+    // Cinemeta often includes a TMDB cross-reference even when ALFAMVIES has no TMDB API key.
+    // Use an exact title/year match only; never pass an AniList ID to a TMDB-based embed URL.
+    if (!streamlyTmdbId) {
+      const cinemetaTypeForAnime: CinemetaType = mediaType === "tv" ? "series" : "movie";
+      const cinemetaCandidates = await searchCinemeta(cinemetaTypeForAnime, title, 24);
+      const expectedTitle = normalizeTitle(title);
+      const mapped = cinemetaCandidates.find((candidate) => {
+        if (!candidate.moviedb_id || !Number.isInteger(candidate.moviedb_id)) return false;
+        if (normalizeTitle(candidate.name || "") !== expectedTitle) return false;
+        if (!mediaYear || !candidate.year) return true;
+        return Math.abs(Number(mediaYear) - Number(candidate.year)) <= 1;
+      });
+      if (mapped?.moviedb_id) streamlyTmdbId = String(mapped.moviedb_id);
     }
   } else {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
@@ -250,6 +269,25 @@ export async function GET(request: NextRequest) {
     type: group.label
   })));
 
+  if (streamlyTmdbId) {
+    const servers = buildStreamlyServers(mediaType, streamlyTmdbId);
+    if (servers.length) {
+      return NextResponse.json({
+        kind: "streamly",
+        title,
+        mediaType,
+        region,
+        tmdbId: streamlyTmdbId,
+        servers,
+        providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
+        providers,
+        message: "Select a server below. These are third-party embeds; a host response does not guarantee that this title is available or playable."
+      }, {
+        headers: { "Cache-Control": "no-store" }
+      });
+    }
+  }
+
   return NextResponse.json({
     kind: "providers",
     title,
@@ -258,10 +296,10 @@ export async function GET(request: NextRequest) {
     providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
     providers,
     message: mediaType === "tv"
-      ? "A licensed season-and-episode stream is not connected inside ALFAMVIES yet. Check legal services in your region using the link below."
+      ? "This series is in the catalogue, but no compatible TMDB identifier is available for the external player servers."
       : providers.length
-        ? "These are regional streaming-provider listings. The link below opens the viewing options outside ALFAMVIES."
-        : "ALFAMVIES does not have a verified in-player stream for this title yet. Check legal services in your region using the link below."
+        ? "Official viewing options are available for this title in your region."
+        : "This title is in the catalogue, but no compatible external player server is available."
   }, {
     headers: { "Cache-Control": "no-store" }
   });
