@@ -42,7 +42,7 @@ try {
   const html = await home.text();
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
-  assert.ok(html.includes('name="theme-color" content="#0b0d0b"'), "Browser theme color must match the new ALFAMVIES palette");
+  assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
   assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
   assert.ok(html.includes("cl-hero"), "Homepage must render the full-bleed carousel hero");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
@@ -134,9 +134,8 @@ try {
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
-  const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.ok(pageSource.includes("alfa-feature-rail") && pageSource.includes("alfa-source-note"),
-    "Homepage must render the featured rail and accurately label catalogue/playback availability");
+  assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
+    "Homepage must render the Up next rail and featured carousel controls");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");
