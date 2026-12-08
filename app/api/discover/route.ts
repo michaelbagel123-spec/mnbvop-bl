@@ -113,6 +113,7 @@ export async function GET() {
       .filter((item): item is ShelfItem => Boolean(item));
     // Cinemeta supplies one general top list, not independent weekly/popular/rated feeds.
     // Split it into non-overlapping editorial shelves instead of repeating the same posters.
+    const anime = trendingAnime.map(mapAniListItem);
     const mixed = [...movies.slice(0, 6), ...series.slice(0, 6)];
     const featuredItems = [...movies.slice(0, 2), ...series.slice(0, 2)];
     const shelves = [
