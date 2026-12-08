@@ -179,6 +179,11 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
     "The full-screen player must preserve series episode and playback server selection");
+  assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
+    pageSource.includes('title="Fullscreen (F)"'),
+    "The full-screen player must support the F keyboard shortcut");
+  assert.ok(!pageSource.includes("EXTERNAL PLAYER ·") && !pageSource.includes("Open source ↗"),
+    "The full-screen player must not show the external-player attribution strip");
 
   assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
