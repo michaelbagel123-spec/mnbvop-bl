@@ -46,7 +46,7 @@ try {
   assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
   assert.ok(html.includes("cl-hero"), "Homepage must render the full-bleed carousel hero");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
-  assert.ok(pageSource.includes("Top 10 on ALFAMVIES") && pageSource.includes("cl-slider-controls"), "Homepage must include the ranked Top 10 shelf and horizontal shelf controls");
+  assert.ok(pageSource.includes("cl-topten-card") && pageSource.includes("cl-slider-controls"), "Homepage must include the ranked poster treatment and horizontal shelf controls");
   assert.ok(html.includes("ALFAMVIES"), "Homepage must use ALFAMVIES branding");
   assert.ok(!html.includes("CineLite"), "Homepage must not reuse the CineLite brand");
   for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
@@ -64,6 +64,8 @@ try {
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
   const discovery = await discoveryResponse.json();
   assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
+  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "Top 10 on ALFAMVIES"),
+    "Discovery must supply the branded Top 10 shelf");
   if (!discovery.configured) {
     for (const shelf of discovery.shelves) {
       const rowIds = shelf.items.map((item) => item.id);
