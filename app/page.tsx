@@ -228,6 +228,7 @@ export default function Home() {
   const searchRef = useRef<HTMLInputElement>(null);
   const playerShellRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
 
@@ -563,13 +564,24 @@ export default function Home() {
   }
 
   function togglePlayerFullscreen() {
-    const shell = playerShellRef.current;
-    if (!shell) return;
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined);
-    } else {
-      void shell.requestFullscreen?.().catch(() => undefined);
+      return;
     }
+
+    const shell = playerShellRef.current;
+    const mediaElement = (watchResult?.kind === "direct" || watchResult?.kind === "hls")
+      ? videoRef.current
+      : (watchResult?.kind === "vimeo" || watchResult?.kind === "streamly")
+        ? iframeRef.current
+        : null;
+    const target = mediaElement || shell;
+    if (!target) return;
+
+    void target.requestFullscreen().catch(() => {
+      // Some browsers restrict fullscreen on embedded media. Fall back to the full player shell.
+      if (target !== shell && shell) void shell.requestFullscreen().catch(() => undefined);
+    });
   }
 
   function enableSound() {
@@ -816,12 +828,13 @@ export default function Home() {
               )}
 
               {!watchLoading && watchResult?.kind === "vimeo" && (
-                <iframe className="watch-iframe" src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1&muted=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+                <iframe ref={iframeRef} className="watch-iframe" src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1&muted=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
               )}
 
               {!watchLoading && watchResult?.kind === "streamly" && activeStreamlyServer && (
                 <iframe
                   key={activeStreamlyServer.url}
+                  ref={iframeRef}
                   className="watch-iframe"
                   src={activeStreamlyServer.url}
                   title={watching.title + " — " + activeStreamlyServer.name}
