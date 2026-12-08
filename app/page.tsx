@@ -282,12 +282,12 @@ export default function Home() {
   const activeStreamlyServer = streamlyServers.find((server) => server.id === streamlyServerId) || streamlyServers[0] || null;
 
   useEffect(() => {
-    if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || searched) return;
+    if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || selectedTitle || searched) return;
     const interval = window.setInterval(() => {
       setFeaturedIndex((current) => (current + 1) % discovery.featuredItems!.length);
     }, 7500);
     return () => window.clearInterval(interval);
-  }, [discovery?.featuredItems, watching, searched]);
+  }, [discovery?.featuredItems, watching, selectedTitle, searched]);
 
   useEffect(() => {
     const controller = new AbortController();
