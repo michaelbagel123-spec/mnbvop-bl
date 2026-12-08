@@ -2205,3 +2205,14 @@ body{background:#080808;color:#f5f5f1}
   .alfa-nav a{font-size:9px}
   .alfa-nav a.is-active:after{bottom:-8px}
 }
+
+
+/* Pair the restrained interface with a distinctive display face. */
+.alfa-brand,
+.alfa-hero-copy h1,
+.alfa-explore-heading h2,
+.alfa-shelf-heading h2,
+.alfa-home .genre-browser-heading h2,
+.alfa-search-results .alfa-shelf-heading h2{
+  font-family:"Bricolage Grotesque","Inter",ui-sans-serif,system-ui,sans-serif;
+}
