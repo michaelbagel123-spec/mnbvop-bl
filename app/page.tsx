@@ -556,7 +556,7 @@ export default function Home() {
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [watching, closeWatch]);
+  }, [watching, watchResult, closeWatch]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
