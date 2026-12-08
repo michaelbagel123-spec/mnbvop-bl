@@ -31,8 +31,9 @@ async function requestJson<T>(url: URL): Promise<T | null> {
     const response = await fetch(url, {
       headers: { accept: "application/json" },
       redirect: "follow",
-      cache: "no-store",
-      signal: AbortSignal.timeout(9000)
+      cache: "force-cache",
+      next: { revalidate: 900 },
+      signal: AbortSignal.timeout(6000)
     });
     if (!response.ok) return null;
     return (await response.json()) as T;
