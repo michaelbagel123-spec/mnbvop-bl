@@ -439,7 +439,7 @@ export default function Home() {
 
   function selectStreamlyServer(serverId: number) {
     setStreamlyServerId(serverId);
-    setStreamlyIframeLoaded(false);
+    
     setStreamlyIframeError(false);
   }
 
@@ -732,12 +732,12 @@ export default function Home() {
                     <label>EPISODE
                       <input type="number" min="1" max="9999" value={streamlyEpisode} onChange={(event) => {
                         setStreamlyEpisode(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
-                        setStreamlyIframeLoaded(false); setStreamlyIframeError(false);
+                         setStreamlyIframeError(false);
                       }} />
                     </label>
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
                       setStreamlyEpisode((current) => current + 1);
-                      setStreamlyIframeLoaded(false); setStreamlyIframeError(false);
+                       setStreamlyIframeError(false);
                     }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7M3 5v14" /></svg>
                     </button>
