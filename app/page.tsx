@@ -537,6 +537,20 @@ export default function Home() {
     if (!watching) return;
     const handleKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") closeWatch();
+      if (
+        event.key.toLowerCase() === "f" &&
+        !event.repeat &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey
+      ) {
+        const target = event.target as HTMLElement | null;
+        const editing = target?.closest("input, textarea, select, [contenteditable='true']");
+        if (!editing) {
+          event.preventDefault();
+          togglePlayerFullscreen();
+        }
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
@@ -771,7 +785,7 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen">
+                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen (F)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
                 </button>
                 <button className="watch-icon-control watch-close" type="button" onClick={closeWatch} aria-label="Close player" title="Close">×</button>
@@ -843,12 +857,7 @@ export default function Home() {
                   {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">Licence</a>}
                   {watchResult.film.pageUrl && <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Source ↗</a>}
                 </div>
-              ) : watchResult?.kind === "streamly" && (
-                <div className="watch-source-credit">
-                  <span className="watch-live-dot" /> EXTERNAL PLAYER · {activeStreamlyServer?.name || "CONNECTING"}
-                  {activeStreamlyServer && <a href={activeStreamlyServer.url} target="_blank" rel="noreferrer">Open source ↗</a>}
-                </div>
-              )}
+              ) : null}
               {playerMuted && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && !playerError && (
                 <button className="watch-unmute" type="button" onClick={enableSound}>Enable sound</button>
               )}
