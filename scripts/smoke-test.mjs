@@ -41,6 +41,7 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
+  assert.ok(html.includes('name="theme-color" content="#0b0d0b"'), "Browser theme color must match the new ALFAMVIES palette");
   assert.ok(html.includes("alfa-nav"), "Homepage must render the editorial ALFAMVIES navigation");
   assert.ok(html.includes("alfa-hero"), "Homepage must render the feature presentation hero");
   assert.ok(html.includes("alfa-explore"), "Homepage must render the compact catalogue search surface");
