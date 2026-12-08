@@ -41,10 +41,10 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
-  assert.ok(html.includes("cinema-nav"), "Homepage must render the redesigned streaming navigation");
-  assert.ok(html.includes("cinema-hero"), "Homepage must render the cinematic featured hero");
-  assert.ok(html.includes("cinema-search-dock"), "Homepage must render the redesigned catalogue search surface");
-  assert.ok(html.includes("cinema-footer"), "Homepage must render the redesigned footer");
+  assert.ok(html.includes("alfa-nav"), "Homepage must render the editorial ALFAMVIES navigation");
+  assert.ok(html.includes("alfa-hero"), "Homepage must render the feature presentation hero");
+  assert.ok(html.includes("alfa-explore"), "Homepage must render the compact catalogue search surface");
+  assert.ok(html.includes("alfa-footer"), "Homepage must render the editorial footer");
   for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
