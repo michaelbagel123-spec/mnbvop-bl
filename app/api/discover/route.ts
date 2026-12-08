@@ -111,34 +111,15 @@ export async function GET() {
     const series = cinemetaSeries
       .map((item) => mapCinemetaItem(item, "series"))
       .filter((item): item is ShelfItem => Boolean(item));
-    const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
-    const anime = trendingAnime.map(mapAniListItem);
-    const topMovies = [...cinemetaMovies]
-      .filter((item) => Number.isFinite(Number(item.imdbRating)) && Number(item.imdbRating) > 0)
-      .sort((a, b) => Number(b.imdbRating) - Number(a.imdbRating))
-      .map((item) => mapCinemetaItem(item, "movie"))
-      .filter((item): item is ShelfItem => Boolean(item));
-    const topSeries = [...cinemetaSeries]
-      .filter((item) => Number.isFinite(Number(item.imdbRating)) && Number(item.imdbRating) > 0)
-      .sort((a, b) => Number(b.imdbRating) - Number(a.imdbRating))
-      .map((item) => mapCinemetaItem(item, "series"))
-      .filter((item): item is ShelfItem => Boolean(item));
-    const genreShelf = (items: CinemetaMovie[], genre: string) => items
-      .filter((item) => item.genres?.some((value) => value.toLocaleLowerCase() === genre.toLocaleLowerCase()))
-      .map((item) => mapCinemetaItem(item, item.type === "series" ? "series" : "movie"))
-      .filter((item): item is ShelfItem => Boolean(item));
+    // Cinemeta supplies one general top list, not independent weekly/popular/rated feeds.
+    // Split it into non-overlapping editorial shelves instead of repeating the same posters.
+    const mixed = [...movies.slice(0, 6), ...series.slice(0, 6)];
     const featuredItems = [...movies.slice(0, 3), ...series.slice(0, 3)];
     const shelves = [
-      { id: "trending", title: "Trending This Week", eyebrow: "THE TITLES EVERYONE IS TALKING ABOUT", items: mixed },
-      { id: "movies", title: "Popular Movies", eyebrow: "MOVIES WORTH YOUR TIME", items: movies },
-      { id: "series", title: "Popular TV Shows", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: series },
-      { id: "top-movies", title: "Top Rated Movies", eyebrow: "THE HIGHEST-RATED FILMS", items: topMovies },
-      { id: "top-series", title: "Top Rated TV Shows", eyebrow: "SERIES WITH THE BEST RATINGS", items: topSeries },
-      { id: "anime", title: "Trending Anime", eyebrow: "ANIME DISCOVERY POWERED BY ANILIST", items: anime },
-      { id: "animation", title: "Animation", eyebrow: "ANIMATED STORIES FOR EVERY MOOD", items: genreShelf([...cinemetaMovies, ...cinemetaSeries], "Animation") },
-      { id: "adventure", title: "Adventure", eyebrow: "GO SOMEWHERE UNEXPECTED", items: genreShelf([...cinemetaMovies, ...cinemetaSeries], "Adventure") },
-      { id: "comedy", title: "Comedy", eyebrow: "A LITTLE SOMETHING TO LAUGH AT", items: genreShelf([...cinemetaMovies, ...cinemetaSeries], "Comedy") },
-      { id: "drama", title: "Drama", eyebrow: "STORIES THAT STAY WITH YOU", items: genreShelf([...cinemetaMovies, ...cinemetaSeries], "Drama") }
+      { id: "trending", title: "The Current Conversation", eyebrow: "A MIX OF FILMS & SERIES", items: mixed },
+      { id: "movies", title: "Films to Put On", eyebrow: "THE FILM COLLECTION", items: movies.slice(6) },
+      { id: "series", title: "Series to Get Lost In", eyebrow: "YOUR NEXT LONG WATCH", items: series.slice(6) },
+      { id: "anime", title: "Anime Radar", eyebrow: "TRENDING FROM ANILIST", items: anime }
     ].filter((shelf) => shelf.items.length > 0);
 
     return NextResponse.json({
