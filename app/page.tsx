@@ -471,154 +471,147 @@ export default function Home() {
   const shelves = discovery?.shelves || [];
 
   return (
-    <main className="streaming-app cinema-home">
-      <header className="site-header cinema-header">
-        <a className="wordmark cinema-wordmark" href="#home" aria-label="ALFAMVIES home">
-          <span className="wordmark-symbol cinema-wordmark-symbol">A</span>
-          <span>ALFAMVIES<span className="wordmark-period">.</span></span>
+     <main className="streaming-app alfa-home">
+      <header className="alfa-header">
+        <a className="alfa-brand" href="#home" aria-label="ALFAMVIES home">
+          <span className="alfa-brand-mark">A</span>
+          <span>ALFA<span>MVIES</span><i>.</i></span>
         </a>
-        <nav className="cinema-nav" aria-label="Browse">
-          <a className="active" href="#home">Home</a>
-          <a href="#movies">Movies</a>
+        <nav className="alfa-nav" aria-label="Browse">
+          <a className="is-active" href="#home">Discover</a>
+          <a href="#movies">Films</a>
           <a href="#series">Series</a>
           <a href="#anime">Anime</a>
           <a href="#genres">Genres</a>
-          <a href="#my-list">My List{myList.length > 0 ? <span className="my-list-count">{myList.length}</span> : null}</a>
+          <a href="#my-list">My List{myList.length > 0 ? <span className="alfa-list-count">{myList.length}</span> : null}</a>
         </nav>
-        <div className="header-actions cinema-header-actions">
-          <button className="header-search cinema-search-button" type="button" onClick={() => {
-            searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-            searchRef.current?.focus({ preventScroll: true });
-          }} aria-label="Focus search">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
-            <span>Search</span>
-            <kbd>⌘ K</kbd>
-          </button>
-        </div>
+        <button className="alfa-header-search" type="button" onClick={() => {
+          searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+          searchRef.current?.focus({ preventScroll: true });
+        }} aria-label="Focus catalogue search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+          <span>Search titles</span><kbd>⌘ K</kbd>
+        </button>
       </header>
 
-      <section className="hero-feature cinema-hero" id="home">
+      <section className="alfa-hero" id="home">
         <div
           key={activeFeatured?.id || "empty-feature"}
-          className="hero-backdrop cinema-hero-backdrop"
+          className="alfa-hero-art"
           style={activeFeatured?.backdrop ? {
-            backgroundImage: "linear-gradient(90deg, rgba(0,0,0,.96) 0%, rgba(0,0,0,.78) 27%, rgba(0,0,0,.26) 62%, rgba(0,0,0,.10) 100%), linear-gradient(0deg, #090909 0%, transparent 42%, rgba(0,0,0,.1) 100%), url(" + activeFeatured.backdrop + ")"
+            backgroundImage: "url(" + activeFeatured.backdrop + ")"
           } : undefined}
         />
-        <div className="cinema-hero-grain" aria-hidden="true" />
-        <div className="hero-content cinema-hero-content">
-          {discoveryLoading && <div className="cinema-hero-loading"><span /><span /><span /><span /></div>}
-          {!discoveryLoading && activeFeatured && (
-            <>
-              <div className="cinema-eyebrow"><span className="cinema-eyebrow-mark">A</span> ALFAMVIES SPOTLIGHT <i /> {String(Math.min(featuredIndex + 1, featuredItems.length || 1)).padStart(2, "0")} / {String(Math.max(1, featuredItems.length)).padStart(2, "0")}</div>
-              <div className="feature-label cinema-feature-label"><span>FEATURED {activeFeatured.mediaType === "tv" ? "SERIES" : "FILM"}</span><i /> {activeFeatured.year || "NOW SHOWING"}</div>
-              <h1 key={activeFeatured.id}>{activeFeatured.title}</h1>
-              <div className="feature-meta cinema-feature-meta">
-                {activeFeatured.year && <span>{activeFeatured.year}</span>}
-                <span className="cinema-maturity-chip">HD CATALOGUE</span>
-                {activeFeatured.rating !== null && <span className="feature-rating">★ {activeFeatured.rating.toFixed(1)} / 10</span>}
-                <span>{activeFeatured.mediaType === "tv" ? "Series" : "Movie"}</span>
-              </div>
-              <p className="hero-description cinema-hero-description" key={activeFeatured.id}>{activeFeatured.overview}</p>
-              <div className="hero-actions cinema-hero-actions">
-                <button className="primary-action cinema-primary-action" type="button" onClick={() => void openTitle(activeFeatured)}>
-                  <span className="cinema-play-symbol">▶</span> {activeFeatured.directAvailable ? "Play now" : "Explore title"}
-                </button>
-                <button className="secondary-action cinema-info-action" type="button" onClick={() => toggleMyList(activeFeatured)}>
-                  <span>{myList.some((item) => item.id === activeFeatured.id) ? "✓" : "+"}</span>
-                  {myList.some((item) => item.id === activeFeatured.id) ? "My List" : "My List"}
-                </button>
-              </div>
-              <p className="hero-note cinema-hero-note">Titles are catalogue discoveries. Playback depends on the available source for each title.</p>
-              {featuredItems.length > 1 && (
-                <div className="hero-pagination cinema-hero-pagination" aria-label="Featured titles">
-                  <div className="hero-dots">
-                    {featuredItems.map((item, index) => (
-                      <button
-                        type="button"
-                        key={item.id}
-                        className={index === featuredIndex ? "hero-dot active" : "hero-dot"}
-                        onClick={() => setFeaturedIndex(index)}
-                        aria-label={"Show featured title " + (index + 1) + ": " + item.title}
-                        aria-current={index === featuredIndex ? "true" : undefined}
-                      />
-                    ))}
-                  </div>
-                  <div className="hero-arrows">
-                    <button type="button" onClick={() => setFeaturedIndex((value) => (value - 1 + featuredItems.length) % featuredItems.length)} aria-label="Previous featured title">‹</button>
-                    <button type="button" onClick={() => setFeaturedIndex((value) => (value + 1) % featuredItems.length)} aria-label="Next featured title">›</button>
-                  </div>
+        <div className="alfa-hero-shade" />
+        <div className="alfa-hero-inner">
+          <div className="alfa-hero-copy">
+            {discoveryLoading && <div className="alfa-loading-copy"><span /><span /><span /></div>}
+            {!discoveryLoading && activeFeatured && (
+              <>
+                <div className="alfa-kicker"><span>ALFA / 01</span><i /> THE FEATURE PRESENTATION</div>
+                <div className="alfa-meta-line">
+                  <span className="alfa-feature-tag">SPOTLIGHT {activeFeatured.mediaType === "tv" ? "SERIES" : "FILM"}</span>
+                  {activeFeatured.year && <span>{activeFeatured.year}</span>}
+                  {activeFeatured.rating !== null && <span className="alfa-rating">★ {activeFeatured.rating.toFixed(1)} <small>/ 10</small></span>}
+                  <span>{activeFeatured.mediaType === "tv" ? "Series" : "Film"}</span>
                 </div>
-              )}
-            </>
-          )}
-          {!discoveryLoading && !featured && (
-            <>
-              <div className="cinema-eyebrow"><span className="cinema-eyebrow-mark">A</span> WELCOME TO ALFAMVIES</div>
-              <h1>Your next story starts here.</h1>
-              <p className="hero-description cinema-hero-description">Discover movies, series and anime from one cinematic home.</p>
-              <p className="hero-note cinema-hero-note">{discoveryError || "The catalogue is temporarily unavailable. Try search or come back shortly."}</p>
-            </>
+                <h1 key={activeFeatured.id}>{activeFeatured.title}</h1>
+                <p className="alfa-hero-description">{activeFeatured.overview}</p>
+                <div className="alfa-hero-actions">
+                  <button className="alfa-primary-action" type="button" onClick={() => void openTitle(activeFeatured)}>
+                    <span>▶</span>{activeFeatured.directAvailable ? "Play now" : "View title"}
+                  </button>
+                  <button className="alfa-save-action" type="button" onClick={() => toggleMyList(activeFeatured)}>
+                    <span>{myList.some((item) => item.id === activeFeatured.id) ? "✓" : "+"}</span>
+                    {myList.some((item) => item.id === activeFeatured.id) ? "Saved to My List" : "Add to My List"}
+                  </button>
+                </div>
+                <p className="alfa-source-note">Catalogue discovery · Playback availability is shown when you open a title.</p>
+              </>
+            )}
+            {!discoveryLoading && !activeFeatured && (
+              <>
+                <div className="alfa-kicker"><span>ALFA / 01</span><i /> YOUR SCREENING ROOM</div>
+                <h1>Find your next favourite.</h1>
+                <p className="alfa-hero-description">{discoveryError || "Discover films, series and anime from one considered collection."}</p>
+              </>
+            )}
+          </div>
+
+          {featuredItems.length > 1 && (
+            <aside className="alfa-feature-rail" aria-label="Featured selection">
+              <div className="alfa-rail-heading"><span>IN THE FRAME</span><small>{String(Math.min(featuredIndex + 1, featuredItems.length)).padStart(2, "0")} / {String(featuredItems.length).padStart(2, "0")}</small></div>
+              {featuredItems.slice(0, 4).map((item, index) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={index === featuredIndex ? "alfa-rail-item is-selected" : "alfa-rail-item"}
+                  onClick={() => setFeaturedIndex(index)}
+                  aria-current={index === featuredIndex ? "true" : undefined}
+                >
+                  <span className="alfa-rail-art">
+                    {item.backdrop || item.poster
+                      ? <img src={item.backdrop || item.poster || ""} alt="" loading="lazy" />
+                      : <span>{item.title.slice(0, 1)}</span>}
+                  </span>
+                  <span className="alfa-rail-copy"><small>{item.mediaType === "tv" ? "SERIES" : "FILM"}{item.year ? " · " + item.year : ""}</small><strong>{item.title}</strong></span>
+                  <span className="alfa-rail-arrow">↗</span>
+                </button>
+              ))}
+            </aside>
           )}
         </div>
-        <div className="hero-bottom-fade cinema-hero-fade" />
-        {featuredItems.length > 1 && (
-          <div className="cinema-feature-strip" aria-label="Featured selection">
-            {featuredItems.slice(0, 5).map((item, index) => (
-              <button type="button" key={item.id} className={index === featuredIndex ? "cinema-feature-thumb active" : "cinema-feature-thumb"} onClick={() => setFeaturedIndex(index)} aria-label={"Feature " + item.title}>
-                {item.backdrop || item.poster ? <img src={item.backdrop || item.poster || ""} alt="" loading="lazy" /> : <span>{item.title.slice(0, 1)}</span>}
-              </button>
+        <div className="alfa-hero-index"><span>01</span><i /> A DIFFERENT WAY TO DISCOVER</div>
+      </section>
+
+      <section className="alfa-explore" id="search" aria-label="Search catalogue">
+        <div className="alfa-explore-heading">
+          <span className="alfa-section-kicker">THE COLLECTION</span>
+          <h2>What are you in the mood for?</h2>
+          <p>Search the catalogue, then explore the story behind each title.</p>
+        </div>
+        <div className="alfa-explore-controls">
+          <form className="alfa-search-form" role="search" onSubmit={submitSearch}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+            <input
+              ref={searchRef}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={"Search " + (category === "all" ? "all titles" : categoryLabel(category).toLowerCase()) + ", a director, or a franchise"}
+              aria-label="Search movies, series and anime"
+            />
+            <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
+              {categoryLabels.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
+            </select>
+            <button type="submit" disabled={!query.trim() || searchLoading}>{searchLoading ? "Searching…" : "Search"}</button>
+          </form>
+          <div className="alfa-quick-filters" aria-label="Quick search filters">
+            {categoryLabels.slice(0, 6).map((item) => (
+              <button type="button" key={item.id} className={category === item.id ? "is-active" : ""} onClick={() => {
+                setCategory(item.id);
+                searchRef.current?.focus();
+              }}>{item.label}</button>
             ))}
           </div>
-        )}
-      </section>
-
-      <section className="search-dock cinema-search-dock" aria-label="Search catalogue">
-        <div className="cinema-search-copy">
-          <span className="shelf-eyebrow">THE GOOD STUFF STARTS HERE</span>
-          <h2>Find something worth watching.</h2>
-          <p>Search across movies, series and anime.</p>
-        </div>
-        <form className="search-form cinema-search-form" role="search" onSubmit={submitSearch}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={"Search " + (category === "all" ? "all titles" : categoryLabel(category).toLowerCase()) + ", a director, or a franchise"}
-            aria-label="Search movies, series and anime"
-          />
-          <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
-            {categoryLabels.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
-          </select>
-          <button type="submit" disabled={!query.trim() || searchLoading}>{searchLoading ? "Searching…" : "Search"}</button>
-        </form>
-        <div className="cinema-category-shortcuts">
-          {categoryLabels.slice(0, 6).map((item) => (
-            <button type="button" key={item.id} className={category === item.id ? "active" : ""} onClick={() => {
-              setCategory(item.id);
-              searchRef.current?.focus();
-            }}>{item.label}</button>
-          ))}
         </div>
       </section>
 
-      <section className="catalogue-area cinema-catalogue" id="catalogue">
+      <section className="alfa-catalogue" id="catalogue">
         {searchError && <div className="notice-error" role="alert">{searchError}</div>}
         {searched && (
-          <section className="shelf search-results cinema-shelf" aria-live="polite">
-            <div className="shelf-heading">
-              <div><span className="shelf-eyebrow">SEARCH RESULTS · {categoryLabel(category).toUpperCase()}</span><h2>Results for “{query}”</h2></div>
-              <button type="button" className="clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Clear results ×</button>
+          <section className="alfa-shelf alfa-search-results" aria-live="polite">
+            <div className="alfa-shelf-heading">
+              <div><span className="alfa-section-kicker">SEARCH RESULTS · {categoryLabel(category).toUpperCase()}</span><h2>“{query}”</h2></div>
+              <button type="button" className="alfa-clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Clear search ×</button>
             </div>
             {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
             {!searchLoading && searchItems.length > 0 && (
-              <div className="title-grid cinema-title-grid">
+              <div className="title-grid alfa-title-grid">
                 {searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} />)}
               </div>
             )}
             {!searchLoading && searchItems.length === 0 && !searchError && (
-              <div className="empty-search"><strong>{searchMessage ? "This category is not connected yet" : "No matching titles found"}</strong><span>{searchMessage || "Try a different spelling or another category."}</span></div>
+              <div className="alfa-empty-search"><strong>{searchMessage ? "This category is not connected yet" : "No matching titles found"}</strong><span>{searchMessage || "Try another spelling or search in a different category."}</span></div>
             )}
           </section>
         )}
@@ -638,28 +631,28 @@ export default function Home() {
         )}
 
         {!searched && myList.length > 0 && (
-          <section className="shelf cinema-shelf" id="my-list">
-            <div className="shelf-heading">
-              <div><span className="shelf-eyebrow">YOUR COLLECTION</span><h2>My List</h2></div>
-              <span className="cinema-row-count">{myList.length} SAVED</span>
+          <section className="alfa-shelf" id="my-list">
+            <div className="alfa-shelf-heading">
+              <div><span className="alfa-section-kicker">YOUR PERSONAL COLLECTION</span><h2>My List</h2></div>
+              <span className="alfa-shelf-count">{myList.length} SAVED</span>
             </div>
-            <div className="title-grid cinema-title-grid">
+            <div className="title-grid alfa-title-grid">
               {myList.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} />)}
             </div>
           </section>
         )}
-        {!searched && myList.length === 0 && <div id="my-list" className="cinema-anchor" />}
+        {!searched && myList.length === 0 && <div id="my-list" className="alfa-anchor" />}
 
         {!searched && !discoveryLoading && shelves.map((shelf, index) => (
-          <section className="shelf cinema-shelf" id={shelf.id} key={shelf.id}>
-            <div className="shelf-heading">
-              <div className="shelf-title-group">
-                <span className="shelf-index">{String(index + 1).padStart(2, "0")}</span>
-                <div><span className="shelf-eyebrow">{shelf.eyebrow}</span><h2>{shelf.title}</h2></div>
+          <section className="alfa-shelf" id={shelf.id} key={shelf.id}>
+            <div className="alfa-shelf-heading">
+              <div className="alfa-shelf-title-wrap">
+                <span className="alfa-shelf-index">{String(index + 1).padStart(2, "0")}</span>
+                <div><span className="alfa-section-kicker">{shelf.eyebrow}</span><h2>{shelf.title}</h2></div>
               </div>
-              <span className="cinema-row-count">{shelf.items.length} TITLES</span>
+              <span className="alfa-shelf-count">{shelf.items.length} TITLES</span>
             </div>
-            <div className={shelf.id === "top10" ? "title-grid top-ten-grid cinema-title-grid" : "title-grid cinema-title-grid"}>
+            <div className="title-grid alfa-title-grid">
               {shelf.items.map((item, itemIndex) => (
                 <TitleCard item={item} rank={shelf.id === "top10" ? itemIndex + 1 : undefined} key={item.id} openTitle={openTitle} />
               ))}
@@ -674,11 +667,10 @@ export default function Home() {
 
       <GenreBrowser openTitle={openTitle} />
 
-      <footer className="site-footer cinema-footer">
-        <a className="wordmark cinema-wordmark" href="#home"><span className="wordmark-symbol cinema-wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
-        <span>YOUR NEXT STORY IS WAITING.</span>
-        <a className="footer-credits" href="/credits">Credits &amp; sources</a>
-        <span>© {new Date().getFullYear()} ALFAMVIES</span>
+      <footer className="alfa-footer">
+        <a className="alfa-brand" href="#home"><span className="alfa-brand-mark">A</span><span>ALFA<span>MVIES</span><i>.</i></span></a>
+        <p>Curated discovery for the stories you want to find.</p>
+        <div><a href="/credits">Credits &amp; sources</a><span>© {new Date().getFullYear()} ALFAMVIES</span></div>
       </footer>
 
       {watching && (
