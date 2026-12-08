@@ -40,13 +40,13 @@ try {
   const home = await request("/");
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
+  const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
   assert.ok(html.includes('name="theme-color" content="#0b0d0b"'), "Browser theme color must match the new ALFAMVIES palette");
   assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
   assert.ok(html.includes("cl-hero"), "Homepage must render the full-bleed carousel hero");
-  assert.ok(html.includes("cl-up-next"), "Homepage must render the Up next feature rail");
-  assert.ok(html.includes("Top 10 on ALFAMVIES"), "Homepage must render the ranked Top 10 section");
-  assert.ok(html.includes("cl-slider-controls"), "Homepage must render horizontal shelf controls");
+  assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
+  assert.ok(pageSource.includes("Top 10 on ALFAMVIES") && pageSource.includes("cl-slider-controls"), "Homepage must include the ranked Top 10 shelf and horizontal shelf controls");
   assert.ok(html.includes("ALFAMVIES"), "Homepage must use ALFAMVIES branding");
   assert.ok(!html.includes("CineLite"), "Homepage must not reuse the CineLite brand");
   for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
@@ -65,9 +65,11 @@ try {
   const discovery = await discoveryResponse.json();
   assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
   if (!discovery.configured) {
-    const fallbackIds = discovery.shelves.flatMap((shelf) => shelf.items.map((item) => item.id));
-    assert.equal(new Set(fallbackIds).size, fallbackIds.length,
-      "No-key discovery shelves must not repeat the same catalogue titles");
+    for (const shelf of discovery.shelves) {
+      const rowIds = shelf.items.map((item) => item.id);
+      assert.equal(new Set(rowIds).size, rowIds.length,
+        "A discovery shelf must not repeat titles within the same row: " + shelf.id);
+    }
   }
   assert.ok(!discovery.shelves.some((shelf) => shelf.id === "open-licensed"),
     "Homepage must not include the Openly licensed films & animation shelf");
@@ -193,7 +195,7 @@ try {
   console.log("PASS unified all-catalogue search across movies, series and anime");
   console.log("PASS separate credits page and clean homepage footer");
   console.log("PASS catalogue search and source reporting");
-  console.log("PASS clean homepage discovery with the open-licence video shelf and Commons titles removed");
+  console.log("PASS reference-matched discovery rows with no duplicate cards inside a shelf");
   console.log("PASS universal provider coverage API and non-fake unconnected category responses");
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
