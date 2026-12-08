@@ -208,6 +208,7 @@ export default function Home() {
   const [searchError, setSearchError] = useState("");
   const [searchMessage, setSearchMessage] = useState("");
   const [searched, setSearched] = useState(false);
+  const [selectedTitle, setSelectedTitle] = useState<CatalogueItem | null>(null);
   const [watching, setWatching] = useState<CatalogueItem | null>(null);
   const [watchResult, setWatchResult] = useState<WatchResult | null>(null);
   const [watchLoading, setWatchLoading] = useState(false);
@@ -311,6 +312,7 @@ export default function Home() {
   const closeWatch = useCallback(() => {
     requestRef.current?.abort();
     requestRef.current = null;
+    setSelectedTitle(null);
     setWatching(null);
     setWatchResult(null);
     setWatchLoading(false);
@@ -361,10 +363,20 @@ export default function Home() {
     }
   }
 
-  async function openTitle(item: CatalogueItem) {
+  function openTitle(item: CatalogueItem) {
+    requestRef.current?.abort();
+    setSelectedTitle(item);
+    setWatching(null);
+    setWatchResult(null);
+    setWatchLoading(false);
+    setPlayerError(false);
+  }
+
+  async function startPlayback(item: CatalogueItem) {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
+    setSelectedTitle(null);
     setWatching(item);
     setWatchResult(null);
     setWatchLoading(true);
@@ -533,13 +545,13 @@ export default function Home() {
   }, [watchResult]);
 
   useEffect(() => {
-    if (!watching) return;
+    if (!watching && !selectedTitle) return;
     const handleKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") closeWatch();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [watching, closeWatch]);
+  }, [watching, selectedTitle, closeWatch]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -635,8 +647,8 @@ export default function Home() {
                 </div>
                 <p className="cl-hero-description">{activeFeatured.overview}</p>
                 <div className="cl-hero-actions">
-                  <button className="cl-button cl-button-primary" type="button" onClick={() => void openTitle(activeFeatured)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Play</span></button>
-                  <button className="cl-button cl-button-glass" type="button" onClick={() => void openTitle(activeFeatured)}><span>Details</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10M7 17 17 7" /></svg></button>
+                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFeatured)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Play</span></button>
+                  <button className="cl-button cl-button-glass" type="button" onClick={() => openTitle(activeFeatured)}><span>Details</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10M7 17 17 7" /></svg></button>
                   <button className={myList.some((item) => item.id === activeFeatured.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFeatured)} aria-label="Toggle watchlist" title="Add to library">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFeatured.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
                   </button>
@@ -692,6 +704,36 @@ export default function Home() {
         <span>DISCOVER YOUR NEXT WATCH.</span>
         <div><a href="/credits">Credits &amp; sources</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
       </footer>
+
+      {selectedTitle && !watching && (
+        <div className="detail-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
+          <section className="detail-window" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+            <div className="detail-art" style={selectedTitle.backdrop ? { backgroundImage: "url(" + selectedTitle.backdrop + ")" } : selectedTitle.poster ? { backgroundImage: "url(" + selectedTitle.poster + ")" } : undefined} />
+            <div className="detail-vignette" />
+            <button className="detail-close" type="button" onClick={closeWatch} aria-label="Close details">×</button>
+            <div className="detail-content">
+              <div className="detail-kicker"><span /> ALFAMVIES ORIGINAL DISCOVERY</div>
+              <h2 id="detail-title">{selectedTitle.title}</h2>
+              <div className="detail-meta">
+                {selectedTitle.rating !== null && <span className="detail-rating">★ {selectedTitle.rating.toFixed(1)}</span>}
+                <span>{selectedTitle.year || "Feature"}</span><i />
+                <span>{selectedTitle.mediaType === "tv" ? "TV SERIES" : selectedTitle.mediaType === "live" ? "LIVE" : "FEATURE FILM"}</span>
+                <i /><span>HD</span>
+              </div>
+              <p className="detail-overview">{selectedTitle.overview || "Discover the story, characters and world behind this title."}</p>
+              <div className="detail-actions">
+                <button className="cl-button cl-button-primary" type="button" onClick={() => void startPlayback(selectedTitle)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg> Play now
+                </button>
+                <button className={myList.some((item) => item.id === selectedTitle.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(selectedTitle)} aria-label="Toggle watchlist" title="Add to library">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === selectedTitle.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
+                </button>
+              </div>
+              <div className="detail-footnote"><span>ALFAMVIES</span><span>Details &amp; playback availability may vary by title</span></div>
+            </div>
+          </section>
+        </div>
+      )}
 
       {watching && (
         <div className="player-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
