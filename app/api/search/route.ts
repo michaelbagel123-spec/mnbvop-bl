@@ -32,7 +32,7 @@ function normalize(value: string): string {
 }
 
 function searchAliases(query: string): string[] {
-  const clean = query.trim().replace(/\\s+/g, " ").slice(0, 100);
+  const clean = query.trim().replace(/\s+/g, " ").slice(0, 100);
   if (!clean) return [];
 
   const variants = new Map<string, string>();
@@ -42,7 +42,7 @@ function searchAliases(query: string): string[] {
   };
 
   add(clean);
-  if (/^the\\s+/i.test(clean)) add(clean.replace(/^the\\s+/i, ""));
+  if (/^the\s+/i.test(clean)) add(clean.replace(/^the\s+/i, ""));
 
   const normalized = normalize(clean);
   if (!normalized.includes(" ")) {
