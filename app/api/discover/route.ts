@@ -114,7 +114,7 @@ export async function GET() {
     // Cinemeta supplies one general top list, not independent weekly/popular/rated feeds.
     // Split it into non-overlapping editorial shelves instead of repeating the same posters.
     const mixed = [...movies.slice(0, 6), ...series.slice(0, 6)];
-    const featuredItems = [...movies.slice(0, 3), ...series.slice(0, 3)];
+    const featuredItems = [...movies.slice(0, 2), ...series.slice(0, 2)];
     const shelves = [
       { id: "trending", title: "The Current Conversation", eyebrow: "A MIX OF FILMS & SERIES", items: mixed },
       { id: "movies", title: "Films to Put On", eyebrow: "THE FILM COLLECTION", items: movies.slice(6) },
