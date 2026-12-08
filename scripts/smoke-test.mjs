@@ -85,6 +85,17 @@ try {
   const allBody = await allSearch.json();
   assert.equal(allBody.category, "all", "All-catalogue search must echo the all category");
   assert.ok(Array.isArray(allBody.results), "All-catalogue search must return a results array");
+  const spiderMovies = allBody.results.filter((item) =>
+    item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
+  );
+  assert.ok(spiderMovies.length >= 3, "Spider-Man search must surface multiple films from the franchise");
+
+  const simpsonsSearch = await request("/api/search?q=Simpson&type=all", 25000);
+  assert.equal(simpsonsSearch.status, 200, "Simpson alias search must return HTTP 200");
+  const simpsonsBody = await simpsonsSearch.json();
+  assert.ok(simpsonsBody.results.some((item) =>
+    item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
+  ), "A singular Simpson search must find the animated TV series The Simpsons");
 
   const search = await request("/api/search?q=Cicada&type=movie", 25000);
   assert.equal(search.status, 200, "Search endpoint must return HTTP 200");
