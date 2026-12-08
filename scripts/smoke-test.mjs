@@ -42,10 +42,13 @@ try {
   const html = await home.text();
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
   assert.ok(html.includes('name="theme-color" content="#0b0d0b"'), "Browser theme color must match the new ALFAMVIES palette");
-  assert.ok(html.includes("alfa-nav"), "Homepage must render the editorial ALFAMVIES navigation");
-  assert.ok(html.includes("alfa-hero"), "Homepage must render the feature presentation hero");
-  assert.ok(html.includes("alfa-explore"), "Homepage must render the compact catalogue search surface");
-  assert.ok(html.includes("alfa-footer"), "Homepage must render the editorial footer");
+  assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
+  assert.ok(html.includes("cl-hero"), "Homepage must render the full-bleed carousel hero");
+  assert.ok(html.includes("cl-up-next"), "Homepage must render the Up next feature rail");
+  assert.ok(html.includes("Top 10 on ALFAMVIES"), "Homepage must render the ranked Top 10 section");
+  assert.ok(html.includes("cl-slider-controls"), "Homepage must render horizontal shelf controls");
+  assert.ok(html.includes("ALFAMVIES"), "Homepage must use ALFAMVIES branding");
+  assert.ok(!html.includes("CineLite"), "Homepage must not reuse the CineLite brand");
   for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
@@ -135,8 +138,8 @@ try {
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");
-  assert.ok(pageSource.includes('id="my-list"') && pageSource.includes("cinema-save-button"),
-    "My List must be reachable from navigation and saveable from the player");
+  assert.ok(pageSource.includes('id={shelf.id}') && pageSource.includes("cl-button-icon"),
+    "Library must be reachable by its shelf anchor and saveable from the hero and player");
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
@@ -186,7 +189,7 @@ try {
     "Commons adapter must require licence metadata and creator attribution");
 
   console.log("PASS homepage navigation across all entertainment categories");
-  console.log("PASS cinematic home redesign and persisted My List controls");
+  console.log("PASS CineLite-inspired homepage layout with ALFAMVIES branding and persisted library controls");
   console.log("PASS unified all-catalogue search across movies, series and anime");
   console.log("PASS separate credits page and clean homepage footer");
   console.log("PASS catalogue search and source reporting");
