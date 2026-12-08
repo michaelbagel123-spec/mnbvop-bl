@@ -60,6 +60,11 @@ try {
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
   const discovery = await discoveryResponse.json();
   assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
+  if (!discovery.configured) {
+    const fallbackIds = discovery.shelves.flatMap((shelf) => shelf.items.map((item) => item.id));
+    assert.equal(new Set(fallbackIds).size, fallbackIds.length,
+      "No-key discovery shelves must not repeat the same catalogue titles");
+  }
   assert.ok(!discovery.shelves.some((shelf) => shelf.id === "open-licensed"),
     "Homepage must not include the Openly licensed films & animation shelf");
   assert.ok(!discovery.shelves.some((shelf) => shelf.items?.some((item) => item.source === "commons")),
@@ -124,6 +129,8 @@ try {
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.ok(pageSource.includes("alfa-feature-rail") && pageSource.includes("alfa-source-note"),
+    "Homepage must render the featured rail and accurately label catalogue/playback availability");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");
