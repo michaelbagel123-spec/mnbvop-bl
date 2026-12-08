@@ -208,7 +208,6 @@ export default function Home() {
   const [searchError, setSearchError] = useState("");
   const [searchMessage, setSearchMessage] = useState("");
   const [searched, setSearched] = useState(false);
-  const [selectedTitle, setSelectedTitle] = useState<CatalogueItem | null>(null);
   const [watching, setWatching] = useState<CatalogueItem | null>(null);
   const [watchResult, setWatchResult] = useState<WatchResult | null>(null);
   const [watchLoading, setWatchLoading] = useState(false);
@@ -225,8 +224,10 @@ export default function Home() {
   const [streamlyReachability, setStreamlyReachability] = useState<Record<number, "checking" | "reachable" | "no-response">>({});
   const [streamlyIframeLoaded, setStreamlyIframeLoaded] = useState(false);
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
+  const [streamlyServerMenuOpen, setStreamlyServerMenuOpen] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const playerShellRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -282,12 +283,12 @@ export default function Home() {
   const activeStreamlyServer = streamlyServers.find((server) => server.id === streamlyServerId) || streamlyServers[0] || null;
 
   useEffect(() => {
-    if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || selectedTitle || searched) return;
+    if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || searched) return;
     const interval = window.setInterval(() => {
       setFeaturedIndex((current) => (current + 1) % discovery.featuredItems!.length);
     }, 7500);
     return () => window.clearInterval(interval);
-  }, [discovery?.featuredItems, watching, selectedTitle, searched]);
+  }, [discovery?.featuredItems, watching, searched]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -312,8 +313,8 @@ export default function Home() {
   const closeWatch = useCallback(() => {
     requestRef.current?.abort();
     requestRef.current = null;
-    setSelectedTitle(null);
     setWatching(null);
+    setStreamlyServerMenuOpen(false);
     setWatchResult(null);
     setWatchLoading(false);
     setPlayerError(false);
@@ -363,25 +364,16 @@ export default function Home() {
     }
   }
 
-  function openTitle(item: CatalogueItem) {
-    requestRef.current?.abort();
-    setSelectedTitle(item);
-    setWatching(null);
-    setWatchResult(null);
-    setWatchLoading(false);
-    setPlayerError(false);
-  }
-
-  async function startPlayback(item: CatalogueItem) {
+  async function openTitle(item: CatalogueItem) {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    setSelectedTitle(null);
     setWatching(item);
     setWatchResult(null);
     setWatchLoading(true);
     setPlayerError(false);
     setPlayerMuted(true);
+    setStreamlyServerMenuOpen(false);
 
     try {
       const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id), {
@@ -545,17 +537,27 @@ export default function Home() {
   }, [watchResult]);
 
   useEffect(() => {
-    if (!watching && !selectedTitle) return;
+    if (!watching) return;
     const handleKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") closeWatch();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [watching, selectedTitle, closeWatch]);
+  }, [watching, closeWatch]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void searchTitles(query);
+  }
+
+  function togglePlayerFullscreen() {
+    const shell = playerShellRef.current;
+    if (!shell) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void shell.requestFullscreen?.().catch(() => undefined);
+    }
   }
 
   function enableSound() {
@@ -648,7 +650,7 @@ export default function Home() {
                 <p className="cl-hero-description">{activeFeatured.overview}</p>
                 <div className="cl-hero-actions">
                   <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFeatured)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Play</span></button>
-                  <button className="cl-button cl-button-glass" type="button" onClick={() => openTitle(activeFeatured)}><span>Details</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10M7 17 17 7" /></svg></button>
+                  
                   <button className={myList.some((item) => item.id === activeFeatured.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFeatured)} aria-label="Toggle watchlist" title="Add to library">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFeatured.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
                   </button>
@@ -705,235 +707,159 @@ export default function Home() {
         <div><a href="/credits">Credits &amp; sources</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
       </footer>
 
-      {selectedTitle && !watching && (
-        <div className="detail-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
-          <section className="detail-window" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-            <div className="detail-art" style={selectedTitle.backdrop ? { backgroundImage: "url(" + selectedTitle.backdrop + ")" } : selectedTitle.poster ? { backgroundImage: "url(" + selectedTitle.poster + ")" } : undefined} />
-            <div className="detail-vignette" />
-            <button className="detail-close" type="button" onClick={closeWatch} aria-label="Close details">×</button>
-            <div className="detail-content">
-              <div className="detail-kicker"><span /> ALFAMVIES ORIGINAL DISCOVERY</div>
-              <h2 id="detail-title">{selectedTitle.title}</h2>
-              <div className="detail-meta">
-                {selectedTitle.rating !== null && <span className="detail-rating">★ {selectedTitle.rating.toFixed(1)}</span>}
-                <span>{selectedTitle.year || "Feature"}</span><i />
-                <span>{selectedTitle.mediaType === "tv" ? "TV SERIES" : selectedTitle.mediaType === "live" ? "LIVE" : "FEATURE FILM"}</span>
-                <i /><span>HD</span>
-              </div>
-              <p className="detail-overview">{selectedTitle.overview || "Discover the story, characters and world behind this title."}</p>
-              <div className="detail-actions">
-                <button className="cl-button cl-button-primary" type="button" onClick={() => void startPlayback(selectedTitle)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg> Play now
-                </button>
-                <button className={myList.some((item) => item.id === selectedTitle.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(selectedTitle)} aria-label="Toggle watchlist" title="Add to library">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === selectedTitle.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
-                </button>
-              </div>
-              <div className="detail-footnote"><span>ALFAMVIES</span><span>Details &amp; playback availability may vary by title</span></div>
-            </div>
-          </section>
-        </div>
-      )}
-
       {watching && (
-        <div className="player-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWatch(); }}>
-          <section className="player-window glass-surface" role="dialog" aria-modal="true" aria-labelledby="player-title">
-            <div className="player-topbar">
-              <div className="player-brand"><span className="player-brand-mark">A</span><strong>ALFAMVIES</strong><i /> NOW PLAYING</div>
-              <button className="player-close glass-control" type="button" onClick={closeWatch} aria-label="Close player">×</button>
-            </div>
-            <div className="player-titlebar">
-              <div><h2 id="player-title">{watching.title}</h2><p>{watching.year || "Selected title"} · {watching.mediaType === "tv" ? "Series" : "Movie"}</p></div>
-              <button className={myList.some((item) => item.id === watching.id) ? "cinema-save-button saved" : "cinema-save-button"} type="button" onClick={() => toggleMyList(watching)}>
-                {myList.some((item) => item.id === watching.id) ? "✓ In My List" : "+ My List"}
-              </button>
-              {(watchResult?.kind === "direct" || watchResult?.kind === "hls") && <span className="verified-badge"><i /> OPEN LICENCE</span>}
-              {watchResult?.kind === "streamly" && <span className="external-server-badge"><i /> MULTI-SERVER EMBED</span>}
-            </div>
+        <div className="watch-player-overlay">
+          <section ref={playerShellRef} className="watch-player-shell" role="dialog" aria-modal="true" aria-labelledby="watch-title">
+            <header className="watch-topbar">
+              <div className="watch-topbar-left">
+                <button className="watch-back" type="button" onClick={closeWatch} aria-label="Back to ALFAMVIES">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
+                  <span>Back</span>
+                </button>
+                <span className="watch-topbar-divider" />
+                <div className="watch-now-title">
+                  <strong id="watch-title">{watching.title}</strong>
+                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{watchResult?.kind === "streamly" && watchResult.mediaType === "tv" ? " · S" + String(streamlySeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
+                </div>
+              </div>
 
-            {watchLoading && <div className="player-loading"><div className="loading-ring" /><strong>CHECKING PLAYBACK</strong><span>Verifying the available source…</span></div>}
+              <div className="watch-topbar-actions">
+                {watchResult?.kind === "streamly" && watchResult.mediaType === "tv" && (
+                  <div className="watch-episode-picker" aria-label="Episode selection">
+                    <label>SEASON
+                      <input type="number" min="1" max="9999" value={streamlySeason} onChange={(event) => {
+                        setStreamlySeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
+                        setStreamlyIframeLoaded(false); setStreamlyIframeError(false);
+                      }} />
+                    </label>
+                    <label>EPISODE
+                      <input type="number" min="1" max="9999" value={streamlyEpisode} onChange={(event) => {
+                        setStreamlyEpisode(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
+                        setStreamlyIframeLoaded(false); setStreamlyIframeError(false);
+                      }} />
+                    </label>
+                    <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
+                      setStreamlyEpisode((current) => current + 1);
+                      setStreamlyIframeLoaded(false); setStreamlyIframeError(false);
+                    }}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7M3 5v14" /></svg>
+                    </button>
+                  </div>
+                )}
+                {watchResult?.kind === "streamly" && (
+                  <div className="watch-server-control">
+                    <button className="watch-icon-control watch-server-trigger" type="button" onClick={() => setStreamlyServerMenuOpen((open) => !open)} aria-expanded={streamlyServerMenuOpen}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
+                      <span>{activeStreamlyServer?.name || "Servers"}</span>
+                      <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+                    </button>
+                    {streamlyServerMenuOpen && (
+                      <div className="watch-server-menu" role="menu" aria-label="Choose a playback server">
+                        <div className="watch-menu-heading">PLAYBACK SOURCE</div>
+                        {streamlyServers.map((server) => {
+                          const selected = server.id === activeStreamlyServer?.id;
+                          const status = streamlyReachability[server.id] || "checking";
+                          return (
+                            <button className={selected ? "watch-server-option is-active" : "watch-server-option"} type="button" key={server.id} onClick={() => {
+                              selectStreamlyServer(server.id);
+                              setStreamlyServerMenuOpen(false);
+                            }} role="menuitemradio" aria-checked={selected}>
+                              <span className="watch-server-option-name">{server.name}{selected && <i>SELECTED</i>}</span>
+                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Responding" : "Not responding"}</small>
+                            </button>
+                          );
+                        })}
+                        <p>Server response does not guarantee that a title is available or playable.</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+                </button>
+                <button className="watch-icon-control watch-close" type="button" onClick={closeWatch} aria-label="Close player" title="Close">×</button>
+              </div>
+            </header>
 
-            {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && (
-              <div className="player-stage">
+            <div className="watch-canvas">
+              {watchLoading && (
+                <div className="watch-loading">
+                  <div className="watch-loading-ring" />
+                  <span>PREPARING YOUR STREAM</span>
+                </div>
+              )}
+
+              {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && (
                 <video
                   ref={videoRef}
-                  className="video-element"
+                  className="watch-video"
                   src={watchResult.kind === "direct" ? watchResult.film.videoUrl : undefined}
                   controls
                   playsInline
                   preload="auto"
                   autoPlay
                   muted={playerMuted}
-                  onError={() => {
-                    setPlayerError(true);
-                  }}
+                  onError={() => setPlayerError(true)}
                 />
-                {playerError && <div className="player-error" role="alert">Playback could not start from this source.</div>}
-                {playerMuted && !playerError && <button className="sound-toggle glass-control" type="button" onClick={enableSound}>Enable sound</button>}
-                <div className="source-caption">
-                  <span className="live-pulse" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "AUTHORISED PARTNER FEED" : "OPEN LICENCE"} · {watchResult.film.licenseName.toUpperCase()}
-                  {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">LICENCE DETAILS ↗</a>}
-                  {watchResult.film.attribution && <span>BY {watchResult.film.attribution}</span>}
-                  <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">{watchResult.film.licenseName.startsWith("Partner entitlement:") ? "SUPPLIER RECORD ↗" : "COMMONS SOURCE ↗"}</a>
-                </div>
-              </div>
-            )}
+              )}
 
-            {!watchLoading && watchResult?.kind === "vimeo" && (
-              <div className="player-stage">
-                <div className="embed-frame"><iframe src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1&muted=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
-                <div className="source-caption"><span className="live-pulse" /> CONNECTED PUBLIC VIMEO VIDEO</div>
-              </div>
-            )}
+              {!watchLoading && watchResult?.kind === "vimeo" && (
+                <iframe className="watch-iframe" src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1&muted=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+              )}
 
-            {!watchLoading && watchResult?.kind === "streamly" && (
-              <div className="streamly-player-wrap">
-                {watchResult.mediaType === "tv" && (
-                  <div className="streamly-episode-controls glass-control">
-                    <div className="episode-counter">
-                      <span>EPISODE</span>
-                      <strong>S{String(streamlySeason).padStart(2, "0")} · E{String(streamlyEpisode).padStart(2, "0")}</strong>
-                    </div>
-                    <label>Season
-                      <input
-                        type="number"
-                        min="1"
-                        max="9999"
-                        value={streamlySeason}
-                        onChange={(event) => {
-                          setStreamlySeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
-                          setStreamlyIframeLoaded(false);
-                          setStreamlyIframeError(false);
-                        }}
-                      />
-                    </label>
-                    <label>Episode
-                      <input
-                        type="number"
-                        min="1"
-                        max="9999"
-                        value={streamlyEpisode}
-                        onChange={(event) => {
-                          setStreamlyEpisode(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
-                          setStreamlyIframeLoaded(false);
-                          setStreamlyIframeError(false);
-                        }}
-                      />
-                    </label>
-                    <div className="episode-stepper">
-                      <button type="button" disabled={streamlyEpisode <= 1} onClick={() => {
-                        setStreamlyEpisode((current) => Math.max(1, current - 1));
-                        setStreamlyIframeLoaded(false);
-                        setStreamlyIframeError(false);
-                      }}>‹ Previous</button>
-                      <button type="button" onClick={() => {
-                        setStreamlyEpisode((current) => current + 1);
-                        setStreamlyIframeLoaded(false);
-                        setStreamlyIframeError(false);
-                      }}>Next ›</button>
-                    </div>
-                  </div>
-                )}
+              {!watchLoading && watchResult?.kind === "streamly" && activeStreamlyServer && (
+                <iframe
+                  key={activeStreamlyServer.url}
+                  className="watch-iframe"
+                  src={activeStreamlyServer.url}
+                  title={watching.title + " — " + activeStreamlyServer.name}
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                  onLoad={() => { setStreamlyIframeLoaded(true); setStreamlyIframeError(false); }}
+                  onError={handleStreamlyFrameError}
+                />
+              )}
 
-                {activeStreamlyServer ? (
-                  <div className="player-stage streamly-stage">
-                    <div className="streamly-embed-frame">
-                      <iframe
-                        key={activeStreamlyServer.url}
-                        src={activeStreamlyServer.url}
-                        title={watching.title + " — " + activeStreamlyServer.name}
-                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        allowFullScreen
-                        onLoad={() => {
-                          setStreamlyIframeLoaded(true);
-                          setStreamlyIframeError(false);
-                        }}
-                        onError={handleStreamlyFrameError}
-                      />
-                    </div>
-                    {streamlyIframeError && (
-                      <div className="player-error" role="alert">
-                        This server did not load. ALFAMVIES tried the next responding server where possible.
-                      </div>
-                    )}
-                    <div className="source-caption">
-                      <span className="live-pulse" />
-                      EXTERNAL EMBED · {activeStreamlyServer.name.toUpperCase()}
-                      <span>{streamlyIframeLoaded ? "FRAME LOADED" : "CONNECTING…"}</span>
-                      <a href={activeStreamlyServer.url} target="_blank" rel="noreferrer">OPEN SERVER ↗</a>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="unavailable-stage"><h3>No external server could be built for this title.</h3></div>
-                )}
-
-                <div className="streamly-server-panel">
-                  <div className="streamly-server-heading">
-                    <div><span className="shelf-eyebrow">MULTI-SERVER PLAYER</span><h3>Choose a server</h3></div>
-                    <button className="streamly-next-server" type="button" onClick={goToNextStreamlyServer}>Next server ↗</button>
-                  </div>
-                  <div className="streamly-server-grid">
-                    {streamlyServers.map((server) => {
-                      const selected = server.id === activeStreamlyServer?.id;
-                      const status = streamlyReachability[server.id] || "checking";
-                      return (
-                        <button
-                          className={selected ? "streamly-server-button is-selected" : "streamly-server-button"}
-                          type="button"
-                          key={server.id}
-                          onClick={() => selectStreamlyServer(server.id)}
-                          aria-pressed={selected}
-                        >
-                          <span className="streamly-server-name"><b>{server.name}</b>{selected && <i>SELECTED</i>}</span>
-                          <span className={"streamly-server-status " + status}>
-                            {status === "checking" ? "CHECKING" : status === "reachable" ? "HOST RESPONDS" : "NO RESPONSE"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="streamly-server-note">{watchResult.message} A responding host does not confirm that the selected title exists there or that playback will succeed.</p>
-                  {watchResult.providerPage && <a className="official-link streamly-official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">CHECK OFFICIAL STREAMING OPTIONS <span>↗</span></a>}
-                  {watchResult.providers.length > 0 && (
-                    <div className="provider-chips">
-                      {watchResult.providers.map((provider) => <span className="provider-chip" key={provider.id + provider.type}>
-                        {provider.logo && <img src={provider.logo} alt="" />}
-                        <b>{provider.name}</b><small>{provider.type}</small>
-                      </span>)}
-                    </div>
+              {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
+                <div className="watch-unavailable">
+                  <div className="watch-unavailable-mark">A</div>
+                  <h2>{watchResult?.kind === "providers" ? "No in-player source available" : watchResult?.kind === "alternative" ? "This title is not playable right now" : "Preparing stream"}</h2>
+                  <p>{watchResult?.message || "ALFAMVIES could not verify a playable source for this title."}</p>
+                  {watchResult?.kind === "providers" && watchResult.providers.length > 0 && (
+                    <div className="watch-provider-list">{watchResult.providers.map((provider) => <span key={provider.id + provider.type}>{provider.name}</span>)}</div>
                   )}
+                  {watchResult?.kind === "providers" && watchResult.providerPage && <a href={watchResult.providerPage} target="_blank" rel="noreferrer">Find official streaming options ↗</a>}
                 </div>
-              </div>
-            )}
+              )}
 
-            {!watchLoading && watchResult?.kind === "providers" && (
-              <div className="unavailable-stage">
-                <div className="unavailable-symbol">▧</div>
-                <h3>This title is in the catalogue, but not playable inside ALFAMVIES</h3>
-                <p>{watchResult.message}</p>
-                {watchResult.providers.length > 0 && <div className="provider-chips">
-                  {watchResult.providers.map((provider) => <span className="provider-chip" key={provider.id + provider.type}>
-                    {provider.logo && <img src={provider.logo} alt="" />}
-                    <b>{provider.name}</b><small>{provider.type}</small>
-                  </span>)}
-                </div>}
-                {watchResult.providerPage && <a className="official-link" href={watchResult.providerPage} target="_blank" rel="noreferrer">FIND WHERE TO STREAM <span>↗</span></a>}
-              </div>
-            )}
+              {!watchLoading && watchResult?.kind === "streamly" && !activeStreamlyServer && (
+                <div className="watch-unavailable"><h2>No playback source found</h2><p>No server could be prepared for this title.</p></div>
+              )}
 
-            {!watchLoading && watchResult?.kind === "alternative" && (
-              <div className="unavailable-stage">
-                <div className="unavailable-symbol">⌕</div>
-                <h3>No verified in-player stream is connected</h3>
-                <p>{watchResult.message || "This title has no authorised playback source in ALFAMVIES yet."}</p>
-              </div>
-            )}
+              {playerError && <div className="watch-playback-error" role="alert">This stream could not start. Try another source from the server menu.</div>}
+              {streamlyIframeError && <div className="watch-playback-error" role="alert">This source did not load. Choose another server.</div>}
 
-            {!watchLoading && !watchResult && <div className="player-loading"><div className="loading-ring" /><strong>LOADING</strong></div>}
+              {watchResult?.kind === "direct" || watchResult?.kind === "hls" ? (
+                <div className="watch-source-credit">
+                  <span className="watch-live-dot" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "AUTHORISED PARTNER FEED" : "OPEN-LICENCE VIDEO"}
+                  {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">Licence</a>}
+                  {watchResult.film.pageUrl && <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Source ↗</a>}
+                </div>
+              ) : watchResult?.kind === "streamly" && (
+                <div className="watch-source-credit">
+                  <span className="watch-live-dot" /> EXTERNAL PLAYER · {activeStreamlyServer?.name || "CONNECTING"}
+                  {activeStreamlyServer && <a href={activeStreamlyServer.url} target="_blank" rel="noreferrer">Open source ↗</a>}
+                </div>
+              )}
+              {playerMuted && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && !playerError && (
+                <button className="watch-unmute" type="button" onClick={enableSound}>Enable sound</button>
+              )}
+            </div>
           </section>
         </div>
       )}
+
     </main>
   );
 }
