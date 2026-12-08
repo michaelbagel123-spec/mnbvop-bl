@@ -182,6 +182,10 @@ try {
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
+  assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
+    pageSource.includes("const target = mediaElement || shell") &&
+    pageSource.includes("void target.requestFullscreen()"),
+    "Fullscreen must target the actual video or embedded player before falling back to the shell");
   assert.ok(!pageSource.includes("EXTERNAL PLAYER ·") && !pageSource.includes("Open source ↗"),
     "The full-screen player must not show the external-player attribution strip");
 
