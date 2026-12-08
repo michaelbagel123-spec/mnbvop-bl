@@ -538,6 +538,13 @@ export default function Home() {
 
   useEffect(() => {
     if (!watching) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [watching]);
+
+  useEffect(() => {
+    if (!watching) return;
     const handleKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") closeWatch();
     };
