@@ -84,6 +84,19 @@ function categoryLabel(category: Category) {
   return categoryLabels.find((item) => item.id === category)?.label || "Movies";
 }
 
+function normalizeSearchTerm(value: string): string {
+  return value.toLocaleLowerCase().normalize("NFKD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+type SearchCacheEntry = {
+  items: CatalogueItem[];
+  message: string;
+  cachedAt: number;
+};
+
 function TitleCard({
   item,
   rank,
@@ -226,6 +239,7 @@ export default function Home() {
   const [streamlyServerMenuOpen, setStreamlyServerMenuOpen] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
   const playerShellRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -292,7 +306,7 @@ export default function Home() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/discover", { cache: "no-store", signal: controller.signal })
+    fetch("/api/discover", { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Catalogue discovery could not be loaded.");
         return await response.json() as DiscoveryResponse;
@@ -340,20 +354,36 @@ export default function Home() {
     setCategory(selectedCategory);
     setSearchOpen(false);
     setSearched(true);
-    setSearchLoading(true);
     setSearchError("");
+    const cacheKey = selectedCategory + "|" + normalizeSearchTerm(value);
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < 90_000) {
+      setSearchItems(cached.items);
+      setSearchMessage(cached.message);
+      setSearchLoading(false);
+      return;
+    }
+    setSearchLoading(true);
     setSearchMessage("");
 
     try {
       const response = await fetch(
         "/api/search?q=" + encodeURIComponent(value) + "&type=" + selectedCategory,
-        { cache: "no-store", signal: controller.signal }
+        { signal: controller.signal }
       );
       if (!response.ok) throw new Error("Search request failed.");
       const data = await response.json() as { results?: CatalogueItem[]; message?: string };
       if (!controller.signal.aborted) {
-        setSearchItems(Array.isArray(data.results) ? data.results : []);
-        setSearchMessage(data.message || "");
+        const items = Array.isArray(data.results) ? data.results : [];
+        const message = data.message || "";
+        setSearchItems(items);
+        setSearchMessage(message);
+        searchCacheRef.current.set(cacheKey, { items, message, cachedAt: Date.now() });
+        while (searchCacheRef.current.size > 30) {
+          const oldestKey = searchCacheRef.current.keys().next().value;
+          if (!oldestKey) break;
+          searchCacheRef.current.delete(oldestKey);
+        }
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
