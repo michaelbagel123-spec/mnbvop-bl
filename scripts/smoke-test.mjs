@@ -171,9 +171,14 @@ try {
     "Streamly adapter must use the source's external embed endpoints");
   assert.ok(watchSource.includes("buildStreamlyServers") && watchSource.includes('kind: "streamly"'),
     "Watch API must return the generated multi-server list when it has a TMDB ID");
-  assert.ok(pageSource.includes("streamly-server-grid") && pageSource.includes("streamly-episode-controls") &&
-    pageSource.includes("goToNextStreamlyServer"),
-    "Player UI must expose server selection, TV episode controls and server switching");
+  assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
+    pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
+    "Playback must use the edge-to-edge cinematic player with compact overlay controls");
+  assert.ok(pageSource.includes("async function openTitle") && !pageSource.includes("selectedTitle") &&
+    !pageSource.includes("startPlayback"),
+    "Selecting a title must open the player directly without an intermediate detail screen");
+  assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
+    "The full-screen player must preserve series episode and playback server selection");
 
   assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
