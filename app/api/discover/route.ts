@@ -111,16 +111,25 @@ export async function GET() {
     const series = cinemetaSeries
       .map((item) => mapCinemetaItem(item, "series"))
       .filter((item): item is ShelfItem => Boolean(item));
-    // Cinemeta supplies one general top list, not independent weekly/popular/rated feeds.
-    // Split it into non-overlapping editorial shelves instead of repeating the same posters.
-    const anime = trendingAnime.map(mapAniListItem);
-    const mixed = [...movies.slice(0, 6), ...series.slice(0, 6)];
-    const featuredItems = [...movies.slice(0, 2), ...series.slice(0, 2)];
+    const allMetadata = [...cinemetaMovies, ...cinemetaSeries];
+    const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
+    const topTen = [...movies.slice(0, 5), ...series.slice(0, 5)];
+    const topRated = [...topMovies, ...topSeries].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20);
+    const genreMatches = (pattern: RegExp) => allMetadata
+      .filter((item) => item.genres?.some((value) => pattern.test(value)))
+      .map((item) => mapCinemetaItem(item, item.type === "series" ? "series" : "movie"))
+      .filter((item): item is ShelfItem => Boolean(item));
+    const sciFi = genreMatches(/science fiction|sci[- ]?fi|fantasy/i);
+    const action = genreMatches(/action|adventure/i);
+    const featuredItems = [...movies.slice(0, 5), ...series.slice(0, 3)];
     const shelves = [
-      { id: "trending", title: "The Current Conversation", eyebrow: "A MIX OF FILMS & SERIES", items: mixed },
-      { id: "movies", title: "Films to Put On", eyebrow: "THE FILM COLLECTION", items: movies.slice(6) },
-      { id: "series", title: "Series to Get Lost In", eyebrow: "YOUR NEXT LONG WATCH", items: series.slice(6) },
-      { id: "anime", title: "Anime Radar", eyebrow: "TRENDING FROM ANILIST", items: anime }
+      { id: "top10", title: "Top 10 on ALFAMVIES", eyebrow: "The most watched titles right now", description: "The most watched titles right now", items: topTen },
+      { id: "current-tv", title: "Current & upcoming TV shows", eyebrow: "New episodes and premieres on the way", description: "New episodes and premieres on the way", items: series },
+      { id: "trending", title: "Trending This Week", eyebrow: "What everyone is watching this week", description: "What everyone is watching this week", items: mixed },
+      { id: "top-rated", title: "Top Rated Masterpieces", eyebrow: "Critically acclaimed cinema and all-time favorites", description: "Critically acclaimed cinema and all-time favorites", items: topRated },
+      { id: "sci-fi", title: "Sci-Fi & Future Universes", eyebrow: "Space odysseys, dystopian futures, and reality bends", description: "Space odysseys, dystopian futures, and reality bends", items: sciFi },
+      { id: "action", title: "High-Octane Action", eyebrow: "Big set pieces, high stakes, and relentless momentum", description: "Big set pieces, high stakes, and relentless momentum", items: action },
+      { id: "anime", title: "Animated Worlds", eyebrow: "Anime discovery, new seasons and fan favorites", description: "Anime discovery, new seasons and fan favorites", items: anime }
     ].filter((shelf) => shelf.items.length > 0);
 
     return NextResponse.json({
@@ -191,30 +200,26 @@ export async function GET() {
   const topSeriesItems = mapList(topSeries?.results, "tv", 20);
   const airingTodayItems = mapList(airingToday?.results, "tv", 20);
   const onTheAirItems = mapList(onTheAir?.results, "tv", 20);
-
   const topRatedMovies = mapList(topMovies?.results, "movie", 20);
+  const topTen = [...trendingItems, ...trendingTodayItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 10);
+  const currentTv = [...airingTodayItems, ...onTheAirItems, ...topSeriesItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 20);
+  const topRated = [...topRatedMovies, ...topSeriesItems].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20);
+  const sciFi = [...trendingItems, ...topRatedMovies, ...topSeriesItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 20);
+  const action = [...inTheaters, ...trendingItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 20);
   const shelves = [
-    { id: "trending", title: "Trending This Week", eyebrow: "THE TITLES EVERYONE IS TALKING ABOUT", items: trendingItems },
-    { id: "trending-today", title: "Trending Today", eyebrow: "POPULAR RIGHT NOW", items: trendingTodayItems },
-    { id: "movies", title: "Popular Movies", eyebrow: "MOVIES WORTH YOUR TIME", items: mapList(popularMovies?.results, "movie") },
-    { id: "series", title: "Popular TV Shows", eyebrow: "YOUR NEXT BINGE STARTS HERE", items: mapList(popularSeries?.results, "tv") },
-    { id: "top10", title: "Top 10 in Cinema", eyebrow: "POPULARITY, RANKED", items: mapList(popularMovies?.results, "movie", 10) },
-    { id: "top-movies", title: "Top Rated Movies", eyebrow: "THE HIGHEST-RATED FILMS", items: topRatedMovies },
-    { id: "top-series", title: "Top Rated TV Shows", eyebrow: "SERIES WITH THE BEST RATINGS", items: topSeriesItems },
-    { id: "new-releases", title: "In Theaters", eyebrow: "NOW PLAYING NEAR YOU", items: inTheaters },
-    { id: "coming-soon", title: "Coming Soon", eyebrow: "UP NEXT ON THE BIG SCREEN", items: comingSoon },
-    { id: "anime", title: "Trending Anime", eyebrow: "ANIME DISCOVERY POWERED BY ANILIST", items: anilistAnimeItems.length ? anilistAnimeItems : tmdbAnimeItems },
-    { id: "airing-today", title: "Airing Today", eyebrow: "NEW EPISODES AND PREMIERES", items: airingTodayItems },
-    { id: "on-the-air", title: "On The Air", eyebrow: "CURRENTLY BROADCASTING", items: onTheAirItems },
-    { id: "cartoons", title: "Animation & Cartoons", eyebrow: "ANIMATION FOR EVERY MOOD", items: mapList(cartoons?.results, "movie") },
-    { id: "documentaries", title: "Documentaries", eyebrow: "REAL STORIES. BIG IDEAS.", items: mapList(documentaries?.results, "movie") }
+    { id: "top10", title: "Top 10 on ALFAMVIES", eyebrow: "The most watched titles right now", description: "The most watched titles right now", items: topTen },
+    { id: "current-tv", title: "Current & upcoming TV shows", eyebrow: "New episodes and premieres on the way", description: "New episodes and premieres on the way", items: currentTv },
+    { id: "trending", title: "Trending This Week", eyebrow: "What everyone is watching this week", description: "What everyone is watching this week", items: trendingItems },
+    { id: "top-rated", title: "Top Rated Masterpieces", eyebrow: "Critically acclaimed cinema and all-time favorites", description: "Critically acclaimed cinema and all-time favorites", items: topRated },
+    { id: "sci-fi", title: "Sci-Fi & Future Universes", eyebrow: "Space odysseys, dystopian futures, and reality bends", description: "Space odysseys, dystopian futures, and reality bends", items: sciFi },
+    { id: "action", title: "High-Octane Action", eyebrow: "Big set pieces, high stakes, and relentless momentum", description: "Big set pieces, high stakes, and relentless momentum", items: action },
+    { id: "anime", title: "Animated Worlds", eyebrow: "Anime discovery, new seasons and fan favorites", description: "Anime discovery, new seasons and fan favorites", items: anilistAnimeItems.length ? anilistAnimeItems : tmdbAnimeItems }
   ].filter((shelf) => shelf.items.length > 0);
-
-  const featuredItems = trendingItems.slice(0, 6);
+  const featuredItems = trendingItems.length ? trendingItems.slice(0, 8) : [...inTheaters.slice(0, 5), ...topSeriesItems.slice(0, 3)];
   return NextResponse.json({
     region,
     configured: tmdbConfigured(),
-    featured: featuredItems[0] || inTheaters[0] || mapList(popularMovies?.results, "movie", 1)[0] || null,
+    featured: featuredItems[0] || comingSoon[0] || null,
     featuredItems,
     shelves
   }, {
