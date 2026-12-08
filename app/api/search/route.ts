@@ -31,13 +31,61 @@ function normalize(value: string): string {
     .trim();
 }
 
-function relevanceRank(title: string, query: string): number {
+function searchAliases(query: string): string[] {
+  const clean = query.trim().replace(/\\s+/g, " ").slice(0, 100);
+  if (!clean) return [];
+
+  const variants = new Map<string, string>();
+  const add = (value: string) => {
+    const normalized = normalize(value);
+    if (normalized && !variants.has(normalized)) variants.set(normalized, value);
+  };
+
+  add(clean);
+  if (/^the\\s+/i.test(clean)) add(clean.replace(/^the\\s+/i, ""));
+
+  const normalized = normalize(clean);
+  if (!normalized.includes(" ")) {
+    // Common singular/plural searches should still find a series whose official
+    // title uses "The" and a plural form (for example, Simpson -> The Simpsons).
+    if (normalized.length >= 4 && !normalized.endsWith("s")) {
+      const plural = normalized + "s";
+      add(plural);
+      add("The " + plural);
+    } else if (
+      normalized.length >= 5 &&
+      normalized.endsWith("s") &&
+      !normalized.endsWith("ss") &&
+      !normalized.endsWith("ies") &&
+      !["news", "series", "sports", "status"].includes(normalized)
+    ) {
+      add("The " + normalized);
+    }
+  }
+
+  return [...variants.values()].slice(0, 3);
+}
+
+function relevanceRank(title: string, queries: string[]): number {
   const normalizedTitle = normalize(title);
-  const normalizedQuery = normalize(query);
-  if (normalizedTitle === normalizedQuery) return 0;
-  if (normalizedTitle.startsWith(normalizedQuery)) return 1;
-  if (normalizedTitle.includes(normalizedQuery)) return 2;
-  return 3;
+  let bestRank = 4;
+  for (const query of queries) {
+    const normalizedQuery = normalize(query);
+    if (!normalizedQuery) continue;
+    if (normalizedTitle === normalizedQuery) return 0;
+    if (
+      normalizedTitle.startsWith(normalizedQuery + " ") ||
+      normalizedTitle.startsWith(normalizedQuery + ":") ||
+      normalizedTitle.includes(" " + normalizedQuery + " ") ||
+      normalizedTitle.endsWith(" " + normalizedQuery) ||
+      normalizedTitle.includes(" " + normalizedQuery + ":")
+    ) {
+      bestRank = Math.min(bestRank, 1);
+    } else if (normalizedTitle.includes(normalizedQuery)) {
+      bestRank = Math.min(bestRank, 3);
+    }
+  }
+  return bestRank;
 }
 
 function isJapanese(item: SearchItem | CinemetaMovie): boolean {
@@ -150,22 +198,29 @@ export async function GET(request: NextRequest) {
   const playableCategories: Array<Exclude<Category, "all">> = category === "all"
     ? ["movie", "series", "anime", "cartoon", "documentary"]
     : [category];
-  const [tmdb, cinemetaMovies, cinemetaSeries, playableSourceGroups, anilistItems] = await Promise.all([
-    ["live-tv", "sports"].includes(category) ? Promise.resolve(null) : tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
-      query,
-      include_adult: "false",
-      language: "en-US",
-      region: regionCode(),
-      page: "1"
-    }),
+  const queryVariants = searchAliases(query);
+  const [tmdbGroups, cinemetaMovies, cinemetaSeriesGroups, playableSourceGroups, anilistItems] = await Promise.all([
+    ["live-tv", "sports"].includes(category)
+      ? Promise.resolve([])
+      : Promise.all(queryVariants.map((term) => tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
+          query: term,
+          include_adult: "false",
+          language: "en-US",
+          region: regionCode(),
+          page: "1"
+        }))),
     needsMovies ? searchCinemeta("movie", query, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
-    needsSeries ? searchCinemeta("series", query, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
+    needsSeries
+      ? Promise.all(queryVariants.map((term) => searchCinemeta("series", term, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined)))
+      : Promise.resolve([]),
     Promise.all(playableCategories.map((playableCategory) => searchPlayableCatalogue(query, playableCategory, category === "all" ? 5 : 8))),
     needsAnime ? searchAniListAnime(query, 20) : Promise.resolve([])
   ]);
   const playableSources = playableSourceGroups.flat();
+  const tmdbResults = tmdbGroups.flatMap((group) => group?.results || []);
+  const cinemetaSeries = cinemetaSeriesGroups.flat();
 
-  const tmdbItems = (tmdb?.results || [])
+  const tmdbItems = tmdbResults
     .filter((item) => category === "all"
       ? item.media_type === "movie" || item.media_type === "tv"
       : category === "movie" || category === "series" || includeInCategory(item, category))
@@ -227,7 +282,7 @@ export async function GET(request: NextRequest) {
   }));
 
   const results = deduplicate([...streamingItems, ...tmdbItems, ...cinemetaItems, ...anilistCatalogueItems])
-    .sort((a, b) => relevanceRank(a.title, query) - relevanceRank(b.title, query))
+    .sort((a, b) => relevanceRank(a.title, queryVariants) - relevanceRank(b.title, queryVariants))
     .slice(0, category === "all" ? 60 : 30);
 
   return NextResponse.json({
@@ -235,7 +290,7 @@ export async function GET(request: NextRequest) {
     category,
     configured: tmdbConfigured(),
     catalogueSources: [
-      ...(tmdb?.results?.length ? ["tmdb"] : []),
+      ...(tmdbResults.length ? ["tmdb"] : []),
       ...(cinemetaMovies.length ? ["cinemeta-movies"] : []),
       ...(cinemetaSeries.length ? ["cinemeta-series"] : []),
       ...(playableSources.some((item) => item.providerId === "wikimedia-commons") ? ["wikimedia-commons"] : []),
@@ -249,6 +304,6 @@ export async function GET(request: NextRequest) {
       ? { message: "No authorised partner-feed entries matched this search in region " + regionCode() + "." }
       : {})
   }, {
-    headers: { "Cache-Control": "no-store" }
+    headers: { "Cache-Control": "public, s-maxage=90, stale-while-revalidate=300" }
   });
 }
