@@ -544,8 +544,9 @@ export default function Home() {
         !event.ctrlKey &&
         !event.metaKey
       ) {
-        const target = event.target as HTMLElement | null;
-        const editing = target?.closest("input, textarea, select, [contenteditable='true']");
+        const target = event.target;
+        const editing = target instanceof HTMLElement &&
+          target.closest("input, textarea, select, [contenteditable='true']");
         if (!editing) {
           event.preventDefault();
           togglePlayerFullscreen();
