@@ -48,7 +48,7 @@ export async function tmdbRequest<T>(
   try {
     const response = await fetch(url, {
       headers,
-      cache: "no-store",
+      cache: "force-cache",
       next: { revalidate: 1800 },
       signal: AbortSignal.timeout(8000)
     });
