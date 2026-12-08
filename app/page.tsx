@@ -222,7 +222,6 @@ export default function Home() {
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
   const [streamlyReachability, setStreamlyReachability] = useState<Record<number, "checking" | "reachable" | "no-response">>({});
-  const [streamlyIframeLoaded, setStreamlyIframeLoaded] = useState(false);
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
   const [streamlyServerMenuOpen, setStreamlyServerMenuOpen] = useState(false);
 
@@ -400,7 +399,7 @@ export default function Home() {
     setStreamlyServerId(watchResult.servers[0]?.id || 1);
     setStreamlySeason(1);
     setStreamlyEpisode(1);
-    setStreamlyIframeLoaded(false);
+    
     setStreamlyIframeError(false);
     setStreamlyReachability(Object.fromEntries(watchResult.servers.map((server) => [server.id, "checking" as const])));
 
@@ -442,15 +441,6 @@ export default function Home() {
     setStreamlyServerId(serverId);
     setStreamlyIframeLoaded(false);
     setStreamlyIframeError(false);
-  }
-
-  function goToNextStreamlyServer() {
-    if (!streamlyServers.length) return;
-    const responding = streamlyServers.filter((server) => streamlyReachability[server.id] !== "no-response");
-    const choices = responding.length ? responding : streamlyServers;
-    const currentIndex = choices.findIndex((server) => server.id === activeStreamlyServer?.id);
-    const next = choices[(currentIndex + 1 + choices.length) % choices.length];
-    if (next) selectStreamlyServer(next.id);
   }
 
   function handleStreamlyFrameError() {
@@ -736,7 +726,7 @@ export default function Home() {
                     <label>SEASON
                       <input type="number" min="1" max="9999" value={streamlySeason} onChange={(event) => {
                         setStreamlySeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
-                        setStreamlyIframeLoaded(false); setStreamlyIframeError(false);
+                        setStreamlyIframeError(false);
                       }} />
                     </label>
                     <label>EPISODE
@@ -823,7 +813,7 @@ export default function Home() {
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
-                  onLoad={() => { setStreamlyIframeLoaded(true); setStreamlyIframeError(false); }}
+                  onLoad={() => { setStreamlyIframeError(false); }}
                   onError={handleStreamlyFrameError}
                 />
               )}
