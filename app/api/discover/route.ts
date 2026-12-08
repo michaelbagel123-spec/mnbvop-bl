@@ -112,9 +112,18 @@ export async function GET() {
       .map((item) => mapCinemetaItem(item, "series"))
       .filter((item): item is ShelfItem => Boolean(item));
     const allMetadata = [...cinemetaMovies, ...cinemetaSeries];
+    const topRatedMovies = cinemetaMovies
+      .filter((item) => Number.isFinite(Number(item.imdbRating)) && Number(item.imdbRating) > 0)
+      .map((item) => mapCinemetaItem(item, "movie"))
+      .filter((item): item is ShelfItem => Boolean(item));
+    const topRatedSeries = cinemetaSeries
+      .filter((item) => Number.isFinite(Number(item.imdbRating)) && Number(item.imdbRating) > 0)
+      .map((item) => mapCinemetaItem(item, "series"))
+      .filter((item): item is ShelfItem => Boolean(item));
+    const anime = trendingAnime.map(mapAniListItem);
     const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
     const topTen = [...movies.slice(0, 5), ...series.slice(0, 5)];
-    const topRated = [...topMovies, ...topSeries].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20);
+    const topRated = [...topRatedMovies, ...topRatedSeries].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20);
     const genreMatches = (pattern: RegExp) => allMetadata
       .filter((item) => item.genres?.some((value) => pattern.test(value)))
       .map((item) => mapCinemetaItem(item, item.type === "series" ? "series" : "movie"))
