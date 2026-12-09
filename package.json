@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "bash scripts/launch-local.sh dev",
-    "build": "next build",
+    "build": "npm run test:all-preferences && next build",
     "start": "bash scripts/launch-local.sh start",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke-test.mjs",
