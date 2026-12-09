@@ -578,10 +578,12 @@ export default function Home() {
   function selectAudioTrack(trackId: number) {
     const hls = hlsRef.current;
     const selected = audioTracks.find((track) => track.id === trackId);
-    if (!hls || !selected) return;
+    const hlsTrack = hls?.allAudioTracks.find((track) => track.id === trackId);
+    if (!hls || !selected || !hlsTrack) return;
 
-    hls.audioTrack = trackId;
-    setActiveAudioTrack(trackId);
+    // HLS.js 1.7.5 schedules this switch at a safe boundary by default and
+    // can select a matching audio group on another quality level when needed.
+    hls.setAudioOption(hlsTrack);
     setAudioMenuOpen(false);
     try {
       window.localStorage.setItem(
@@ -663,7 +665,9 @@ export default function Home() {
 
       const syncAudioTracks = () => {
         if (!active || !hls) return;
-        const availableTracks = hls.audioTracks;
+        // Include every audio rendition advertised across all HLS media groups,
+        // not only the group attached to the current quality level.
+        const availableTracks = hls.allAudioTracks;
         const options = buildAudioTrackOptions(availableTracks);
         setAudioTracks(options);
 
@@ -672,11 +676,13 @@ export default function Home() {
           const preferredTrack = availableTracks.find((track) =>
             matchesAudioTrackPreference(track, preferredLanguage)
           );
-          if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
-            hls.audioTrack = preferredTrack.id;
+          const currentTrack = hls.audioTracks[hls.audioTrack];
+          if (preferredTrack && currentTrack?.id !== preferredTrack.id) {
+            hls.setAudioOption(preferredTrack);
           }
         }
-        setActiveAudioTrack(hls.audioTrack);
+        const currentTrack = hls.audioTracks[hls.audioTrack];
+        setActiveAudioTrack(currentTrack?.id ?? -1);
       };
 
       hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
