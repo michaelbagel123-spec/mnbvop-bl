@@ -40,7 +40,15 @@ try {
   const home = await request("/");
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
+  const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
+  assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
+  assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
+  assert.ok(html.includes("cl-hero"), "Homepage must render the full-bleed carousel hero");
+  assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
+  assert.ok(pageSource.includes("cl-topten-card") && pageSource.includes("cl-slider-controls"), "Homepage must include the ranked poster treatment and horizontal shelf controls");
+  assert.ok(html.includes("ALFAMVIES"), "Homepage must use ALFAMVIES branding");
+  assert.ok(!html.includes("CineLite"), "Homepage must not reuse the CineLite brand");
   for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
@@ -56,6 +64,15 @@ try {
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
   const discovery = await discoveryResponse.json();
   assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
+  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "Top 10 on ALFAMVIES"),
+    "Discovery must supply the branded Top 10 shelf");
+  if (!discovery.configured) {
+    for (const shelf of discovery.shelves) {
+      const rowIds = shelf.items.map((item) => item.id);
+      assert.equal(new Set(rowIds).size, rowIds.length,
+        "A discovery shelf must not repeat titles within the same row: " + shelf.id);
+    }
+  }
   assert.ok(!discovery.shelves.some((shelf) => shelf.id === "open-licensed"),
     "Homepage must not include the Openly licensed films & animation shelf");
   assert.ok(!discovery.shelves.some((shelf) => shelf.items?.some((item) => item.source === "commons")),
@@ -68,6 +85,17 @@ try {
   const allBody = await allSearch.json();
   assert.equal(allBody.category, "all", "All-catalogue search must echo the all category");
   assert.ok(Array.isArray(allBody.results), "All-catalogue search must return a results array");
+  const spiderMovies = allBody.results.filter((item) =>
+    item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
+  );
+  assert.ok(spiderMovies.length >= 3, "Spider-Man search must surface multiple films from the franchise");
+
+  const simpsonsSearch = await request("/api/search?q=Simpson&type=all", 25000);
+  assert.equal(simpsonsSearch.status, 200, "Simpson alias search must return HTTP 200");
+  const simpsonsBody = await simpsonsSearch.json();
+  assert.ok(simpsonsBody.results.some((item) =>
+    item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
+  ), "A singular Simpson search must find the animated TV series The Simpsons");
 
   const search = await request("/api/search?q=Cicada&type=movie", 25000);
   assert.equal(search.status, 200, "Search endpoint must return HTTP 200");
@@ -119,7 +147,13 @@ try {
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
-  const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
+    "Homepage must render the Up next rail and featured carousel controls");
+  assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
+    pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
+    "My List must hydrate from and persist to browser storage");
+  assert.ok(pageSource.includes('id={shelf.id}') && pageSource.includes("cl-button-icon"),
+    "Library must be reachable by its shelf anchor and saveable from the hero and player");
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
   const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
@@ -148,9 +182,26 @@ try {
     "Streamly adapter must use the source's external embed endpoints");
   assert.ok(watchSource.includes("buildStreamlyServers") && watchSource.includes('kind: "streamly"'),
     "Watch API must return the generated multi-server list when it has a TMDB ID");
-  assert.ok(pageSource.includes("streamly-server-grid") && pageSource.includes("streamly-episode-controls") &&
-    pageSource.includes("goToNextStreamlyServer"),
-    "Player UI must expose server selection, TV episode controls and server switching");
+  assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
+    pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
+    "Playback must use the edge-to-edge cinematic player with compact overlay controls");
+  assert.ok(pageSource.includes("async function openTitle") && !pageSource.includes("selectedTitle") &&
+    !pageSource.includes("startPlayback"),
+    "Selecting a title must open the player directly without an intermediate detail screen");
+  assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
+    "The full-screen player must preserve series episode and playback server selection");
+  assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
+    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control"),
+    "HLS playback must expose actual alternate audio tracks and let viewers switch languages");
+  assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
+    pageSource.includes('title="Fullscreen (F)"'),
+    "The full-screen player must support the F keyboard shortcut");
+  assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
+    pageSource.includes("const target = mediaElement || shell") &&
+    pageSource.includes("void target.requestFullscreen()"),
+    "Fullscreen must target the actual video or embedded player before falling back to the shell");
+  assert.ok(!pageSource.includes("EXTERNAL PLAYER ·") && !pageSource.includes("Open source ↗"),
+    "The full-screen player must not show the external-player attribution strip");
 
   assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
@@ -169,10 +220,11 @@ try {
     "Commons adapter must require licence metadata and creator attribution");
 
   console.log("PASS homepage navigation across all entertainment categories");
+  console.log("PASS CineLite-inspired homepage layout with ALFAMVIES branding and persisted library controls");
   console.log("PASS unified all-catalogue search across movies, series and anime");
   console.log("PASS separate credits page and clean homepage footer");
   console.log("PASS catalogue search and source reporting");
-  console.log("PASS clean homepage discovery with the open-licence video shelf and Commons titles removed");
+  console.log("PASS reference-matched discovery rows with no duplicate cards inside a shelf");
   console.log("PASS universal provider coverage API and non-fake unconnected category responses");
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
