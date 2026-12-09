@@ -12,7 +12,8 @@
     "start:next": "next start",
     "test:audio": "node --test scripts/audio-language.test.mjs",
     "test:player-preferences": "node --test scripts/player-preferences.test.mjs",
-    "test:all-preferences": "node --test scripts/audio-language.test.mjs scripts/player-preferences.test.mjs"
+    "test:search-language": "node --test scripts/search-language.test.mjs",
+    "test:all-preferences": "node --test scripts/audio-language.test.mjs scripts/player-preferences.test.mjs scripts/search-language.test.mjs"
   },
   "dependencies": {
     "next": "^16.4.6",

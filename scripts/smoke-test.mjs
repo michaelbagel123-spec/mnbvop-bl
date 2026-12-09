@@ -50,6 +50,13 @@ try {
     throw new Error("Player preference unit tests failed.\n" + playerPreferenceTests.stdout + playerPreferenceTests.stderr);
   }
   console.log(playerPreferenceTests.stdout.trim());
+  const searchLanguageTests = spawnSync(process.execPath, ["--test", new URL("./search-language.test.mjs", import.meta.url).pathname], {
+    encoding: "utf8"
+  });
+  if (searchLanguageTests.status !== 0) {
+    throw new Error("Search language filter unit tests failed.\n" + searchLanguageTests.stdout + searchLanguageTests.stderr);
+  }
+  console.log(searchLanguageTests.stdout.trim());
   await waitForServer();
 
   const home = await request("/");
@@ -218,8 +225,16 @@ try {
     pageSource.includes("playerNeedsInteraction") &&
     pageSource.includes("Play with sound"),
     "Autoplay policy blocks must offer an explicit Play with sound action instead of forcing mute");
-  assert.ok(!pageSource.includes('autoplay=1&muted=1'),
-    "Vimeo playback must not force muted autoplay");
+  assert.ok(!pageSource.includes('autoplay=1&muted=1') && !pageSource.includes('autoplay=1'),
+    "Vimeo playback must not force autoplay");
+  assert.ok(pageSource.includes("cl-search-suggestions") && pageSource.includes("searchSuggestions.map"),
+    "Search must show debounced title suggestions while a viewer types");
+  assert.ok(searchSource.includes("isKoreanTitle(item)"),
+    "Search must filter Korean titles identified by catalogue language or country metadata");
+  assert.ok(pageSource.includes("watch-audio-menu-control") && pageSource.includes("Audio and dubbing are controlled by this embedded player"),
+    "Every playable source must show the Audio/Dub panel and explain provider-owned tracks");
+  assert.ok(!streamlyServers.includes("autoPlay=true"),
+    "VidFast must not be forced to autoplay inside its embedded frame");
   assert.ok(pageSource.includes("resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId)") &&
     pageSource.includes("PREFERRED_STREAMLY_SERVER_KEY") &&
     pageSource.includes("ALFAMVIES remembers the server you last chose"),
@@ -270,6 +285,8 @@ try {
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
   console.log("PASS HLS language labels, ISO language matching, saved manual preference and pre-start audio selection");
+  console.log("PASS Korean catalogue filtering and debounced title suggestions");
+  console.log("PASS Audio/Dub panel for every player type with genuine HLS track switching");
   console.log("PASS unmuted direct/HLS startup, remembered non-zero volume and browser autoplay fallback");
   console.log("PASS remembered preferred embed server and sequential iframe-network fallback");
   console.log("PASS Streamly-compatible 11-server embed list, watch API wiring and episode/server controls");

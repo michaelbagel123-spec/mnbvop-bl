@@ -4,6 +4,7 @@ import { searchAniListAnime } from "@/lib/anilist";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { searchPlayableCatalogue } from "@/lib/streaming/adapters";
 import { getCategoryCoverage } from "@/lib/streaming/registry";
+import { isKoreanTitle } from "@/lib/search-language";
 
 export const dynamic = "force-dynamic";
 
@@ -221,6 +222,7 @@ export async function GET(request: NextRequest) {
   const cinemetaSeries = cinemetaSeriesGroups.flat();
 
   const tmdbItems = tmdbResults
+    .filter((item) => !isKoreanTitle(item))
     .filter((item) => category === "all"
       ? item.media_type === "movie" || item.media_type === "tv"
       : category === "movie" || category === "series" || includeInCategory(item, category))
@@ -244,12 +246,14 @@ export async function GET(request: NextRequest) {
 
   const cinemetaItems = [
     ...(needsMovies ? cinemetaMovies.filter((item) => {
+      if (isKoreanTitle(item)) return false;
       if (category === "all" || category === "movie") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
       if (category === "documentary") return includeCinemetaDocumentary(item);
       return false;
     }).map((item) => fromCinemeta(item, "movie")) : []),
     ...(needsSeries ? cinemetaSeries.filter((item) => {
+      if (isKoreanTitle(item)) return false;
       if (category === "all" || category === "series") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
       if (category === "documentary") return includeCinemetaDocumentary(item);
