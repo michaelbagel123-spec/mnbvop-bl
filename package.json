@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke-test.mjs",
     "dev:next": "next dev",
-    "start:next": "next start"
+    "start:next": "next start",
+    "test:audio": "node --test scripts/audio-language.test.mjs"
   },
   "dependencies": {
     "next": "^16.4.6",
