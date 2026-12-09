@@ -53,9 +53,9 @@ const packageJson = JSON.parse(await readFile(new URL("../package.json", import.
 
 test("ALFAMVIES uses HLS.js 1.7.5 and exposes every advertised audio media group", () => {
   assert.equal(packageJson.dependencies["hls.js"], "^1.7.5");
-  assert.match(appSource, /hls\\.allAudioTracks/);
-  assert.match(appSource, /hls\\.setAudioOption\\(hlsTrack\\)/);
-  assert.match(appSource, /hls\\.setAudioOption\\(preferredTrack\\)/);
-  assert.match(appSource, /Events\\.AUDIO_TRACK_SWITCHED/);
-  assert.doesNotMatch(appSource, /hls\\.audioTrack\\s*=\\s*trackId/);
+  assert.ok(appSource.includes("hls.allAudioTracks"));
+  assert.ok(appSource.includes("hls.setAudioOption(hlsTrack)"));
+  assert.ok(appSource.includes("hls.setAudioOption(preferredTrack)"));
+  assert.ok(appSource.includes("Events.AUDIO_TRACK_SWITCHED"));
+  assert.ok(!appSource.includes("hls.audioTrack = trackId"));
 });
