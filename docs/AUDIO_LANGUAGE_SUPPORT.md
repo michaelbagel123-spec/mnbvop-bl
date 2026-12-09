@@ -36,3 +36,12 @@ The standalone `npm run test:audio` suite and the repository smoke test check:
 - wiring the saved preference into the HLS.js player and preserving the manual choice in browser storage.
 
 A passing code/build test verifies these behaviours against the helper and app source. Testing a real title still requires an authorised HLS manifest that actually contains two or more audio renditions.
+
+
+## Volume and embed-server preference
+
+Direct-file and HLS video now open unmuted at 80% by default. The viewer's last non-zero video volume is remembered per browser and applied to the next title. Browser autoplay restrictions can still block audible autoplay; in that case ALFAMVIES displays a **Play with sound** action instead of silently muting the movie. Third-party iframe audio remains controlled by the provider.
+
+For Streamly-compatible external embeds, ALFAMVIES remembers the last server the viewer explicitly selected and tries it first for later titles. If the iframe itself fails to load, it advances to the next configured server. Cross-origin restrictions mean an embed may render an internal “not available” page without triggering the iframe error event; ALFAMVIES cannot reliably detect that the movie itself is playing and therefore does not label an unverified server “best” or “working”.
+
+The separate FamilyFlix project is a local desktop movie-library application with its own Express playback backend and FFmpeg. It does not publish third-party streaming-provider server URLs to add to ALFAMVIES. Its audio-track code can inspect and switch tracks in files the owner already has; it is not a dubbed-film catalogue.
