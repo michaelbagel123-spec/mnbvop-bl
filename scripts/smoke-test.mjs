@@ -1,10 +1,38 @@
 import assert from "node:assert/strict";
+import {
+  buildAudioTrackOptions,
+  createHlsAudioPreference,
+  matchesAudioTrackPreference
+} from "../lib/audio-language.js";
 import { readFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const port = Number(process.env.SMOKE_TEST_PORT || 4317);
 const origin = "http://127.0.0.1:" + port;
+
+const audioRows = buildAudioTrackOptions([
+  { id: 0, lang: "it", name: "Italian" },
+  { id: 1, lang: "en-US", name: "Stereo" },
+  { id: 2, lang: "jpn", name: "" },
+  { id: 3, lang: "ita", name: "Italian" }
+]);
+assert.deepEqual(audioRows.map((track) => track.name), [
+  "Italian · Track 1",
+  "English · Stereo",
+  "Japanese",
+  "Italian · Track 4"
+], "Audio tracks must have readable language names and distinct duplicate labels");
+assert.deepEqual(createHlsAudioPreference("it-IT"), { lang: "it-IT" },
+  "Saved language tags must be passed to HLS.js as an initial language preference");
+assert.deepEqual(createHlsAudioPreference("English"), { name: "English" },
+  "Saved human-readable track names must also be supported");
+assert.ok(matchesAudioTrackPreference({ id: 1, lang: "ita", name: "Italian" }, "it-IT"),
+  "A saved regional language preference must match an equivalent ISO language tag");
+assert.ok(matchesAudioTrackPreference({ id: 2, name: "English" }, "English"),
+  "A track without a language tag must remain selectable by its manifest name");
+assert.ok(!matchesAudioTrackPreference({ id: 3, lang: "ja", name: "Japanese" }, "Italian"),
+  "A saved preference must not match a different language");
 const server = spawn(
   process.execPath,
   ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)],
@@ -193,6 +221,10 @@ try {
   assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control"),
     "HLS playback must expose actual alternate audio tracks and let viewers switch languages");
+  assert.ok(pageSource.includes("audioPreference: createHlsAudioPreference(preferredAudioLanguage)") &&
+    pageSource.includes("matchesAudioTrackPreference(track, preferredLanguage)") &&
+    pageSource.includes("PREFERRED_AUDIO_LANGUAGE_KEY"),
+    "HLS playback must restore a viewer's saved language during initial selection and later track-list updates");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
@@ -229,6 +261,7 @@ try {
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
+  console.log("PASS HLS language labels, ISO language matching, saved manual preference and pre-start audio selection");
   console.log("PASS Streamly-compatible 11-server embed list, watch API wiring and episode/server controls");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
