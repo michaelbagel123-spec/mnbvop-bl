@@ -255,9 +255,10 @@ export async function GET(request: NextRequest) {
   }
 
   const regionProviders = availability?.results?.[region];
+  // Do not surface providers TMDB explicitly categorises as ad-supported.
+  // Free, subscription, rental and purchase options remain available.
   const groups = [
     { label: "Free", items: regionProviders?.free || [] },
-    { label: "With ads", items: regionProviders?.ads || [] },
     { label: "Subscription", items: regionProviders?.flatrate || [] },
     { label: "Rent", items: regionProviders?.rent || [] },
     { label: "Buy", items: regionProviders?.buy || [] }
