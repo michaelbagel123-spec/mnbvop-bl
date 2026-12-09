@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-servers";
 import type Hls from "hls.js";
 import { buildAudioTrackOptions, createHlsAudioPreference, matchesAudioTrackPreference } from "@/lib/audio-language";
+import { DEFAULT_PLAYER_VOLUME, normalizePlayerVolume, resolvePreferredStreamlyServer } from "@/lib/player-preferences";
 import { GenreBrowser } from "@/app/components/genre-browser";
 
 type MediaType = "movie" | "tv" | "live";
@@ -62,6 +63,8 @@ type VimeoFilm = {
 type Provider = { id: number; name: string; logo: string | null; type: string };
 type AudioTrackOption = { id: number; name: string; language?: string };
 const PREFERRED_AUDIO_LANGUAGE_KEY = "alfamvies:preferred-audio-language";
+const PLAYER_VOLUME_KEY = "alfamvies:preferred-player-volume";
+const PREFERRED_STREAMLY_SERVER_KEY = "alfamvies:preferred-streamly-server";
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string }
@@ -228,7 +231,9 @@ export default function Home() {
   const [watchResult, setWatchResult] = useState<WatchResult | null>(null);
   const [watchLoading, setWatchLoading] = useState(false);
   const [playerError, setPlayerError] = useState(false);
-  const [playerMuted, setPlayerMuted] = useState(true);
+  const [playerMuted, setPlayerMuted] = useState(false);
+  const [playerVolume, setPlayerVolume] = useState(DEFAULT_PLAYER_VOLUME);
+  const [playerNeedsInteraction, setPlayerNeedsInteraction] = useState(false);
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
   const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -237,9 +242,9 @@ export default function Home() {
   const [myList, setMyList] = useState<CatalogueItem[]>([]);
   const [myListReady, setMyListReady] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(1);
+  const [preferredStreamlyServerId, setPreferredStreamlyServerId] = useState<number | null>(null);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
-  const [streamlyReachability, setStreamlyReachability] = useState<Record<number, "checking" | "reachable" | "no-response">>({});
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
   const [streamlyServerMenuOpen, setStreamlyServerMenuOpen] = useState(false);
 
@@ -409,7 +414,9 @@ export default function Home() {
     setWatchResult(null);
     setWatchLoading(true);
     setPlayerError(false);
-    setPlayerMuted(true);
+    setPlayerMuted(false);
+    setPlayerVolume(readPreferredPlayerVolume());
+    setPlayerNeedsInteraction(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
     setStreamlyServerMenuOpen(false);
@@ -436,58 +443,83 @@ export default function Home() {
   useEffect(() => {
     if (watchResult?.kind !== "streamly") return;
 
-    setStreamlyServerId(watchResult.servers[0]?.id || 1);
+    const rememberedServerId = readPreferredStreamlyServerId();
+    const savedServerId = watchResult.servers.find((server) => String(server.id) === rememberedServerId)?.id ?? null;
+    setPreferredStreamlyServerId(savedServerId);
+    setStreamlyServerId(resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId) || 1);
     setStreamlySeason(1);
     setStreamlyEpisode(1);
-    
     setStreamlyIframeError(false);
-    setStreamlyReachability(Object.fromEntries(watchResult.servers.map((server) => [server.id, "checking" as const])));
-
-    let cancelled = false;
-    const probe = async (server: StreamlyServer): Promise<"reachable" | "no-response"> => {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 6500);
-      try {
-        // Opaque cross-origin requests only reveal whether a host answered.
-        // They cannot confirm title availability or successful playback.
-        await fetch(server.url, {
-          method: "HEAD",
-          mode: "no-cors",
-          cache: "no-store",
-          signal: controller.signal
-        });
-        return "reachable";
-      } catch {
-        return "no-response";
-      } finally {
-        window.clearTimeout(timeout);
-      }
-    };
-
-    void Promise.all(watchResult.servers.map(async (server) => ({
-      id: server.id,
-      status: await probe(server)
-    }))).then((results) => {
-      if (cancelled) return;
-      setStreamlyReachability(Object.fromEntries(results.map((result) => [result.id, result.status])));
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    setStreamlyServerMenuOpen(false);
   }, [watchResult]);
 
   function selectStreamlyServer(serverId: number) {
+    if (!streamlyServers.some((server) => server.id === serverId)) return;
     setStreamlyServerId(serverId);
-    
+    setPreferredStreamlyServerId(serverId);
     setStreamlyIframeError(false);
+    try {
+      window.localStorage.setItem(PREFERRED_STREAMLY_SERVER_KEY, String(serverId));
+    } catch {
+      // The selected server still works for this session when storage is unavailable.
+    }
   }
 
   function handleStreamlyFrameError() {
-    setStreamlyIframeError(true);
     const currentIndex = streamlyServers.findIndex((server) => server.id === activeStreamlyServer?.id);
-    const next = streamlyServers.slice(currentIndex + 1).find((server) => streamlyReachability[server.id] !== "no-response");
-    if (next) selectStreamlyServer(next.id);
+    const nextServer = currentIndex >= 0
+      ? streamlyServers[currentIndex + 1]
+      : streamlyServers[0];
+    if (nextServer) {
+      // Try the next candidate on an iframe-level network failure. Providers can
+      // still render their own in-frame error pages, which the browser cannot inspect.
+      setStreamlyServerId(nextServer.id);
+      setStreamlyIframeError(false);
+      return;
+    }
+    setStreamlyIframeError(true);
+  }
+
+  function readPreferredStreamlyServerId(): string | null {
+    try {
+      return window.localStorage.getItem(PREFERRED_STREAMLY_SERVER_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  function readPreferredPlayerVolume(): number {
+    try {
+      return normalizePlayerVolume(window.localStorage.getItem(PLAYER_VOLUME_KEY));
+    } catch {
+      return DEFAULT_PLAYER_VOLUME;
+    }
+  }
+
+  function handleVideoVolumeChange() {
+    const player = videoRef.current;
+    if (!player) return;
+    setPlayerMuted(player.muted);
+    setPlayerVolume(player.volume);
+    // Never carry a mute/zero-volume choice into the next title.
+    if (!player.muted && player.volume > 0) {
+      try {
+        window.localStorage.setItem(PLAYER_VOLUME_KEY, String(player.volume));
+      } catch {
+        // Volume remains adjustable for the current title when storage is unavailable.
+      }
+    }
+  }
+
+  function handlePlaybackStartFailure(error: unknown) {
+    const errorName = error && typeof error === "object" && "name" in error
+      ? String(error.name)
+      : "";
+    if (errorName === "NotAllowedError") {
+      setPlayerNeedsInteraction(true);
+      return;
+    }
+    setPlayerError(true);
   }
 
   function readPreferredAudioLanguage(): string | null {
@@ -524,8 +556,12 @@ export default function Home() {
     let hls: Hls | null = null;
     setAudioTracks([]);
     setActiveAudioTrack(-1);
-    player.muted = true;
-    setPlayerMuted(true);
+    const initialVolume = readPreferredPlayerVolume();
+    player.volume = initialVolume;
+    player.muted = false;
+    setPlayerVolume(initialVolume);
+    setPlayerMuted(false);
+    setPlayerNeedsInteraction(false);
     setPlayerError(false);
 
     const destroyHls = () => {
@@ -538,8 +574,8 @@ export default function Home() {
 
     if (result.kind === "direct") {
       player.load();
-      void player.play().catch(() => {
-        if (active) setPlayerError(true);
+      void player.play().catch((error) => {
+        if (active) handlePlaybackStartFailure(error);
       });
       return () => {
         active = false;
@@ -559,8 +595,8 @@ export default function Home() {
         if (player.canPlayType("application/vnd.apple.mpegurl")) {
           player.src = result.playlistUrl;
           player.load();
-          void player.play().catch(() => {
-            if (active) setPlayerError(true);
+          void player.play().catch((error) => {
+            if (active) handlePlaybackStartFailure(error);
           });
         } else {
           failHlsPlayback();
@@ -605,7 +641,9 @@ export default function Home() {
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
         if (active) {
           syncAudioTracks();
-          void player.play().catch(() => setPlayerError(true));
+          void player.play().catch((error) => {
+            if (active) handlePlaybackStartFailure(error);
+          });
         }
       });
       hls.on(HlsModule.Events.ERROR, (_event, data) => {
@@ -682,9 +720,17 @@ export default function Home() {
   function enableSound() {
     const player = videoRef.current;
     if (!player) return;
+    if (player.volume <= 0) {
+      player.volume = readPreferredPlayerVolume() || DEFAULT_PLAYER_VOLUME;
+    }
     player.muted = false;
     setPlayerMuted(false);
-    void player.play().catch(() => setPlayerError(true));
+    setPlayerVolume(player.volume);
+    setPlayerNeedsInteraction(false);
+    void player.play().then(
+      () => setPlayerNeedsInteraction(false),
+      handlePlaybackStartFailure
+    );
   }
 
   const featured = discovery?.featured || null;
@@ -877,18 +923,18 @@ export default function Home() {
                         <div className="watch-menu-heading">PLAYBACK SOURCE</div>
                         {streamlyServers.map((server) => {
                           const selected = server.id === activeStreamlyServer?.id;
-                          const status = streamlyReachability[server.id] || "checking";
+                          const remembered = server.id === preferredStreamlyServerId;
                           return (
                             <button className={selected ? "watch-server-option is-active" : "watch-server-option"} type="button" key={server.id} onClick={() => {
                               selectStreamlyServer(server.id);
                               setStreamlyServerMenuOpen(false);
                             }} role="menuitemradio" aria-checked={selected}>
                               <span className="watch-server-option-name">{server.name}{selected && <i>SELECTED</i>}</span>
-                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Responding" : "Not responding"}</small>
+                              <small>{selected ? "Playing source" : remembered ? "Saved default" : "Switch server"}</small>
                             </button>
                           );
                         })}
-                        <p>Server response does not guarantee that a title is available or playable.</p>
+                        <p>ALFAMVIES remembers the server you last chose. A provider may show an error inside its own player; ALFAMVIES cannot inspect a cross-origin frame to confirm the movie is playing.</p>
                       </div>
                     )}
                   </div>
@@ -934,12 +980,14 @@ export default function Home() {
                   preload="auto"
                   autoPlay
                   muted={playerMuted}
+                  volume={playerVolume}
+                  onVolumeChange={handleVideoVolumeChange}
                   onError={() => setPlayerError(true)}
                 />
               )}
 
               {!watchLoading && watchResult?.kind === "vimeo" && (
-                <iframe ref={iframeRef} className="watch-iframe" src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1&muted=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+                <iframe ref={iframeRef} className="watch-iframe" src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
               )}
 
               {!watchLoading && watchResult?.kind === "streamly" && activeStreamlyServer && (
@@ -983,8 +1031,10 @@ export default function Home() {
                   {watchResult.film.pageUrl && <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Source ↗</a>}
                 </div>
               ) : null}
-              {playerMuted && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && !playerError && (
-                <button className="watch-unmute" type="button" onClick={enableSound}>Enable sound</button>
+              {(playerMuted || playerNeedsInteraction) && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && !playerError && (
+                <button className="watch-unmute" type="button" onClick={enableSound}>
+                  {playerNeedsInteraction ? "Play with sound" : "Enable sound"}
+                </button>
               )}
             </div>
           </section>
