@@ -231,6 +231,10 @@ try {
     "Search must show debounced title suggestions while a viewer types");
   assert.ok(searchSource.includes("isKoreanTitle(item)"),
     "Search must filter Korean titles identified by catalogue language or country metadata");
+  assert.ok(searchSource.includes("item.playbackAvailable") &&
+    searchSource.includes("Number.isInteger(item.moviedb_id)") &&
+    searchSource.includes("anilistItems.flatMap"),
+    "Search must exclude metadata-only titles without an internal player route");
   assert.ok(pageSource.includes("watch-audio-menu-control") && pageSource.includes("Audio and dubbing are controlled by this embedded player"),
     "Every playable source must show the Audio/Dub panel and explain provider-owned tracks");
   assert.ok(!streamlyServers.includes("autoPlay=true"),
@@ -285,7 +289,7 @@ try {
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
   console.log("PASS HLS language labels, ISO language matching, saved manual preference and pre-start audio selection");
-  console.log("PASS Korean catalogue filtering and debounced title suggestions");
+  console.log("PASS Korean catalogue filtering, in-player-only results and debounced title suggestions");
   console.log("PASS Audio/Dub panel for every player type with genuine HLS track switching");
   console.log("PASS unmuted direct/HLS startup, remembered non-zero volume and browser autoplay fallback");
   console.log("PASS remembered preferred embed server and sequential iframe-network fallback");

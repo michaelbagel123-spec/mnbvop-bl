@@ -148,7 +148,9 @@ function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
   const imdbId = item.imdb_id || item.id;
   const mediaType: MediaType = expectedType === "series" ? "tv" : "movie";
   return {
-    id: "cinemeta:" + expectedType + ":" + imdbId,
+    id: Number.isInteger(item.moviedb_id) && item.moviedb_id > 0
+      ? "tmdb:" + mediaType + ":" + item.moviedb_id
+      : "cinemeta:" + expectedType + ":" + imdbId,
     source: "catalogue" as const,
     mediaType,
     title: item.name || item.title || "",
@@ -246,6 +248,7 @@ export async function GET(request: NextRequest) {
 
   const cinemetaItems = [
     ...(needsMovies ? cinemetaMovies.filter((item) => {
+      if (!Number.isInteger(item.moviedb_id) || Number(item.moviedb_id) <= 0) return false;
       if (isKoreanTitle(item)) return false;
       if (category === "all" || category === "movie") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
@@ -253,6 +256,7 @@ export async function GET(request: NextRequest) {
       return false;
     }).map((item) => fromCinemeta(item, "movie")) : []),
     ...(needsSeries ? cinemetaSeries.filter((item) => {
+      if (!Number.isInteger(item.moviedb_id) || Number(item.moviedb_id) <= 0) return false;
       if (isKoreanTitle(item)) return false;
       if (category === "all" || category === "series") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
@@ -261,18 +265,30 @@ export async function GET(request: NextRequest) {
     }).map((item) => fromCinemeta(item, "series")) : [])
   ];
 
-  const anilistCatalogueItems = anilistItems.map((item) => ({
-    id: "anilist:" + item.id,
-    source: "catalogue" as const,
-    mediaType: item.mediaType,
-    title: item.title,
-    year: item.year,
-    overview: item.overview,
-    poster: item.poster,
-    rating: item.rating
-  }));
+  const anilistCatalogueItems = anilistItems.flatMap((item) => {
+    const expectedTitle = normalize(item.title);
+    const tmdbMatch = tmdbResults.find((candidate) => {
+      if (!candidate.id || candidate.media_type !== item.mediaType) return false;
+      const candidateTitle = normalize(candidate.title || candidate.name || "");
+      if (candidateTitle !== expectedTitle) return false;
+      const candidateYear = (candidate.release_date || candidate.first_air_date || "").slice(0, 4);
+      if (!item.year || !candidateYear) return true;
+      return Math.abs(Number(item.year) - Number(candidateYear)) <= 1;
+    });
+    if (!tmdbMatch?.id) return [];
+    return [{
+      id: "tmdb:" + item.mediaType + ":" + tmdbMatch.id,
+      source: "catalogue" as const,
+      mediaType: item.mediaType,
+      title: item.title,
+      year: item.year,
+      overview: item.overview,
+      poster: item.poster,
+      rating: item.rating
+    }];
+  });
 
-  const streamingItems = playableSources.map((item) => ({
+  const streamingItems = playableSources.filter((item) => item.playbackAvailable).map((item) => ({
     id: item.id,
     source: item.providerId === "vimeo-ott" ? "vimeo" as const
       : item.providerId === "wikimedia-commons" ? "commons" as const : "partner" as const,
