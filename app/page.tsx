@@ -585,7 +585,7 @@ export default function Home() {
         const options = buildAudioTrackOptions(availableTracks);
         setAudioTracks(options);
 
-        const preferredLanguage = preferredAudioLanguage;
+        const preferredLanguage = readPreferredAudioLanguage();
         if (preferredLanguage) {
           const preferredTrack = availableTracks.find((track) =>
             matchesAudioTrackPreference(track, preferredLanguage)
