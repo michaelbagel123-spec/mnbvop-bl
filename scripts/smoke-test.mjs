@@ -202,9 +202,10 @@ try {
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control"),
     "HLS playback must expose actual alternate audio tracks and let viewers switch languages");
   assert.ok(pageSource.includes("audioPreference: createHlsAudioPreference(preferredAudioLanguage)") &&
+    pageSource.includes("const preferredLanguage = readPreferredAudioLanguage();") &&
     pageSource.includes("matchesAudioTrackPreference(track, preferredLanguage)") &&
     pageSource.includes("PREFERRED_AUDIO_LANGUAGE_KEY"),
-    "HLS playback must restore a viewer's saved language during initial selection and later track-list updates");
+    "HLS playback must restore the latest saved language during initial selection and later audio-group updates");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
