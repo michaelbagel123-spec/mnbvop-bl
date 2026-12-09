@@ -10,7 +10,9 @@
     "smoke": "node scripts/smoke-test.mjs",
     "dev:next": "next dev",
     "start:next": "next start",
-    "test:audio": "node --test scripts/audio-language.test.mjs"
+    "test:audio": "node --test scripts/audio-language.test.mjs",
+    "test:player-preferences": "node --test scripts/player-preferences.test.mjs",
+    "test:all-preferences": "node --test scripts/audio-language.test.mjs scripts/player-preferences.test.mjs"
   },
   "dependencies": {
     "next": "^16.4.6",
