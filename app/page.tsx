@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-servers";
 import type Hls from "hls.js";
+import { buildAudioTrackOptions, createHlsAudioPreference, matchesAudioTrackPreference } from "@/lib/audio-language";
 import { GenreBrowser } from "@/app/components/genre-browser";
 
 type MediaType = "movie" | "tv" | "live";
@@ -60,6 +61,7 @@ type VimeoFilm = {
 
 type Provider = { id: number; name: string; logo: string | null; type: string };
 type AudioTrackOption = { id: number; name: string; language?: string };
+const PREFERRED_AUDIO_LANGUAGE_KEY = "alfamvies:preferred-audio-language";
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string }
@@ -488,6 +490,14 @@ export default function Home() {
     if (next) selectStreamlyServer(next.id);
   }
 
+  function readPreferredAudioLanguage(): string | null {
+    try {
+      return window.localStorage.getItem(PREFERRED_AUDIO_LANGUAGE_KEY);
+    } catch {
+      return null;
+    }
+  }
+
   function selectAudioTrack(trackId: number) {
     const hls = hlsRef.current;
     const selected = audioTracks.find((track) => track.id === trackId);
@@ -497,7 +507,7 @@ export default function Home() {
     setActiveAudioTrack(trackId);
     try {
       window.localStorage.setItem(
-        "alfamvies:preferred-audio-language",
+        PREFERRED_AUDIO_LANGUAGE_KEY,
         selected.language || selected.name
       );
     } catch {
@@ -558,35 +568,27 @@ export default function Home() {
         return;
       }
 
+      const preferredAudioLanguage = readPreferredAudioLanguage();
       hls = new HlsModule({
         enableWorker: true,
         lowLatencyMode: false,
         backBufferLength: 90,
-        maxBufferLength: 30
+        maxBufferLength: 30,
+        // Let HLS.js pick the saved language while opening, before playback starts.
+        audioPreference: createHlsAudioPreference(preferredAudioLanguage)
       });
       hlsRef.current = hls;
 
       const syncAudioTracks = () => {
         if (!active || !hls) return;
         const availableTracks = hls.audioTracks;
-        const options = availableTracks.map((track) => ({
-          id: track.id,
-          name: track.name?.trim() || track.lang || `Audio ${track.id + 1}`,
-          language: track.lang || undefined
-        }));
+        const options = buildAudioTrackOptions(availableTracks);
         setAudioTracks(options);
 
-        let preferredLanguage = "";
-        try {
-          preferredLanguage = window.localStorage.getItem("alfamvies:preferred-audio-language") || "";
-        } catch {
-          // A saved preference is optional; the stream default remains available.
-        }
+        const preferredLanguage = preferredAudioLanguage;
         if (preferredLanguage) {
           const preferredTrack = availableTracks.find((track) =>
-            [track.lang, track.name].some((value) =>
-              typeof value === "string" && value.toLocaleLowerCase() === preferredLanguage.toLocaleLowerCase()
-            )
+            matchesAudioTrackPreference(track, preferredLanguage)
           );
           if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
             hls.audioTrack = preferredTrack.id;
