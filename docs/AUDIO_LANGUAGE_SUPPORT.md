@@ -28,7 +28,7 @@ That architecture assumes a server which owns or can securely access the media f
 
 ## Verification
 
-The repository smoke test checks:
+The standalone `npm run test:audio` suite and the repository smoke test check:
 - readable track labels, including ISO 639 two-letter/three-letter and regional language tags;
 - duplicate track-label disambiguation;
 - initial HLS audio preference construction;
