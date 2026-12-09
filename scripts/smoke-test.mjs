@@ -210,7 +210,7 @@ try {
     "HLS playback must expose actual alternate audio tracks and let viewers switch languages");
   assert.ok(pageSource.includes("player.volume = initialVolume") &&
     pageSource.includes("setPlayerMuted(false)") &&
-    pageSource.includes("volume={playerVolume}") &&
+    pageSource.includes("setPlayerVolume(initialVolume)") &&
     pageSource.includes("onVolumeChange={handleVideoVolumeChange}") &&
     pageSource.includes("PLAYER_VOLUME_KEY"),
     "Direct and HLS playback must start unmuted at the saved non-zero volume");
