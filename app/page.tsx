@@ -59,6 +59,7 @@ type VimeoFilm = {
 };
 
 type Provider = { id: number; name: string; logo: string | null; type: string };
+type AudioTrackOption = { id: number; name: string; language?: string };
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string }
@@ -226,6 +227,8 @@ export default function Home() {
   const [watchLoading, setWatchLoading] = useState(false);
   const [playerError, setPlayerError] = useState(false);
   const [playerMuted, setPlayerMuted] = useState(true);
+  const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
+  const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -332,6 +335,8 @@ export default function Home() {
     setWatchResult(null);
     setWatchLoading(false);
     setPlayerError(false);
+    setAudioTracks([]);
+    setActiveAudioTrack(-1);
   }, []);
 
   function toggleMyList(item: CatalogueItem) {
@@ -403,6 +408,8 @@ export default function Home() {
     setWatchLoading(true);
     setPlayerError(false);
     setPlayerMuted(true);
+    setAudioTracks([]);
+    setActiveAudioTrack(-1);
     setStreamlyServerMenuOpen(false);
 
     try {
@@ -481,6 +488,23 @@ export default function Home() {
     if (next) selectStreamlyServer(next.id);
   }
 
+  function selectAudioTrack(trackId: number) {
+    const hls = hlsRef.current;
+    const selected = audioTracks.find((track) => track.id === trackId);
+    if (!hls || !selected) return;
+
+    hls.audioTrack = trackId;
+    setActiveAudioTrack(trackId);
+    try {
+      window.localStorage.setItem(
+        "alfamvies:preferred-audio-language",
+        selected.language || selected.name
+      );
+    } catch {
+      // Audio selection still works for this playback session when storage is unavailable.
+    }
+  }
+
   useEffect(() => {
     const result = watchResult;
     const player = videoRef.current;
@@ -488,6 +512,8 @@ export default function Home() {
 
     let active = true;
     let hls: Hls | null = null;
+    setAudioTracks([]);
+    setActiveAudioTrack(-1);
     player.muted = true;
     setPlayerMuted(true);
     setPlayerError(false);
@@ -539,9 +565,46 @@ export default function Home() {
         maxBufferLength: 30
       });
       hlsRef.current = hls;
+
+      const syncAudioTracks = () => {
+        if (!active || !hls) return;
+        const availableTracks = hls.audioTracks;
+        const options = availableTracks.map((track) => ({
+          id: track.id,
+          name: track.name?.trim() || track.lang || `Audio ${track.id + 1}`,
+          language: track.lang || undefined
+        }));
+        setAudioTracks(options);
+
+        let preferredLanguage = "";
+        try {
+          preferredLanguage = window.localStorage.getItem("alfamvies:preferred-audio-language") || "";
+        } catch {
+          // A saved preference is optional; the stream default remains available.
+        }
+        if (preferredLanguage) {
+          const preferredTrack = availableTracks.find((track) =>
+            [track.lang, track.name].some((value) =>
+              typeof value === "string" && value.toLocaleLowerCase() === preferredLanguage.toLocaleLowerCase()
+            )
+          );
+          if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
+            hls.audioTrack = preferredTrack.id;
+          }
+        }
+        setActiveAudioTrack(hls.audioTrack);
+      };
+
       hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
+      hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
+      hls.on(HlsModule.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
+        if (active) setActiveAudioTrack(data.id);
+      });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
-        if (active) void player.play().catch(() => setPlayerError(true));
+        if (active) {
+          syncAudioTracks();
+          void player.play().catch(() => setPlayerError(true));
+        }
       });
       hls.on(HlsModule.Events.ERROR, (_event, data) => {
         if (data.fatal) {
@@ -827,6 +890,22 @@ export default function Home() {
                       </div>
                     )}
                   </div>
+                )}
+                {watchResult?.kind === "hls" && audioTracks.length > 1 && (
+                  <label className="watch-audio-control">
+                    <span>AUDIO</span>
+                    <select
+                      aria-label="Audio language"
+                      value={audioTracks.some((track) => track.id === activeAudioTrack) ? activeAudioTrack : audioTracks[0].id}
+                      onChange={(event) => selectAudioTrack(Number(event.target.value))}
+                    >
+                      {audioTracks.map((track) => (
+                        <option value={track.id} key={track.id}>
+                          {track.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
                 <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen (F)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
