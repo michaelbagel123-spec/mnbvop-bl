@@ -2,9 +2,11 @@
 
 ## What the player supports now
 
-For an authorised HLS source, ALFAMVIES reads the alternate audio renditions advertised by the HLS master playlist through HLS.js. When the playlist exposes multiple audio tracks, the player displays an Audio language selector and changes the selected HLS audio rendition without changing the movie source.
+For an authorised HLS source, ALFAMVIES uses HLS.js **1.7.5 or newer** to read the alternate audio renditions advertised by the HLS master playlist. The Dub selector is built from `hls.allAudioTracks`, so it can list renditions across all advertised media groups rather than only the audio group attached to the current quality level.
 
-A viewer's manual choice is stored in browser local storage under `alfamvies:preferred-audio-language`. The preference is reused on later HLS titles in that browser. HLS.js receives `audioPreference` during player creation so it can select a matching rendition during initial manifest selection; ALFAMVIES also rechecks the current audio group as it is updated. Language tags such as `it`, `ita` and `it-IT` are normalised to readable language names for matching and display.
+When a viewer selects a rendition, ALFAMVIES passes that manifest track to `hls.setAudioOption()`. HLS.js can select the matching track in the active group or move to a quality level with the requested audio group. The normal selection path is scheduled rather than forcing an immediate buffer flush, reducing the chance of a playback interruption. The UI updates its active-track indicator when HLS.js emits `AUDIO_TRACK_SWITCHED`.
+
+A viewer's manual choice is stored in browser local storage under `alfamvies:preferred-audio-language`. The preference is reused on later HLS titles in that browser. HLS.js receives `audioPreference` during player creation so it can select a matching rendition during initial manifest selection; ALFAMVIES also rechecks all advertised audio renditions as track groups are updated. Language tags such as `it`, `ita` and `it-IT` are normalised to readable language names for matching and display.
 
 The selector is conditional: it is shown only when the HLS manifest exposes two or more audio tracks. It does not create or download dubbed audio.
 
@@ -33,7 +35,8 @@ The standalone `npm run test:audio` suite and the repository smoke test check:
 - duplicate track-label disambiguation;
 - initial HLS audio preference construction;
 - matching a saved viewer preference against equivalent language tags;
-- wiring the saved preference into the HLS.js player and preserving the manual choice in browser storage.
+- wiring the saved preference into the HLS.js player and preserving the manual choice in browser storage;
+- listing `allAudioTracks` across media groups, selecting through `setAudioOption()`, and waiting for `AUDIO_TRACK_SWITCHED` before marking a track active.
 
 A passing code/build test verifies these behaviours against the helper and app source. Testing a real title still requires an authorised HLS manifest that actually contains two or more audio renditions.
 
