@@ -216,9 +216,14 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
     "The full-screen player must preserve series episode and playback server selection");
-  assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
-    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control"),
-    "HLS playback must expose actual alternate audio tracks and let viewers switch languages");
+  assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") &&
+    pageSource.includes("hls.allAudioTracks") &&
+    pageSource.includes("hls.setAudioOption(hlsTrack)") &&
+    pageSource.includes("hls.setAudioOption(preferredTrack)") &&
+    pageSource.includes("Events.AUDIO_TRACK_SWITCHED") &&
+    !pageSource.includes("hls.audioTrack = trackId") &&
+    pageSource.includes("watch-audio-menu-control"),
+    "HLS playback must expose every advertised audio rendition and schedule track switches through HLS.js");
   assert.ok(pageSource.includes("player.volume = initialVolume") &&
     pageSource.includes("setPlayerMuted(false)") &&
     pageSource.includes("setPlayerVolume(initialVolume)") &&
