@@ -980,7 +980,6 @@ export default function Home() {
                   preload="auto"
                   autoPlay
                   muted={playerMuted}
-                  volume={playerVolume}
                   onVolumeChange={handleVideoVolumeChange}
                   onError={() => setPlayerError(true)}
                 />
