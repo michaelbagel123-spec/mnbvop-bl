@@ -1064,6 +1064,12 @@ export default function Home() {
                 </div>
               )}
 
+              {!watchLoading && (watchResult?.kind === "streamly" || watchResult?.kind === "vimeo") && (
+                <div className="watch-embed-sound-note" role="status">
+                  Press Play inside the video to start with sound. Use the embedded player’s Audio menu for any available dubs.
+                </div>
+              )}
+
               {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && (
                 <video
                   ref={videoRef}

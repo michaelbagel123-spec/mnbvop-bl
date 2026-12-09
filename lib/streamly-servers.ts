@@ -42,7 +42,7 @@ export function buildStreamlyServers(
       id: 1,
       name: "VidFast Pro",
       hideServerControls: true,
-      url: `https://vidfast.pro/${kind}/${id}${episodePath}?server=alpha&hideServerControls=true&theme=9165FF`
+      url: `https://vidfast.pro/${kind}/${id}${episodePath}?server=alpha&hideServerControls=true&autoPlay=false&theme=9165FF`
     },
     {
       id: 2,
@@ -62,7 +62,7 @@ export function buildStreamlyServers(
     {
       id: 5,
       name: "VidLink Pro",
-      url: `https://vidlink.pro/${kind}/${id}${episodePath}`
+      url: `https://vidlink.pro/${kind}/${id}${episodePath}?autoplay=false`
     },
     {
       id: 6,

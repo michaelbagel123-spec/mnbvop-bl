@@ -202,6 +202,10 @@ try {
     streamlyServers.includes("vidsrc.to") && streamlyServers.includes("vidlink.pro") &&
     streamlyServers.includes("primesrc.me"),
     "Streamly adapter must use the source's external embed endpoints");
+  assert.ok(streamlyServers.includes("autoPlay=false") && streamlyServers.includes("autoplay=false"),
+    "VidFast and VidLink embeds must not autoplay muted by default");
+  assert.ok(pageSource.includes("Press Play inside the video to start with sound"),
+    "Third-party iframe playback must explain the user-gesture needed for audible playback");
   assert.ok(watchSource.includes("buildStreamlyServers") && watchSource.includes('kind: "streamly"'),
     "Watch API must return the generated multi-server list when it has a TMDB ID");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
