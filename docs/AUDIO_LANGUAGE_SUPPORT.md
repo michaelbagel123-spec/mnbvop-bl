@@ -12,13 +12,13 @@ The selector is conditional: it is shown only when the HLS manifest exposes two 
 
 | ALFAMVIES source | Audio choice |
 | --- | --- |
-| HLS partner stream with alternate audio renditions | Supported by the ALFAMVIES selector |
+| HLS partner stream with alternate audio renditions, played through HLS.js/MSE | Supported by the ALFAMVIES selector |
 | HLS stream with only one audio rendition | No language selector is shown |
 | Direct MP4/WebM file URL | Not supported by the custom selector yet |
 | Third-party iframe/embed player | Controlled by that provider's own player, not ALFAMVIES |
 | Series, episodes and anime | Same HLS support when the exact episode stream is an HLS source with alternate audio renditions |
 
-The existing catalogue often resolves to third-party embed players. Cross-origin browser security prevents ALFAMVIES from reading or changing the inside of those players. A title's metadata or its country availability does not prove that an audio dub exists.
+On browsers that fall back to native HLS playback instead of HLS.js/MSE, the custom ALFAMVIES selector is not available yet. The existing catalogue often resolves to third-party embed players. Cross-origin browser security prevents ALFAMVIES from reading or changing the inside of those players. A title's metadata or its country availability does not prove that an audio dub exists.
 
 ## What is needed for direct files
 
