@@ -43,6 +43,13 @@ try {
     throw new Error("Manual audio language unit tests failed.\n" + audioTests.stdout + audioTests.stderr);
   }
   console.log(audioTests.stdout.trim());
+  const playerPreferenceTests = spawnSync(process.execPath, ["--test", new URL("./player-preferences.test.mjs", import.meta.url).pathname], {
+    encoding: "utf8"
+  });
+  if (playerPreferenceTests.status !== 0) {
+    throw new Error("Player preference unit tests failed.\n" + playerPreferenceTests.stdout + playerPreferenceTests.stderr);
+  }
+  console.log(playerPreferenceTests.stdout.trim());
   await waitForServer();
 
   const home = await request("/");
@@ -201,6 +208,26 @@ try {
   assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control"),
     "HLS playback must expose actual alternate audio tracks and let viewers switch languages");
+  assert.ok(pageSource.includes("player.volume = initialVolume") &&
+    pageSource.includes("setPlayerMuted(false)") &&
+    pageSource.includes("volume={playerVolume}") &&
+    pageSource.includes("onVolumeChange={handleVideoVolumeChange}") &&
+    pageSource.includes("PLAYER_VOLUME_KEY"),
+    "Direct and HLS playback must start unmuted at the saved non-zero volume");
+  assert.ok(pageSource.includes('errorName === "NotAllowedError"') &&
+    pageSource.includes("playerNeedsInteraction") &&
+    pageSource.includes("Play with sound"),
+    "Autoplay policy blocks must offer an explicit Play with sound action instead of forcing mute");
+  assert.ok(!pageSource.includes('autoplay=1&muted=1'),
+    "Vimeo playback must not force muted autoplay");
+  assert.ok(pageSource.includes("resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId)") &&
+    pageSource.includes("PREFERRED_STREAMLY_SERVER_KEY") &&
+    pageSource.includes("ALFAMVIES remembers the server you last chose"),
+    "The last manually selected streaming server must be remembered for later titles");
+  assert.ok(pageSource.includes("const nextServer = currentIndex >= 0") &&
+    !pageSource.includes("streamlyReachability") &&
+    !pageSource.includes('mode: "no-cors"'),
+    "Server fallback must not rely on opaque cross-origin HEAD checks");
   assert.ok(pageSource.includes("audioPreference: createHlsAudioPreference(preferredAudioLanguage)") &&
     pageSource.includes("const preferredLanguage = readPreferredAudioLanguage();") &&
     pageSource.includes("matchesAudioTrackPreference(track, preferredLanguage)") &&
@@ -243,6 +270,8 @@ try {
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
   console.log("PASS HLS language labels, ISO language matching, saved manual preference and pre-start audio selection");
+  console.log("PASS unmuted direct/HLS startup, remembered non-zero volume and browser autoplay fallback");
+  console.log("PASS remembered preferred embed server and sequential iframe-network fallback");
   console.log("PASS Streamly-compatible 11-server embed list, watch API wiring and episode/server controls");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
