@@ -148,7 +148,7 @@ function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
   const imdbId = item.imdb_id || item.id;
   const mediaType: MediaType = expectedType === "series" ? "tv" : "movie";
   return {
-    id: Number.isInteger(item.moviedb_id) && item.moviedb_id > 0
+    id: typeof item.moviedb_id === "number" && Number.isInteger(item.moviedb_id) && item.moviedb_id > 0
       ? "tmdb:" + mediaType + ":" + item.moviedb_id
       : "cinemeta:" + expectedType + ":" + imdbId,
     source: "catalogue" as const,
