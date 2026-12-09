@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   buildAudioTrackOptions,
@@ -44,4 +45,17 @@ test("saved preferences match ISO two-letter, three-letter and regional language
   assert.ok(matchesAudioTrackPreference({ id: 2, lang: "en", name: "English" }, "English"));
   assert.ok(matchesAudioTrackPreference({ id: 3, name: "Italian" }, "Italian"));
   assert.ok(!matchesAudioTrackPreference({ id: 4, lang: "ja", name: "Japanese" }, "Italian"));
+});
+
+
+const appSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+
+test("ALFAMVIES uses HLS.js 1.7.5 and exposes every advertised audio media group", () => {
+  assert.equal(packageJson.dependencies["hls.js"], "^1.7.5");
+  assert.match(appSource, /hls\\.allAudioTracks/);
+  assert.match(appSource, /hls\\.setAudioOption\\(hlsTrack\\)/);
+  assert.match(appSource, /hls\\.setAudioOption\\(preferredTrack\\)/);
+  assert.match(appSource, /Events\\.AUDIO_TRACK_SWITCHED/);
+  assert.doesNotMatch(appSource, /hls\\.audioTrack\\s*=\\s*trackId/);
 });
