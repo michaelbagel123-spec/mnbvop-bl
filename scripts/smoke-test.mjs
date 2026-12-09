@@ -1,38 +1,11 @@
 import assert from "node:assert/strict";
-import {
-  buildAudioTrackOptions,
-  createHlsAudioPreference,
-  matchesAudioTrackPreference
-} from "../lib/audio-language.js";
 import { readFile } from "node:fs/promises";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const port = Number(process.env.SMOKE_TEST_PORT || 4317);
 const origin = "http://127.0.0.1:" + port;
 
-const audioRows = buildAudioTrackOptions([
-  { id: 0, lang: "it", name: "Italian" },
-  { id: 1, lang: "en-US", name: "Stereo" },
-  { id: 2, lang: "jpn", name: "" },
-  { id: 3, lang: "ita", name: "Italian" }
-]);
-assert.deepEqual(audioRows.map((track) => track.name), [
-  "Italian · Track 1",
-  "English · Stereo",
-  "Japanese",
-  "Italian · Track 4"
-], "Audio tracks must have readable language names and distinct duplicate labels");
-assert.deepEqual(createHlsAudioPreference("it-IT"), { lang: "it-IT" },
-  "Saved language tags must be passed to HLS.js as an initial language preference");
-assert.deepEqual(createHlsAudioPreference("English"), { name: "English" },
-  "Saved human-readable track names must also be supported");
-assert.ok(matchesAudioTrackPreference({ id: 1, lang: "ita", name: "Italian" }, "it-IT"),
-  "A saved regional language preference must match an equivalent ISO language tag");
-assert.ok(matchesAudioTrackPreference({ id: 2, name: "English" }, "English"),
-  "A track without a language tag must remain selectable by its manifest name");
-assert.ok(!matchesAudioTrackPreference({ id: 3, lang: "ja", name: "Japanese" }, "Italian"),
-  "A saved preference must not match a different language");
 const server = spawn(
   process.execPath,
   ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)],
@@ -63,6 +36,13 @@ async function waitForServer() {
 }
 
 try {
+  const audioTests = spawnSync(process.execPath, ["--test", new URL("./audio-language.test.mjs", import.meta.url).pathname], {
+    encoding: "utf8"
+  });
+  if (audioTests.status !== 0) {
+    throw new Error("Manual audio language unit tests failed.\n" + audioTests.stdout + audioTests.stderr);
+  }
+  console.log(audioTests.stdout.trim());
   await waitForServer();
 
   const home = await request("/");
