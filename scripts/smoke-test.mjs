@@ -190,6 +190,9 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
     "The full-screen player must preserve series episode and playback server selection");
+  assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
+    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control"),
+    "HLS playback must expose actual alternate audio tracks and let viewers switch languages");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
