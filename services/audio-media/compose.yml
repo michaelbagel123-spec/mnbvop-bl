@@ -1,0 +1,25 @@
+services:
+  audio-media:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: alfamvies-audio-media
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MEDIA_ROOT: /data
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10737418240}
+    ports:
+      - "8080:8080"
+    volumes:
+      - alfamvies-audio-media:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  alfamvies-audio-media:
