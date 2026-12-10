@@ -18,6 +18,16 @@ The product architecture covers:
 
 The homepage's **Entertainment, all in one place** panel reports the difference between integrated playback, metadata-only discovery, a supplier that still needs configuration, and a category that needs a content-rights partner. The new `GET /api/providers` endpoint returns the same machine-readable coverage and provider directory.
 
+## Multilingual HLS media backend
+
+ALFAMVIES keeps its existing HLS.js player and now has an optional companion service under `services/audio-media/`. The service follows the useful FamilyFlix pattern (FFprobe discovers every embedded audio stream; FFmpeg emits one HLS audio rendition per track) and is called by `GET /api/watch` before the other configured playback adapters.
+
+When a matching title is imported, the viewer gets the same ALFAMVIES player and Dub menu. HLS.js reads the service's `#EXT-X-MEDIA` entries, lists the available languages, applies the viewer's saved preference and switches the selected rendition. TV season/episode controls request the corresponding imported episode.
+
+The service is not a Vercel function. It needs a Docker host, FFmpeg, persistent storage, a public HTTPS media URL and the same server-only bearer token configured in Vercel. See [the service setup and API guide](services/audio-media/README.md). Configure `AUDIO_MEDIA_SERVICE_URL`, `AUDIO_MEDIA_SERVICE_PUBLIC_URL` and `AUDIO_MEDIA_SERVICE_TOKEN` in the Vercel preview environment.
+
+The service processes uploaded media; it does not fetch titles from TMDB or create missing dubs. A title not in the media library continues through the existing provider path. Third-party iframe players remain outside ALFAMVIES' audio controls.
+
 ## Provider architecture
 
 Adapters implement a shared contract in `lib/streaming/contracts.ts`. The current registry lives in `lib/streaming/registry.ts`; individual adapters are in `lib/streaming/adapters/`. Search returns normalized catalogue items. Playback resolution returns a typed delivery (direct file, HLS, DASH or embed) only when an enabled adapter can resolve the selected item.
