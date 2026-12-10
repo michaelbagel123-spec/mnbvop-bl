@@ -10,7 +10,9 @@ DATA_DIR="$TMP_DIR/data"
 
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-  rm -rf "$TMP_DIR"
+  docker rmi -f "$IMAGE" >/dev/null 2>&1 || true
+  # Files are written by the root user inside the test container.
+  sudo rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
 
@@ -23,7 +25,7 @@ docker run -d --name "$CONTAINER" -p 18080:8080 \
   -v "$DATA_DIR:/data" "$IMAGE" >/dev/null
 
 for attempt in $(seq 1 40); do
-  if curl -fsS "$BASE/healthz" >/dev/null; then break; fi
+  if curl -fsS "$BASE/healthz" >/dev/null 2>&1; then break; fi
   sleep 1
 done
 curl -fsS "$BASE/healthz" | grep -q '"ok":true'
