@@ -57,7 +57,7 @@ function mapCinemetaItem(item: CinemetaMovie, type: CinemetaType): ShelfItem | n
   const imdbId = item.imdb_id || item.id;
   if (!title.trim() || !/^tt\d{5,12}$/.test(imdbId || "")) return null;
 
-  const yearValue = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
+  const yearValue = item.year ? String(item.year) : item.released?.slice(0, 4) || item.releaseInfo?.slice(0, 4) || "";
   const ratingValue = item.imdbRating ? Number(item.imdbRating) : NaN;
   return {
     id: "cinemeta:" + type + ":" + imdbId,
