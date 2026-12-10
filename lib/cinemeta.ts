@@ -14,7 +14,7 @@ export type CinemetaMovie = {
   poster?: string;
   background?: string;
   imdbRating?: string | number;
-  moviedb_id?: number;
+  moviedb_id?: number | string;
   runtime?: string;
   genres?: string[];
   country?: string[];
