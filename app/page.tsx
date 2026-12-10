@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-servers";
 import type Hls from "hls.js";
 import { buildAudioTrackOptions, createHlsAudioPreference, matchesAudioTrackPreference } from "@/lib/audio-language";
@@ -102,6 +102,23 @@ type SearchCacheEntry = {
   message: string;
   cachedAt: number;
 };
+
+
+function AlfaBrandLockup() {
+  return (
+    <>
+      <span className="cl-brand-symbol" aria-hidden="true">
+        <svg viewBox="0 0 48 48" focusable="false">
+          <path d="M24 5.5 43 41h-8.4L24 22.4 13.4 41H5L24 5.5Z" fill="#F4F8FC" />
+          <path d="M17.1 30.5h13.8" stroke="#83D1FF" strokeWidth="3.2" strokeLinecap="round" />
+          <path d="m22.1 24.8 9.4 5.6-9.4 5.5V24.8Z" fill="#78C9FF" />
+          <circle cx="37.5" cy="10.5" r="2.1" fill="#8BD7FF" />
+        </svg>
+      </span>
+      <span className="cl-brand-name"><strong>ALFA</strong><span>MVIES</span><i>.</i></span>
+    </>
+  );
+}
 
 function TitleCard({
   item,
@@ -216,6 +233,10 @@ function BrowseShelf({
 }
 
 
+const MemoTitleCard = memo(TitleCard);
+const MemoBrowseShelf = memo(BrowseShelf);
+
+
 export default function Home() {
   const [discovery, setDiscovery] = useState<DiscoveryResponse | null>(null);
   const [discoveryLoading, setDiscoveryLoading] = useState(true);
@@ -239,6 +260,9 @@ export default function Home() {
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
   const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
+  const [subtitleTracks, setSubtitleTracks] = useState<AudioTrackOption[]>([]);
+  const [activeSubtitleTrack, setActiveSubtitleTrack] = useState(-1);
+  const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -253,6 +277,7 @@ export default function Home() {
 
   const searchRef = useRef<HTMLInputElement>(null);
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
+  const suggestionCacheRef = useRef(new Map<string, { items: CatalogueItem[]; cachedAt: number }>());
   const playerShellRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -345,10 +370,18 @@ export default function Home() {
       return;
     }
 
+    const cacheKey = category + "|" + normalizeSearchTerm(term);
+    const cached = suggestionCacheRef.current.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < 60_000) {
+      setSearchSuggestions(cached.items);
+      setSuggestionsLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setSuggestionsLoading(true);
-      fetch("/api/search?q=" + encodeURIComponent(term) + "&type=" + category, {
+      fetch("/api/search?q=" + encodeURIComponent(term) + "&type=" + category + "&mode=suggest&limit=6", {
         signal: controller.signal
       })
         .then(async (response) => {
@@ -357,7 +390,14 @@ export default function Home() {
         })
         .then((data) => {
           if (!controller.signal.aborted) {
-            setSearchSuggestions(Array.isArray(data.results) ? data.results.slice(0, 6) : []);
+            const items = Array.isArray(data.results) ? data.results.slice(0, 6) : [];
+            setSearchSuggestions(items);
+            suggestionCacheRef.current.set(cacheKey, { items, cachedAt: Date.now() });
+            while (suggestionCacheRef.current.size > 60) {
+              const oldestKey = suggestionCacheRef.current.keys().next().value;
+              if (!oldestKey) break;
+              suggestionCacheRef.current.delete(oldestKey);
+            }
           }
         })
         .catch((error) => {
@@ -368,7 +408,7 @@ export default function Home() {
         .finally(() => {
           if (!controller.signal.aborted) setSuggestionsLoading(false);
         });
-    }, 280);
+    }, 170);
 
     return () => {
       window.clearTimeout(timer);
@@ -387,6 +427,9 @@ export default function Home() {
     setAudioTracks([]);
     setActiveAudioTrack(-1);
     setAudioMenuOpen(false);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack(-1);
+    setSubtitleMenuOpen(false);
   }, []);
 
   function toggleMyList(item: CatalogueItem) {
@@ -450,7 +493,7 @@ export default function Home() {
     }
   }
 
-  async function openTitle(item: CatalogueItem) {
+  const openTitle = useCallback(async (item: CatalogueItem) => {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -463,8 +506,11 @@ export default function Home() {
     setPlayerNeedsInteraction(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack(-1);
     setStreamlyServerMenuOpen(false);
     setAudioMenuOpen(false);
+    setSubtitleMenuOpen(false);
 
     try {
       const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id), {
@@ -483,7 +529,7 @@ export default function Home() {
     } finally {
       if (!controller.signal.aborted) setWatchLoading(false);
     }
-  }
+    }, []);
 
   useEffect(() => {
     if (watchResult?.kind !== "streamly") return;
@@ -575,6 +621,27 @@ export default function Home() {
     }
   }
 
+  function selectSubtitleTrack(trackId: number) {
+    const hls = hlsRef.current;
+    const selected = subtitleTracks.find((track) => track.id === trackId);
+    const hlsTrack = hls?.allSubtitleTracks.find((track) => track.id === trackId);
+    if (!hls || !selected || !hlsTrack) return;
+
+    hls.setSubtitleOption(hlsTrack);
+    hls.subtitleDisplay = true;
+    setActiveSubtitleTrack(trackId);
+    setSubtitleMenuOpen(false);
+  }
+
+  function disableSubtitles() {
+    const hls = hlsRef.current;
+    if (!hls) return;
+    hls.subtitleTrack = -1;
+    hls.subtitleDisplay = false;
+    setActiveSubtitleTrack(-1);
+    setSubtitleMenuOpen(false);
+  }
+
   function selectAudioTrack(trackId: number) {
     const hls = hlsRef.current;
     const selected = audioTracks.find((track) => track.id === trackId);
@@ -604,6 +671,8 @@ export default function Home() {
     let hls: Hls | null = null;
     setAudioTracks([]);
     setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack(-1);
     const initialVolume = readPreferredPlayerVolume();
     player.volume = initialVolume;
     player.muted = false;
@@ -685,14 +754,27 @@ export default function Home() {
         setActiveAudioTrack(currentTrack?.id ?? -1);
       };
 
+      const syncSubtitleTracks = () => {
+        if (!active || !hls) return;
+        const options = buildAudioTrackOptions(hls.allSubtitleTracks);
+        setSubtitleTracks(options);
+        const currentTrack = hls.subtitleTracks[hls.subtitleTrack];
+        setActiveSubtitleTrack(currentTrack?.id ?? -1);
+      };
+
       hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
       hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
       hls.on(HlsModule.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
         if (active) setActiveAudioTrack(data.id);
       });
+      hls.on(HlsModule.Events.SUBTITLE_TRACKS_UPDATED, syncSubtitleTracks);
+      hls.on(HlsModule.Events.SUBTITLE_TRACK_SWITCH, (_event, data) => {
+        if (active) setActiveSubtitleTrack(data.id);
+      });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
         if (active) {
           syncAudioTracks();
+          syncSubtitleTracks();
           void player.play().catch((error) => {
             if (active) handlePlaybackStartFailure(error);
           });
@@ -796,8 +878,7 @@ export default function Home() {
         <div className="cl-header-glass" />
         <div className="cl-header-inner cl-gutter">
           <a className="cl-brand" href="#home" aria-label="ALFAMVIES home">
-            <span className="cl-brand-symbol">A</span>
-            <span className="cl-brand-name">ALFA<span>MVIES</span><i>.</i></span>
+            <AlfaBrandLockup />
           </a>
           <nav className="cl-primary-nav" aria-label="Primary">
             <a className="is-active" href="#home">Home</a>
@@ -926,21 +1007,21 @@ export default function Home() {
               <button type="button" className="cl-clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Clear ×</button>
             </div>
             {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
-            {!searchLoading && searchItems.length > 0 && <div className="title-grid cl-gutter cl-results-grid">{searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} />)}</div>}
+            {!searchLoading && searchItems.length > 0 && <div className="title-grid cl-gutter cl-results-grid">{searchItems.map((item) => <MemoTitleCard item={item} key={item.id} openTitle={openTitle} />)}</div>}
             {!searchLoading && searchItems.length === 0 && !searchError && <div className="cl-gutter cl-no-results"><strong>{searchMessage ? "This category is not connected yet" : "No matching titles found"}</strong><span>{searchMessage || "Try another search."}</span></div>}
           </section>
         )}
         {!searched && discoveryLoading && <div className="cl-gutter cl-loading-rows"><div className="loading-shelf"><span /><span /><span /><span /><span /></div><div className="loading-shelf"><span /><span /><span /><span /><span /></div></div>}
         {!searched && !discoveryLoading && discoveryError && <div className="cl-gutter"><div className="catalogue-error" role="alert"><strong>Catalogue temporarily unavailable</strong><p>{discoveryError}</p></div></div>}
-        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={1} openTitle={openTitle} />}
+        {!searched && myList.length > 0 && <MemoBrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
-        {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
+        {!searched && !discoveryLoading && shelves.map((shelf, index) => <MemoBrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>No discovery shelves are available right now.</strong><span>Try a search above.</span></div>}
         <GenreBrowser openTitle={openTitle} />
       </div>
 
       <footer className="cl-footer cl-gutter">
-        <a className="cl-brand" href="#home"><span className="cl-brand-symbol">A</span><span className="cl-brand-name">ALFA<span>MVIES</span><i>.</i></span></a>
+        <a className="cl-brand" href="#home"><AlfaBrandLockup /></a>
         <span>DISCOVER YOUR NEXT WATCH.</span>
         <div><a href="/credits">Credits &amp; sources</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
       </footer>
@@ -1013,23 +1094,70 @@ export default function Home() {
                   </div>
                 )}
                 {(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "vimeo" || watchResult?.kind === "streamly") && (
-                  <div className="watch-audio-menu-control">
-                    <button
-                      className="watch-icon-control watch-audio-trigger"
-                      type="button"
-                      onClick={() => setAudioMenuOpen((open) => !open)}
-                      aria-expanded={audioMenuOpen}
-                      aria-haspopup="dialog"
-                    >
-                      <span>Audio / Dub</span>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zm13-2a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14" /></svg>
-                    </button>
-                    {audioMenuOpen && (
-                      <div className="watch-audio-menu" role="dialog" aria-label="Audio and dub options">
-                        {watchResult.kind === "hls" && audioTracks.length > 1 ? (
-                          <>
-                            <strong>AVAILABLE AUDIO TRACKS</strong>
-                            {audioTracks.map((track) => (
+                  <div className="watch-track-controls" aria-label="Language and subtitle settings">
+                    <div className="watch-audio-menu-control">
+                      <button
+                        className="watch-icon-control watch-audio-trigger"
+                        type="button"
+                        onClick={() => { setSubtitleMenuOpen((open) => !open); setAudioMenuOpen(false); }}
+                        aria-expanded={subtitleMenuOpen}
+                        aria-haspopup="dialog"
+                        title="Subtitles"
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 10h4m2 0h4M7 14h3m3 0h4" /></svg>
+                        <span>Subtitles</span>
+                      </button>
+                      {subtitleMenuOpen && (
+                        <div className="watch-audio-menu" role="dialog" aria-label="Subtitle options">
+                          <strong>SUBTITLES</strong>
+                          {watchResult.kind === "hls" && subtitleTracks.length > 0 ? (
+                            <>
+                              <button
+                                type="button"
+                                className={activeSubtitleTrack === -1 ? "watch-audio-option is-active" : "watch-audio-option"}
+                                aria-pressed={activeSubtitleTrack === -1}
+                                onClick={disableSubtitles}
+                              >
+                                <span>Off</span>
+                                {activeSubtitleTrack === -1 && <span aria-hidden="true">✓</span>}
+                              </button>
+                              {subtitleTracks.map((track) => (
+                                <button
+                                  type="button"
+                                  className={track.id === activeSubtitleTrack ? "watch-audio-option is-active" : "watch-audio-option"}
+                                  key={track.id}
+                                  aria-pressed={track.id === activeSubtitleTrack}
+                                  onClick={() => selectSubtitleTrack(track.id)}
+                                >
+                                  <span>{track.name}</span>
+                                  {track.id === activeSubtitleTrack && <span aria-hidden="true">✓</span>}
+                                </button>
+                              ))}
+                            </>
+                          ) : (
+                            <p>No subtitle tracks are available for this stream.</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="watch-audio-menu-control">
+                      <button
+                        className="watch-icon-control watch-audio-trigger"
+                        type="button"
+                        onClick={() => { setAudioMenuOpen((open) => !open); setSubtitleMenuOpen(false); }}
+                        aria-expanded={audioMenuOpen}
+                        aria-haspopup="dialog"
+                        title="Dub"
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zm13-2a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14" /></svg>
+                        <span>Dub</span>
+                      </button>
+                      {audioMenuOpen && (
+                        <div className="watch-audio-menu" role="dialog" aria-label="Dub options">
+                          <strong>AVAILABLE DUBS</strong>
+                          {watchResult.kind === "hls" && audioTracks.length > 0 ? (
+                            audioTracks.map((track) => (
                               <button
                                 type="button"
                                 className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
@@ -1040,19 +1168,13 @@ export default function Home() {
                                 <span>{track.name}</span>
                                 {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
                               </button>
-                            ))}
-                          </>
-                        ) : watchResult.kind === "hls" ? (
-                          <p>{audioTracks.length === 1
-                            ? "This stream supplies only " + audioTracks[0].name + " audio."
-                            : "This stream does not advertise alternate audio or dubbed tracks."}</p>
-                        ) : watchResult.kind === "direct" ? (
-                          <p>This direct video does not expose alternate audio tracks to ALFAMVIES yet.</p>
-                        ) : (
-                          <p>Audio and dubbing are controlled by this embedded player. Open its own settings and choose Audio or Dub when that option is available. ALFAMVIES cannot read or change audio tracks inside a third-party player.</p>
-                        )}
-                      </div>
-                    )}
+                            ))
+                          ) : (
+                            <p>No alternate audio tracks are available for this stream.</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
                 <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen (F)">
@@ -1067,12 +1189,6 @@ export default function Home() {
                 <div className="watch-loading">
                   <div className="watch-loading-ring" />
                   <span>PREPARING YOUR STREAM</span>
-                </div>
-              )}
-
-              {!watchLoading && (watchResult?.kind === "streamly" || watchResult?.kind === "vimeo") && (
-                <div className="watch-embed-sound-note" role="status">
-                  Press Play inside the video to start with sound. Use the embedded player’s Audio menu for any available dubs.
                 </div>
               )}
 
