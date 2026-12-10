@@ -302,7 +302,7 @@ export default function Home() {
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
   const suggestionCacheRef = useRef(new Map<string, { items: CatalogueItem[]; cachedAt: number }>());
   const playerShellRef = useRef<HTMLDivElement>(null);
-  const playerControlsTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const playerControlsTimerRef = useRef<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hlsRef = useRef<Hls | null>(null);
