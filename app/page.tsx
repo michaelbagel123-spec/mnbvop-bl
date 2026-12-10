@@ -507,6 +507,9 @@ export default function Home() {
     setPlayerMuted(false);
     setPlayerVolume(readPreferredPlayerVolume());
     setPlayerNeedsInteraction(false);
+    setStreamlySeason(Math.max(1, episodeSelection.season));
+    setStreamlyEpisode(Math.max(1, episodeSelection.episode));
+    setStreamlyIframeError(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
     setSubtitleTracks([]);
@@ -1295,7 +1298,7 @@ export default function Home() {
 
               {watchResult?.kind === "direct" || watchResult?.kind === "hls" ? (
                 <div className="watch-source-credit">
-                  <span className="watch-live-dot" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "AUTHORISED PARTNER FEED" : "OPEN-LICENCE VIDEO"}
+                  <span className="watch-live-dot" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "AUTHORISED PARTNER FEED" : watchResult.film.licenseName === "ALFAMVIES Media Library" ? "ALFAMVIES MEDIA LIBRARY" : "OPEN-LICENCE VIDEO"}
                   {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">Licence</a>}
                   {watchResult.film.pageUrl && <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Source ↗</a>}
                 </div>
