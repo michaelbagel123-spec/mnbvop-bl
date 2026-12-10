@@ -60,15 +60,24 @@ type VimeoFilm = {
 };
 
 type Provider = { id: number; name: string; logo: string | null; type: string };
-type AudioTrackOption = { id: number; name: string; language?: string; source?: "hls" | "native"; active?: boolean };
+type AudioVariant = { language: string; label: string; delivery: "file" | "hls"; url: string; default: boolean };
+type AudioTrackOption = {
+  id: number | string;
+  name: string;
+  language?: string;
+  source?: "hls" | "native" | "variant";
+  active?: boolean;
+  url?: string;
+  delivery?: "file" | "hls";
+};
 type NativeAudioTrackList = EventTarget & { length: number; [index: number]: { language?: string; label?: string; enabled: boolean } };
 type VideoWithNativeAudioTracks = HTMLVideoElement & { audioTracks?: NativeAudioTrackList };
 const PREFERRED_AUDIO_LANGUAGE_KEY = "alfamvies:preferred-audio-language";
 const PLAYER_VOLUME_KEY = "alfamvies:preferred-player-volume";
 const PREFERRED_STREAMLY_SERVER_KEY = "alfamvies:preferred-streamly-server";
 type WatchResult =
-  | { kind: "direct"; film: OpenFilm }
-  | { kind: "hls"; film: OpenFilm; playlistUrl: string; audioMediaService?: boolean; mediaType?: "movie" | "tv"; tmdbId?: string; season?: number; episode?: number }
+  | { kind: "direct"; film: OpenFilm; audioVariants?: AudioVariant[] }
+  | { kind: "hls"; film: OpenFilm; playlistUrl: string; audioVariants?: AudioVariant[]; audioMediaService?: boolean; mediaType?: "movie" | "tv"; tmdbId?: string; season?: number; episode?: number }
   | { kind: "vimeo"; film: VimeoFilm }
   | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
@@ -86,6 +95,18 @@ const categoryLabels: Array<{ id: Category; label: string; shelf: string }> = [
   { id: "music", label: "Music", shelf: "music" },
   { id: "games", label: "Games", shelf: "games" }
 ];
+
+function audioVariantOptions(variants?: AudioVariant[]): AudioTrackOption[] {
+  return (variants || []).map((variant) => ({
+    id: "variant:" + variant.language.toLowerCase(),
+    name: variant.label,
+    language: variant.language,
+    source: "variant",
+    url: variant.url,
+    delivery: variant.delivery,
+    active: variant.default
+  }));
+}
 
 function categoryLabel(category: Category) {
   return categoryLabels.find((item) => item.id === category)?.label || "Movies";
@@ -259,7 +280,7 @@ export default function Home() {
   const [playerVolume, setPlayerVolume] = useState(DEFAULT_PLAYER_VOLUME);
   const [playerNeedsInteraction, setPlayerNeedsInteraction] = useState(false);
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
-  const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
+  const [activeAudioTrack, setActiveAudioTrack] = useState<number | string>(-1);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [subtitleTracks, setSubtitleTracks] = useState<AudioTrackOption[]>([]);
   const [activeSubtitleTrack, setActiveSubtitleTrack] = useState(-1);
@@ -735,45 +756,110 @@ export default function Home() {
     setSubtitleMenuOpen(false);
   }
 
-  function selectAudioTrack(trackId: number) {
+  async function selectAudioTrack(trackId: number | string) {
     const selected = audioTracks.find((track) => track.id === trackId);
     if (!selected) return;
 
-    if (selected.source === "native") {
-      const switched = selectNativeAudioTrack(videoRef.current as VideoWithNativeAudioTracks | null, trackId);
-      if (!switched) return;
-      setActiveAudioTrack(trackId);
-      setAudioMenuOpen(false);
+    const rememberLanguage = () => {
       try {
         window.localStorage.setItem(
           PREFERRED_AUDIO_LANGUAGE_KEY,
           selected.language || selected.name
         );
       } catch {
-        // Native selection still works for this session when storage is unavailable.
+        // The selected language still works in the current session.
+      }
+    };
+
+    if (selected.source === "variant" && selected.url && selected.delivery) {
+      const player = videoRef.current;
+      if (!player) return;
+      const currentSource = watchResult?.kind === "direct"
+        ? watchResult.film.videoUrl
+        : watchResult?.kind === "hls"
+          ? watchResult.playlistUrl
+          : "";
+      setActiveAudioTrack(selected.id);
+      setAudioMenuOpen(false);
+      rememberLanguage();
+      if (currentSource === selected.url) return;
+
+      const resumeAt = Number.isFinite(player.currentTime) ? player.currentTime : 0;
+      const shouldResume = !player.paused && !player.ended;
+      const resumePlayback = () => {
+        try {
+          if (resumeAt > 0 && Number.isFinite(player.duration)) {
+            player.currentTime = Math.min(resumeAt, Math.max(0, player.duration - 0.25));
+          }
+        } catch {
+          // Some streams do not permit seeking during metadata initialization.
+        }
+        if (shouldResume) {
+          void player.play().catch(handlePlaybackStartFailure);
+        }
+      };
+
+      setPlayerError(false);
+      if (selected.delivery === "file") {
+        hlsRef.current?.destroy();
+        hlsRef.current = null;
+        player.addEventListener("loadedmetadata", resumePlayback, { once: true });
+        player.src = selected.url;
+        player.load();
+        return;
+      }
+
+      try {
+        const { default: HlsModule } = await import("hls.js");
+        hlsRef.current?.destroy();
+        hlsRef.current = null;
+        if (HlsModule.isSupported()) {
+          const nextHls = new HlsModule({
+            enableWorker: true,
+            lowLatencyMode: false,
+            backBufferLength: 90,
+            maxBufferLength: 30,
+            audioPreference: createHlsAudioPreference(selected.language || null)
+          });
+          hlsRef.current = nextHls;
+          nextHls.on(HlsModule.Events.MEDIA_ATTACHED, () => nextHls.loadSource(selected.url!));
+          nextHls.on(HlsModule.Events.MANIFEST_PARSED, resumePlayback);
+          nextHls.on(HlsModule.Events.ERROR, (_event, data) => {
+            if (data.fatal) setPlayerError(true);
+          });
+          nextHls.attachMedia(player);
+        } else if (player.canPlayType("application/vnd.apple.mpegurl")) {
+          player.addEventListener("loadedmetadata", resumePlayback, { once: true });
+          player.src = selected.url;
+          player.load();
+        } else {
+          setPlayerError(true);
+        }
+      } catch {
+        setPlayerError(true);
       }
       return;
     }
 
+    if (selected.source === "native") {
+      const switched = selectNativeAudioTrack(videoRef.current as VideoWithNativeAudioTracks | null, Number(trackId));
+      if (!switched) return;
+      setActiveAudioTrack(trackId);
+      setAudioMenuOpen(false);
+      rememberLanguage();
+      return;
+    }
+
     const hls = hlsRef.current;
-    const hlsTrack = hls?.allAudioTracks.find((track) => track.id === trackId);
+    const hlsTrack = hls?.allAudioTracks.find((track) => track.id === Number(trackId));
     if (!hls || !hlsTrack) return;
 
-    // HLS.js schedules this switch at a safe boundary and can select a matching
-    // audio group on another quality level when needed.
+    // HLS.js changes to the actual language rendition exposed by the manifest.
     hls.setAudioOption(hlsTrack);
     setActiveAudioTrack(trackId);
     setAudioMenuOpen(false);
-    try {
-      window.localStorage.setItem(
-        PREFERRED_AUDIO_LANGUAGE_KEY,
-        selected.language || selected.name
-      );
-    } catch {
-      // Audio selection still works for this playback session when storage is unavailable.
-    }
+    rememberLanguage();
   }
-
   useEffect(() => {
     const result = watchResult;
     const player = videoRef.current;
@@ -794,19 +880,32 @@ export default function Home() {
     setPlayerError(false);
 
     const destroyHls = () => {
-      if (hls) {
-        hls.destroy();
-        if (hlsRef.current === hls) hlsRef.current = null;
-        hls = null;
-      }
+      const current = hlsRef.current || hls;
+      if (current) current.destroy();
+      if (hlsRef.current === current) hlsRef.current = null;
+      hls = null;
     };
 
     const nativeTrackList = (player as VideoWithNativeAudioTracks).audioTracks;
     const syncNativeAudioTracks = () => {
       if (!active) return;
-      const options = buildNativeAudioTrackOptions(player as VideoWithNativeAudioTracks)
+      const nativeTracks = buildNativeAudioTrackOptions(player as VideoWithNativeAudioTracks)
         .map((track) => ({ ...track, source: "native" as const }));
+      const variants = audioVariantOptions(result.audioVariants);
+      const options = nativeTracks.length > 1 || variants.length === 0 ? nativeTracks : variants;
       setAudioTracks(options);
+      if (options.some((track) => track.source === "variant")) {
+        const preferredLanguage = readPreferredAudioLanguage();
+        const preferred = preferredLanguage
+          ? options.find((track) => matchesAudioTrackPreference(
+              { id: Number(track.id), lang: track.language ?? null, name: track.name },
+              preferredLanguage
+            ))
+          : undefined;
+        const selected = preferred || options.find((track) => track.active);
+        setActiveAudioTrack(selected?.id ?? -1);
+        return;
+      }
       const preferredLanguage = readPreferredAudioLanguage();
       const preferredTrack = preferredLanguage
         ? options.find((track) => matchesAudioTrackPreference(
@@ -892,9 +991,23 @@ export default function Home() {
         // Include every audio rendition advertised across all HLS media groups,
         // not only the group attached to the current quality level.
         const availableTracks = hls.allAudioTracks;
-        const options = buildAudioTrackOptions(availableTracks)
+        const variants = audioVariantOptions(result.audioVariants);
+        const hlsOptions = buildAudioTrackOptions(availableTracks)
           .map((track) => ({ ...track, source: "hls" as const }));
+        const options = hlsOptions.length > 1 || variants.length === 0 ? hlsOptions : variants;
         setAudioTracks(options);
+        if (options.some((track) => track.source === "variant")) {
+          const preferredLanguage = readPreferredAudioLanguage();
+          const preferred = preferredLanguage
+            ? options.find((track) => matchesAudioTrackPreference(
+                { id: Number(track.id), lang: track.language ?? null, name: track.name },
+                preferredLanguage
+              ))
+            : undefined;
+          const selected = preferred || options.find((track) => track.active);
+          setActiveAudioTrack(selected?.id ?? -1);
+          return;
+        }
 
         const preferredLanguage = readPreferredAudioLanguage();
         if (preferredLanguage) {
@@ -1039,7 +1152,7 @@ export default function Home() {
       <header className="cl-header">
         <div className="cl-header-glass" />
         <div className="cl-header-inner cl-gutter">
-          <a className="cl-brand" href="#home" aria-label="ALFAMVIES home">
+          <a className="cl-brand" href="/" aria-label="ALFAMVIES home">
             <AlfaBrandLockup />
           </a>
           <nav className="cl-primary-nav" aria-label="Primary">
@@ -1304,11 +1417,7 @@ export default function Home() {
                 />
               )}
 
-              {/* Keep Dub available in every supported player. The menu lists
-                  switchable languages only when the source exposes real audio renditions. */}
-              {!watchLoading && watchResult &&
-                (watchResult.kind === "direct" || watchResult.kind === "hls" ||
-                  watchResult.kind === "vimeo" || watchResult.kind === "streamly") && (
+              {audioTracks.length > 1 && (
                 <div className="watch-audio-menu-control watch-dub-control" aria-label="Audio language control">
                   <button
                     className="watch-icon-control watch-audio-trigger watch-dub-trigger"
@@ -1319,36 +1428,22 @@ export default function Home() {
                     title="Dub"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zm13-2a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14" /></svg>
-                    <span>Dub{audioTracks.length > 0 ? " · " + audioTracks.length : ""}</span>
+                    <span>Dub</span>
                   </button>
                   {audioMenuOpen && (
                     <div className="watch-audio-menu watch-audio-menu-up" role="dialog" aria-label="Dub options">
-                      <strong>AUDIO LANGUAGE</strong>
-                      {(watchResult.kind === "hls" || watchResult.kind === "direct") && audioTracks.length > 0 ? (
-                        <>
-                          {audioTracks.length === 1 && <p className="watch-audio-unavailable">Only one audio language is supplied by this source.</p>}
-                          {audioTracks.map((track) => (
-                            <button
-                              type="button"
-                              className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
-                              key={track.id}
-                              aria-pressed={track.id === activeAudioTrack}
-                              onClick={() => selectAudioTrack(track.id)}
-                            >
-                              <span>{track.name}</span>
-                              {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
-                            </button>
-                          ))}
-                        </>
-                      ) : (
-                        <p className="watch-audio-unavailable">
-                          {watchResult.kind === "hls"
-                            ? "This HLS stream does not publish alternate audio renditions."
-                            : watchResult.kind === "direct"
-                              ? "This file does not expose alternate audio tracks to this browser."
-                              : "This external player may have its own audio-language menu. ALFAMVIES cannot read or control tracks inside that separate player."}
-                        </p>
-                      )}
+                      {audioTracks.map((track) => (
+                        <button
+                          type="button"
+                          className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
+                          key={String(track.id)}
+                          aria-pressed={track.id === activeAudioTrack}
+                          onClick={() => void selectAudioTrack(track.id)}
+                        >
+                          <span>{track.name}</span>
+                          {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>
