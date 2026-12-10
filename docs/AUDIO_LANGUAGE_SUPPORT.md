@@ -8,7 +8,7 @@ When a viewer selects a rendition, ALFAMVIES passes that manifest track to `hls.
 
 A viewer's manual choice is stored in browser local storage under `alfamvies:preferred-audio-language`. The preference is reused on later HLS titles in that browser. HLS.js receives `audioPreference` during player creation so it can select a matching rendition during initial manifest selection; ALFAMVIES also rechecks all advertised audio renditions as track groups are updated. Language tags such as `it`, `ita` and `it-IT` are normalised to readable language names for matching and display.
 
-The selector is conditional: it is shown only when the HLS manifest exposes two or more audio tracks. It does not create or download dubbed audio.
+The Dub button is positioned near the lower-right captions/settings area of the player. It lists selectable options only when an HLS manifest actually advertises alternate audio renditions. It does not create or download dubbed audio.
 
 ## Current source limits
 
@@ -17,7 +17,7 @@ The selector is conditional: it is shown only when the HLS manifest exposes two 
 | HLS partner stream with alternate audio renditions, played through HLS.js/MSE | Supported by the ALFAMVIES selector |
 | HLS stream with only one audio rendition | No language selector is shown |
 | Direct MP4/WebM file URL | Not supported by the custom selector yet |
-| Third-party iframe/embed player | Controlled by that provider's own player, not ALFAMVIES |
+| Third-party iframe/embed player | The lower ALFAMVIES Dub menu can explain the limitation, but track selection remains inside that provider's player; ALFAMVIES cannot inspect or control it |
 | Series, episodes and anime | Same HLS support when the exact episode stream is an HLS source with alternate audio renditions |
 
 On browsers that fall back to native HLS playback instead of HLS.js/MSE, the custom ALFAMVIES selector is not available yet. The existing catalogue often resolves to third-party embed players. Cross-origin browser security prevents ALFAMVIES from reading or changing the inside of those players. A title's metadata or its country availability does not prove that an audio dub exists.
