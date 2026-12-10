@@ -328,9 +328,13 @@ try {
     pageSource.includes("audioTracks.length > 0") &&
     !pageSource.includes("This server uses its own player."),
     "Dub must remain available across supported player types and offer only genuine HLS tracks");
+  assert.ok(pageSource.includes("buildNativeAudioTrackOptions") &&
+    pageSource.includes("selectNativeAudioTrack") &&
+    pageSource.includes('selected.source === "native"'),
+    "Direct-file playback must list and switch browser-exposed native audio tracks");
   assert.ok(pageSource.includes("watch-dub-control") &&
     pageSource.includes("watch-audio-menu-up") &&
-    pageSource.includes(">Dub</span>") &&
+    pageSource.includes('Dub{audioTracks.length > 0 ? " · " + audioTracks.length : ""}') &&
     pageSource.includes("AUDIO LANGUAGE") &&
     pageSource.includes("watch-audio-unavailable") &&
     !pageSource.includes("watch-track-controls") &&
