@@ -31,6 +31,12 @@ LANGUAGES = {
     "ko": "Korean", "nl": "Dutch", "pl": "Polish", "pt": "Portuguese",
     "ru": "Russian", "tr": "Turkish", "uk": "Ukrainian", "zh": "Chinese",
 }
+LANGUAGE_ALIASES = {
+    "ara": "ar", "deu": "de", "ger": "de", "eng": "en", "spa": "es",
+    "fra": "fr", "fre": "fr", "hin": "hi", "ita": "it", "jpn": "ja",
+    "kor": "ko", "nld": "nl", "dut": "nl", "pol": "pl", "por": "pt",
+    "rus": "ru", "tur": "tr", "ukr": "uk", "zho": "zh", "chi": "zh",
+}
 
 for folder in (MEDIA_ROOT, ORIGINAL_ROOT, CATALOG_ROOT, INCOMING_ROOT, WORK_ROOT):
     folder.mkdir(parents=True, exist_ok=True)
@@ -101,7 +107,8 @@ def stream_language(raw: object) -> str | None:
     if not value or value in {"und", "mul", "zxx", "mis"}:
         return None
     base = value.split("-", 1)[0]
-    return LANGUAGES.get(base) or (base.upper() if len(base) == 3 else base.title())
+    base = LANGUAGE_ALIASES.get(base, base)
+    return LANGUAGES.get(base) or base.title()
 
 
 def make_track_label(language: str | None, title: str | None, index: int) -> str:
