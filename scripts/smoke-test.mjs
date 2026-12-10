@@ -294,8 +294,8 @@ try {
     "Empty or temporarily failed searches must not be cached as permanent missing titles");
   assert.ok(searchSource.includes("isKoreanTitle(item)"),
     "Search must filter Korean titles identified by catalogue language or country metadata");
-  assert.ok(searchSource.includes('searchCinemeta("movie"') &&
-    searchSource.includes('searchCinemeta("series"') &&
+  assert.ok(searchSource.includes('fromCinemeta(item, "movie")') &&
+    searchSource.includes('fromCinemeta(item, "series")') &&
     !searchSource.includes("if (!Number.isInteger(item.moviedb_id) || Number(item.moviedb_id) <= 0) return false;"),
     "Movie and series search must preserve valid Cinemeta IMDb results even without a TMDB cross-reference");
   assert.ok(searchSource.includes("cinemetaSuggestionItems") &&
@@ -313,13 +313,14 @@ try {
     "Dub must appear only when ALFAMVIES has discovered multiple selectable HLS audio renditions");
   assert.ok(pageSource.includes("watch-dub-control") &&
     pageSource.includes("watch-audio-menu-up") &&
+    pageSource.includes("audioTracks.length > 1") &&
     pageSource.includes(">Dub</span>") &&
-    pageSource.includes("AVAILABLE DUBS") &&
+    pageSource.includes("AUDIO LANGUAGE") &&
     !pageSource.includes("watch-track-controls") &&
     !pageSource.includes(">Subtitles</span>") &&
     !pageSource.includes("Audio / Dub") &&
-    !pageSource.includes("Audio and dubbing are controlled by this embedded player"),
-    "The duplicate topbar Subtitles control must be removed and Dub must sit low beside the player captions/settings row");
+    !pageSource.includes("This server uses its own player."),
+    "Dub must be positioned in the lower player controls and shown only for real multi-audio HLS streams");
   assert.ok(!streamlyServers.includes("autoPlay=true"),
     "VidFast must not be forced to autoplay inside its embedded frame");
   assert.ok(pageSource.includes("resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId)") &&
