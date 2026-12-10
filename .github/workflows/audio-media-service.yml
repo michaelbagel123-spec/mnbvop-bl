@@ -5,14 +5,6 @@ on:
       - "services/audio-media/**"
       - "scripts/test-audio-media-service.sh"
       - ".github/workflows/audio-media-service.yml"
-  push:
-    branches:
-      - main
-      - feat/manual-audio-language-preference
-    paths:
-      - "services/audio-media/**"
-      - "scripts/test-audio-media-service.sh"
-      - ".github/workflows/audio-media-service.yml"
 
 jobs:
   dual-audio-hls:
