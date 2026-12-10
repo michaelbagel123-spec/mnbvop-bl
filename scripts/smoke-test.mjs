@@ -322,26 +322,34 @@ try {
     searchSource.includes("fromTVMaze") &&
     searchSource.includes("anilistItems.flatMap"),
     "Search must return movie and series catalogue metadata without in-player results");
-  assert.ok(pageSource.includes('watchResult.kind === "streamly"') &&
-    pageSource.includes('watchResult.kind === "vimeo"') &&
-    pageSource.includes('watchResult.kind === "hls"') &&
-    pageSource.includes("audioTracks.length > 0") &&
-    !pageSource.includes("This server uses its own player."),
-    "Dub must remain available across supported player types and offer only genuine HLS tracks");
+  assert.ok(pageSource.includes("audioTracks.length > 1") &&
+    pageSource.includes('selected.source === "variant"') &&
+    pageSource.includes('selected.delivery === "file"') &&
+    pageSource.includes('selected.delivery === "hls"') &&
+    pageSource.includes("resumeAt") &&
+    pageSource.includes("resumePlayback"),
+    "Dub must list only verified language variants and switch the actual media source while preserving playback position");
   assert.ok(pageSource.includes("buildNativeAudioTrackOptions") &&
     pageSource.includes("selectNativeAudioTrack") &&
-    pageSource.includes('selected.source === "native"'),
-    "Direct-file playback must list and switch browser-exposed native audio tracks");
+    pageSource.includes("audioVariantOptions(result.audioVariants)"),
+    "Direct, HLS and authorised partner playback must expose actual native, manifest or per-language audio tracks");
   assert.ok(pageSource.includes("watch-dub-control") &&
     pageSource.includes("watch-audio-menu-up") &&
-    pageSource.includes('Dub{audioTracks.length > 0 ? " · " + audioTracks.length : ""}') &&
-    pageSource.includes("AUDIO LANGUAGE") &&
-    pageSource.includes("watch-audio-unavailable") &&
-    !pageSource.includes("watch-track-controls") &&
-    !pageSource.includes(">Subtitles</span>") &&
-    !pageSource.includes("Audio / Dub") &&
-    !pageSource.includes("This server uses its own player."),
-    "Dub must stay visible and report when a source does not expose selectable tracks");
+    pageSource.includes("audioTracks.map") &&
+    !pageSource.includes("This external player may have its own audio language menu") &&
+    !pageSource.includes("This HLS stream does not publish alternate audio renditions"),
+    "The Dub menu must show only actual selectable language choices and must not show confusing empty-state explanations");
+  assert.ok(watchSource.includes("publicAudioVariants") &&
+    watchSource.includes("audioVariants: publicAudioVariants(resolved.audioVariants)") &&
+    partnerAdapter.includes("parseAudioVariants") &&
+    partnerAdapter.includes("audioVariants: entry.playback.audioVariants"),
+    "Authorised partner entries must pass validated per-language media URLs through the watch API");
+  assert.ok(pageSource.includes('href="/" aria-label="ALFAMVIES home"'),
+    "The ALFAMVIES brand logo must navigate directly to the homepage");
+  assert.ok(pageSource.includes("item.poster || item.backdrop") &&
+    searchSource.includes("poster: existing.poster || item.poster || null") &&
+    searchSource.includes("backdrop: existing.backdrop || item.backdrop || null"),
+    "Search cards must preserve artwork from metadata providers and fall back to backdrops when posters are absent");
   assert.ok(!streamlyServers.includes("autoPlay=true"),
     "VidFast must not be forced to autoplay inside its embedded frame");
   assert.ok(pageSource.includes("resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId)") &&
