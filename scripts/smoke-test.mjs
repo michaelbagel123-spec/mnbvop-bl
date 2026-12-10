@@ -70,7 +70,14 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const discoverySource = await readFile(new URL("../app/api/discover/route.ts", import.meta.url), "utf8");
+  const nextConfigSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
+  assert.equal(home.headers.get("x-content-type-options"), "nosniff", "Security headers must disable MIME sniffing");
+  assert.equal(home.headers.get("x-frame-options"), "DENY", "The site must refuse clickjacking via framing");
+  assert.match(home.headers.get("strict-transport-security") || "", /max-age=63072000/, "The site must advertise HTTPS-only transport");
+  assert.match(home.headers.get("content-security-policy") || "", /frame-ancestors 'none'/, "The site must prevent hostile framing");
   assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
   assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
   assert.ok(html.includes("cl-hero"), "Homepage must render the full-bleed carousel hero");
@@ -93,8 +100,11 @@ try {
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
   const discovery = await discoveryResponse.json();
   assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
-  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "Top 10 on ALFAMVIES"),
-    "Discovery must supply the branded Top 10 shelf");
+  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && /^Top 10 /.test(shelf.title)),
+    "Discovery must supply a clearly titled Top 10 shelf");
+  assert.ok(discoverySource.includes("trendingTodayItems.length ? trendingTodayItems : trendingItems") &&
+    discoverySource.includes("Top 10 Trending Right Now"),
+    "The Top 10 must prioritize today's catalogue trends and not claim unmeasured ALFAMVIES view counts");
   if (!discovery.configured) {
     for (const shelf of discovery.shelves) {
       const rowIds = shelf.items.map((item) => item.id);
@@ -155,6 +165,12 @@ try {
     assert.ok(simpsonsBody.results.some((item) =>
       item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
     ), "A singular Simpson search must find the animated TV series The Simpsons");
+    const simpsonsSuggestions = await request("/api/search?q=Simpson&type=all&mode=suggest&limit=6", 25000);
+    assert.equal(simpsonsSuggestions.status, 200, "Simpson autocomplete must return HTTP 200");
+    const simpsonsSuggestionBody = await simpsonsSuggestions.json();
+    assert.ok(simpsonsSuggestionBody.results.some((item) =>
+      item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
+    ), "A singular Simpson autocomplete search must find The Simpsons");
   } else {
     console.log("SKIP TMDB title-result integration checks: TMDB credentials are not configured in this local test environment.");
   }
@@ -329,6 +345,11 @@ try {
     pageSource.includes("resumeAt") &&
     pageSource.includes("resumePlayback"),
     "Dub must list only verified language variants and switch the actual media source while preserving playback position");
+  assert.ok(pageSource.includes('watchResult?.kind === "streamly")') &&
+    pageSource.includes("watch-dub-control") &&
+    pageSource.includes("watch-audio-empty") &&
+    !pageSource.includes("{audioTracks.length > 0 && ("),
+    "The Dub button must stay visible for active players even before any real audio tracks are exposed");
   assert.ok(pageSource.includes("buildNativeAudioTrackOptions") &&
     pageSource.includes("selectNativeAudioTrack") &&
     pageSource.includes("audioVariantOptions(result.audioVariants)"),
@@ -366,12 +387,25 @@ try {
     pageSource.includes("PREFERRED_AUDIO_LANGUAGE_KEY"),
     "HLS playback must restore the latest saved language during initial selection and later audio-group updates");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
-    pageSource.includes('title="Fullscreen (F)"'),
+    pageSource.includes('title="Toggle fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
   assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
-    pageSource.includes("const target = mediaElement || shell") &&
-    pageSource.includes("void target.requestFullscreen()"),
-    "Fullscreen must target the actual video or embedded player before falling back to the shell");
+    pageSource.includes("shell.requestFullscreen()") &&
+    !pageSource.includes("const target = mediaElement || shell"),
+    "Fullscreen must target the entire player shell so controls and media share one screen");
+  assert.ok(pageSource.includes("player-controls-hidden") &&
+    pageSource.includes("}, 5000)") &&
+    cssSource.includes(".watch-player-shell.player-controls-hidden") &&
+    cssSource.includes("object-fit: contain"),
+    "Player controls must hide after five seconds and fullscreen video must preserve the complete frame");
+  assert.ok(cssSource.includes("backdrop-filter: blur(25px) saturate(185%)") &&
+    cssSource.includes("linear-gradient(145deg, rgba(255,255,255,.16)"),
+    "Player menus and controls must use stronger liquid-glass surfaces");
+  assert.ok(nextConfigSource.includes("Strict-Transport-Security") &&
+    nextConfigSource.includes("X-Content-Type-Options") &&
+    nextConfigSource.includes("X-Frame-Options") &&
+    nextConfigSource.includes("frame-ancestors 'none'"),
+    "Next.js must configure security headers for transport, MIME, clickjacking and embedding");
   assert.ok(!pageSource.includes("EXTERNAL PLAYER ·") && !pageSource.includes("Open source ↗"),
     "The full-screen player must not show the external-player attribution strip");
 

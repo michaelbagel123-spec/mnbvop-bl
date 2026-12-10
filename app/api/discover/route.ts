@@ -132,7 +132,7 @@ export async function GET() {
     const action = genreMatches(/action|adventure/i);
     const featuredItems = [...movies.slice(0, 5), ...series.slice(0, 3)];
     const shelves = [
-      { id: "top10", title: "Top 10 on ALFAMVIES", eyebrow: "The most watched titles right now", description: "The most watched titles right now", items: topTen },
+      { id: "top10", title: "Top 10 Popular Picks", eyebrow: "Popular films and series", description: "Popular titles from the connected catalogues", items: topTen },
       { id: "current-tv", title: "Current & upcoming TV shows", eyebrow: "New episodes and premieres on the way", description: "New episodes and premieres on the way", items: series },
       { id: "trending", title: "Trending This Week", eyebrow: "What everyone is watching this week", description: "What everyone is watching this week", items: mixed },
       { id: "top-rated", title: "Top Rated Masterpieces", eyebrow: "Critically acclaimed cinema and all-time favorites", description: "Critically acclaimed cinema and all-time favorites", items: topRated },
@@ -210,13 +210,13 @@ export async function GET() {
   const airingTodayItems = mapList(airingToday?.results, "tv", 20);
   const onTheAirItems = mapList(onTheAir?.results, "tv", 20);
   const topRatedMovies = mapList(topMovies?.results, "movie", 20);
-  const topTen = [...trendingItems, ...trendingTodayItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 10);
+  const topTen = [...(trendingTodayItems.length ? trendingTodayItems : trendingItems), ...trendingItems, ...trendingTodayItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 10);
   const currentTv = [...airingTodayItems, ...onTheAirItems, ...topSeriesItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 20);
   const topRated = [...topRatedMovies, ...topSeriesItems].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20);
   const sciFi = [...trendingItems, ...topRatedMovies, ...topSeriesItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 20);
   const action = [...inTheaters, ...trendingItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 20);
   const shelves = [
-    { id: "top10", title: "Top 10 on ALFAMVIES", eyebrow: "The most watched titles right now", description: "The most watched titles right now", items: topTen },
+    { id: "top10", title: "Top 10 Trending Right Now", eyebrow: "Today's trending films and series", description: "Today's trending films and series across the catalogue", items: topTen },
     { id: "current-tv", title: "Current & upcoming TV shows", eyebrow: "New episodes and premieres on the way", description: "New episodes and premieres on the way", items: currentTv },
     { id: "trending", title: "Trending This Week", eyebrow: "What everyone is watching this week", description: "What everyone is watching this week", items: trendingItems },
     { id: "top-rated", title: "Top Rated Masterpieces", eyebrow: "Critically acclaimed cinema and all-time favorites", description: "Critically acclaimed cinema and all-time favorites", items: topRated },

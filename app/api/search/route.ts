@@ -259,13 +259,15 @@ export async function GET(request: NextRequest) {
     const terms = searchAliases(query);
     const suggestionPath = category === "movie" ? "/search/movie"
       : category === "series" ? "/search/tv" : "/search/multi";
-    const tmdbResponse = await tmdbRequest<{ results?: SearchItem[] }>(suggestionPath, {
-      query,
-      include_adult: "false",
-      language: "en-US",
-      page: "1"
-    });
-    let rawSuggestions = tmdbResponse?.results || [];
+    const tmdbSuggestionGroups = await Promise.all(terms.map((term) =>
+      tmdbRequest<{ results?: SearchItem[] }>(suggestionPath, {
+        query: term,
+        include_adult: "false",
+        language: "en-US",
+        page: "1"
+      })
+    ));
+    let rawSuggestions = tmdbSuggestionGroups.flatMap((group) => group?.results || []);
 
     // Run bounded typo candidates only when the direct lookup misses.
     if (rawSuggestions.length === 0) {

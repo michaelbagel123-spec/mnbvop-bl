@@ -282,6 +282,7 @@ export default function Home() {
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
   const [activeAudioTrack, setActiveAudioTrack] = useState<number | string>(-1);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
+  const [playerControlsVisible, setPlayerControlsVisible] = useState(true);
   const [subtitleTracks, setSubtitleTracks] = useState<AudioTrackOption[]>([]);
   const [activeSubtitleTrack, setActiveSubtitleTrack] = useState(-1);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
@@ -301,10 +302,42 @@ export default function Home() {
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
   const suggestionCacheRef = useRef(new Map<string, { items: CatalogueItem[]; cachedAt: number }>());
   const playerShellRef = useRef<HTMLDivElement>(null);
+  const playerControlsTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+
+  const revealPlayerControls = useCallback(() => {
+    setPlayerControlsVisible(true);
+    if (playerControlsTimerRef.current !== null) {
+      window.clearTimeout(playerControlsTimerRef.current);
+      playerControlsTimerRef.current = null;
+    }
+    if (!watching || watchLoading || audioMenuOpen || subtitleMenuOpen || streamlyServerMenuOpen) return;
+    playerControlsTimerRef.current = window.setTimeout(() => {
+      setPlayerControlsVisible(false);
+      playerControlsTimerRef.current = null;
+    }, 5000);
+  }, [watching, watchLoading, audioMenuOpen, subtitleMenuOpen, streamlyServerMenuOpen]);
+
+  useEffect(() => {
+    if (!watching) {
+      if (playerControlsTimerRef.current !== null) {
+        window.clearTimeout(playerControlsTimerRef.current);
+        playerControlsTimerRef.current = null;
+      }
+      setPlayerControlsVisible(true);
+      return;
+    }
+    revealPlayerControls();
+    return () => {
+      if (playerControlsTimerRef.current !== null) {
+        window.clearTimeout(playerControlsTimerRef.current);
+        playerControlsTimerRef.current = null;
+      }
+    };
+  }, [watching, watchResult, revealPlayerControls]);
 
   useEffect(() => {
     try {
@@ -1084,7 +1117,9 @@ export default function Home() {
   useEffect(() => {
     if (!watching) return;
     const handleKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") closeWatch();
+      if (event.key === "Escape") {
+        if (document.fullscreenElement !== playerShellRef.current) closeWatch();
+      }
       if (
         event.key.toLowerCase() === "f" &&
         !event.repeat &&
@@ -1111,24 +1146,19 @@ export default function Home() {
   }
 
   function togglePlayerFullscreen() {
+    const shell = playerShellRef.current;
+    if (!shell) return;
+    if (document.fullscreenElement === shell) {
+      void document.exitFullscreen().catch(() => undefined);
+      return;
+    }
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined);
       return;
     }
-
-    const shell = playerShellRef.current;
-    const mediaElement = (watchResult?.kind === "direct" || watchResult?.kind === "hls")
-      ? videoRef.current
-      : (watchResult?.kind === "vimeo" || watchResult?.kind === "streamly")
-        ? iframeRef.current
-        : null;
-    const target = mediaElement || shell;
-    if (!target) return;
-
-    void target.requestFullscreen().catch(() => {
-      // Some browsers restrict fullscreen on embedded media. Fall back to the full player shell.
-      if (target !== shell && shell) void shell.requestFullscreen().catch(() => undefined);
-    });
+    if (typeof shell.requestFullscreen === "function") {
+      void shell.requestFullscreen().then(revealPlayerControls).catch(() => undefined);
+    }
   }
 
   function enableSound() {
@@ -1308,7 +1338,7 @@ export default function Home() {
 
       {watching && (
         <div className="watch-player-overlay">
-          <section ref={playerShellRef} className="watch-player-shell" role="dialog" aria-modal="true" aria-labelledby="watch-title">
+          <section ref={playerShellRef} className={"watch-player-shell " + (playerControlsVisible ? "player-controls-visible" : "player-controls-hidden")} onPointerMove={revealPlayerControls} onPointerDown={revealPlayerControls} onTouchStart={revealPlayerControls} onFocusCapture={revealPlayerControls} role="dialog" aria-modal="true" aria-labelledby="watch-title">
             <header className="watch-topbar">
               <div className="watch-topbar-left">
                 <button className="watch-back" type="button" onClick={closeWatch} aria-label="Back to ALFAMVIES">
@@ -1373,7 +1403,7 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen (F)">
+                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Toggle fullscreen (F)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
                 </button>
                 <button className="watch-icon-control watch-close" type="button" onClick={closeWatch} aria-label="Close player" title="Close">×</button>
@@ -1399,12 +1429,13 @@ export default function Home() {
                   autoPlay
                   muted={playerMuted}
                   onVolumeChange={handleVideoVolumeChange}
+                  onPlay={revealPlayerControls}
                   onError={() => setPlayerError(true)}
                 />
               )}
 
               {!watchLoading && watchResult?.kind === "vimeo" && (
-                <iframe ref={iframeRef} className="watch-iframe" src={watchResult.film.embedUrl} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+                <iframe ref={iframeRef} className="watch-iframe" src={watchResult.film.embedUrl} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen onLoad={revealPlayerControls} />
               )}
 
               {!watchLoading && watchResult?.kind === "streamly" && activeStreamlyServer && (
@@ -1417,12 +1448,12 @@ export default function Home() {
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
-                  onLoad={() => { setStreamlyIframeError(false); }}
+                  onLoad={() => { setStreamlyIframeError(false); revealPlayerControls(); }}
                   onError={handleStreamlyFrameError}
                 />
               )}
 
-              {audioTracks.length > 0 && (
+              {(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "vimeo" || watchResult?.kind === "streamly") && (
                 <div className="watch-audio-menu-control watch-dub-control" aria-label="Audio language control">
                   <button
                     className="watch-icon-control watch-audio-trigger watch-dub-trigger"
@@ -1437,7 +1468,7 @@ export default function Home() {
                   </button>
                   {audioMenuOpen && (
                     <div className="watch-audio-menu watch-audio-menu-up" role="dialog" aria-label="Dub options">
-                      {audioTracks.map((track) => (
+                      {audioTracks.length > 0 ? audioTracks.map((track) => (
                         <button
                           type="button"
                           className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
@@ -1448,7 +1479,11 @@ export default function Home() {
                           <span>{track.name}</span>
                           {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
                         </button>
-                      ))}
+                      )) : (
+                        <div className="watch-audio-empty" role="status">
+                          No selectable alternate audio tracks are supplied by this source.
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
