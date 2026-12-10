@@ -909,13 +909,13 @@ export default function Home() {
       const preferredLanguage = readPreferredAudioLanguage();
       const preferredTrack = preferredLanguage
         ? options.find((track) => matchesAudioTrackPreference(
-            { id: track.id, lang: track.language ?? null, name: track.name },
+            { id: Number(track.id), lang: track.language ?? null, name: track.name },
             preferredLanguage
           ))
         : undefined;
       const currentTrack = options.find((track) => track.active);
       if (preferredTrack && currentTrack?.id !== preferredTrack.id) {
-        if (selectNativeAudioTrack(player as VideoWithNativeAudioTracks, preferredTrack.id)) {
+        if (selectNativeAudioTrack(player as VideoWithNativeAudioTracks, Number(preferredTrack.id))) {
           setActiveAudioTrack(preferredTrack.id);
           return;
         }
@@ -992,8 +992,13 @@ export default function Home() {
         // not only the group attached to the current quality level.
         const availableTracks = hls.allAudioTracks;
         const variants = audioVariantOptions(result.audioVariants);
+        const activeHlsTrackId = hls.audioTracks[hls.audioTrack]?.id;
         const hlsOptions = buildAudioTrackOptions(availableTracks)
-          .map((track) => ({ ...track, source: "hls" as const }));
+          .map((track) => ({
+            ...track,
+            source: "hls" as const,
+            active: track.id === activeHlsTrackId
+          }));
         const options = hlsOptions.length > 1 || variants.length === 0 ? hlsOptions : variants;
         setAudioTracks(options);
         if (options.some((track) => track.source === "variant")) {
