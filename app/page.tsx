@@ -630,18 +630,23 @@ export default function Home() {
     // subtitleTrack is an index within the currently active subtitle group,
     // while allSubtitleTracks uses manifest-wide track IDs.
     let activeGroupIndex = hls.subtitleTracks.findIndex((track) => track.id === trackId);
-    if (activeGroupIndex < 0) {
-      const matchedTrack = hls.setSubtitleOption(hlsTrack);
-      if (matchedTrack) {
-        activeGroupIndex = hls.subtitleTracks.findIndex((track) => track.id === matchedTrack.id);
-      }
+    if (activeGroupIndex >= 0) {
+      hls.subtitleTrack = activeGroupIndex;
+      hls.subtitleDisplay = true;
+      setActiveSubtitleTrack(hls.subtitleTracks[activeGroupIndex].id);
+      setSubtitleMenuOpen(false);
+      return;
     }
-    if (activeGroupIndex < 0) return;
 
-    hls.subtitleTrack = activeGroupIndex;
-    hls.subtitleDisplay = true;
-    setActiveSubtitleTrack(hls.subtitleTracks[activeGroupIndex].id);
-    setSubtitleMenuOpen(false);
+    // When the manifest has advertised this rendition but the active quality
+    // group has not been attached yet, setSubtitleOption stores the preference
+    // for HLS.js to apply as soon as that group becomes active.
+    const matchedTrack = hls.setSubtitleOption(hlsTrack);
+    if (matchedTrack) {
+      hls.subtitleDisplay = true;
+      setActiveSubtitleTrack(matchedTrack.id);
+      setSubtitleMenuOpen(false);
+    }
   }
 
   function disableSubtitles() {
@@ -773,7 +778,10 @@ export default function Home() {
         const options = buildAudioTrackOptions(hls.allSubtitleTracks);
         setSubtitleTracks(options);
         const currentTrack = hls.subtitleTracks[hls.subtitleTrack];
-        setActiveSubtitleTrack(currentTrack?.id ?? -1);
+        setActiveSubtitleTrack((previous) =>
+          currentTrack?.id ??
+          (hls.allSubtitleTracks.some((track) => track.id === previous) ? previous : -1)
+        );
       };
 
       hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
