@@ -778,9 +778,10 @@ export default function Home() {
         const options = buildAudioTrackOptions(hls.allSubtitleTracks);
         setSubtitleTracks(options);
         const currentTrack = hls.subtitleTracks[hls.subtitleTrack];
+        const availableSubtitleTracks = hls.allSubtitleTracks;
         setActiveSubtitleTrack((previous) =>
           currentTrack?.id ??
-          (hls.allSubtitleTracks.some((track) => track.id === previous) ? previous : -1)
+          (availableSubtitleTracks.some((track) => track.id === previous) ? previous : -1)
         );
       };
 
