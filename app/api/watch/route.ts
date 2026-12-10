@@ -4,6 +4,7 @@ import { buildStreamlyServers } from "@/lib/streamly-servers";
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
+import type { PlaybackAudioVariant } from "@/lib/streaming/contracts";
 import { resolveAudioMediaPlayback } from "@/lib/audio-media-service";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,16 @@ function justWatchSearchUrl(title: string, region: string): string {
   return url.toString();
 }
 
+function publicAudioVariants(variants?: PlaybackAudioVariant[]) {
+  return variants?.map((variant) => ({
+    language: variant.language,
+    label: variant.label,
+    delivery: variant.delivery,
+    url: variant.url,
+    default: variant.default
+  }));
+}
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
@@ -53,13 +64,14 @@ export async function GET(request: NextRequest) {
       licenseUrl: playback.licenseUrl || "",
       attribution: playback.attribution
     };
-    return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url }, {
+    return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url, audioVariants: publicAudioVariants(playback.audioVariants) }, {
       headers: { "Cache-Control": "no-store" }
     });
   }
   if (playback?.delivery === "file") {
     return NextResponse.json({
       kind: "direct",
+      audioVariants: publicAudioVariants(playback.audioVariants),
       film: {
         title: playback.title,
         year: playback.year,
@@ -297,7 +309,7 @@ export async function GET(request: NextRequest) {
         licenseUrl: resolved.licenseUrl || "",
         attribution: resolved.attribution
       };
-      return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url }, {
+      return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url, audioVariants: publicAudioVariants(resolved.audioVariants) }, {
         headers: { "Cache-Control": "no-store" }
       });
     }
