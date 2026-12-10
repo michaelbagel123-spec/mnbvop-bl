@@ -629,7 +629,10 @@ export default function Home() {
 
     // subtitleTrack is an index within the currently active subtitle group,
     // while allSubtitleTracks uses manifest-wide track IDs.
-    let activeGroupIndex = hls.subtitleTracks.findIndex((track) => track.id === trackId);
+    // Record the requested rendition as HLS.js's language preference so it
+    // can be restored if the active quality level changes subtitle groups.
+    const matchedTrack = hls.setSubtitleOption(hlsTrack);
+    const activeGroupIndex = hls.subtitleTracks.findIndex((track) => track.id === trackId);
     if (activeGroupIndex >= 0) {
       hls.subtitleTrack = activeGroupIndex;
       hls.subtitleDisplay = true;
@@ -638,13 +641,12 @@ export default function Home() {
       return;
     }
 
-    // When the manifest has advertised this rendition but the active quality
-    // group has not been attached yet, setSubtitleOption stores the preference
-    // for HLS.js to apply as soon as that group becomes active.
-    const matchedTrack = hls.setSubtitleOption(hlsTrack);
-    if (matchedTrack) {
+    // If the track is advertised in the master playlist but its group is not
+    // active yet, keep the requested choice visible. HLS.js applies the saved
+    // subtitlePreference when the matching group becomes active.
+    if (matchedTrack || hls.allSubtitleTracks.some((track) => track.id === trackId)) {
       hls.subtitleDisplay = true;
-      setActiveSubtitleTrack(matchedTrack.id);
+      setActiveSubtitleTrack(trackId);
       setSubtitleMenuOpen(false);
     }
   }
@@ -792,7 +794,9 @@ export default function Home() {
       });
       hls.on(HlsModule.Events.SUBTITLE_TRACKS_UPDATED, syncSubtitleTracks);
       hls.on(HlsModule.Events.SUBTITLE_TRACK_SWITCH, (_event, data) => {
-        if (active) setActiveSubtitleTrack(data.id);
+        // HLS.js also emits -1 while changing groups or detaching old tracks.
+        // Do not clear the viewer's requested language during that transition.
+        if (active && data.id >= 0) setActiveSubtitleTrack(data.id);
       });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
         if (active) {
