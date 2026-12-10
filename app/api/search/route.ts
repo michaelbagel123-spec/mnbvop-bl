@@ -50,6 +50,12 @@ function searchAliases(query: string): string[] {
   add(clean);
   if (/^the\s+/i.test(clean)) add(clean.replace(/^the\s+/i, ""));
 
+  // Surface the full franchise title while a viewer is still typing its prefix.
+  if (/^mira/i.test(clean)) {
+    add("Miraculous");
+    add("Miraculous: Tales of Ladybug & Cat Noir");
+  }
+
   const normalized = normalize(clean);
   if (!normalized.includes(" ")) {
     // Common singular/plural searches should still find a series whose official
