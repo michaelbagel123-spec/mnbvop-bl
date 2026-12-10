@@ -5,11 +5,15 @@ import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { searchPlayableCatalogue } from "@/lib/streaming/adapters";
 import { getCategoryCoverage } from "@/lib/streaming/registry";
 import { isKoreanTitle } from "@/lib/search-language";
+import { createTypoSearchVariants } from "@/lib/search-suggestions";
 
 export const dynamic = "force-dynamic";
 
 type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
 type MediaType = "movie" | "tv" | "live";
+type SuggestionCachePayload = { results: Array<{ id: string; title: string; mediaType: MediaType; year: string; overview: string; poster: string | null; rating: number | null; source: "catalogue" }>; category: Category; configured: boolean; mode: "suggest" };
+const suggestionCache = new Map<string, { payload: SuggestionCachePayload; expiresAt: number }>();
+
 type SearchItem = {
   id: number;
   title?: string;
@@ -189,6 +193,92 @@ export async function GET(request: NextRequest) {
       configured: tmdbConfigured(),
       catalogueSources: ["tmdb", "cinemeta", "anilist", "wikimedia-commons"],
       categoryCoverage
+    });
+  }
+
+  // Suggestions are intentionally lightweight: one TMDB lookup while typing,
+  // instead of querying every catalogue and provider for every keystroke.
+  if (request.nextUrl.searchParams.get("mode") === "suggest") {
+    const region = regionCode();
+    const cacheKey = region + "|" + category + "|" + normalize(query);
+    const cached = suggestionCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return NextResponse.json(cached.payload, {
+        headers: { "Cache-Control": "private, max-age=20, stale-while-revalidate=40" }
+      });
+    }
+
+    if (["live-tv", "sports"].includes(category)) {
+      return NextResponse.json({ results: [], category, configured: tmdbConfigured() });
+    }
+
+    const suggestionPath = category === "movie" ? "/search/movie"
+      : category === "series" ? "/search/tv" : "/search/multi";
+    const exact = await tmdbRequest<{ results?: SearchItem[] }>(suggestionPath, {
+      query,
+      include_adult: "false",
+      language: "en-US",
+      region,
+      page: "1"
+    });
+    let rawSuggestions = exact?.results || [];
+
+    // If an exact lookup has no hits, try a few bounded one-letter typo
+    // candidates. This catches common slips such as "Darkthouse" -> "Darkhouse".
+    if (rawSuggestions.length === 0) {
+      const typoVariants = createTypoSearchVariants(query, 4);
+      if (typoVariants.length) {
+        const typoGroups = await Promise.all(typoVariants.map((term) =>
+          tmdbRequest<{ results?: SearchItem[] }>(suggestionPath, {
+            query: term,
+            include_adult: "false",
+            language: "en-US",
+            region,
+            page: "1"
+          })
+        ));
+        rawSuggestions = typoGroups.flatMap((group) => group?.results || []);
+      }
+    }
+
+    const seenSuggestions = new Set<number>();
+    const results = rawSuggestions
+      .filter((item) => Number.isInteger(item.id) && !seenSuggestions.has(item.id))
+      .filter((item) => {
+        seenSuggestions.add(item.id);
+        return !isKoreanTitle(item) && (category === "all"
+          ? item.media_type === "movie" || item.media_type === "tv"
+          : category === "movie" || category === "series" || includeInCategory(item, category));
+      })
+      .filter((item) => Boolean(item.title || item.name))
+      .map((item) => {
+        const mediaType: MediaType = category === "movie" ? "movie"
+          : category === "series" ? "tv"
+          : item.media_type === "tv" ? "tv" : "movie";
+        const title = item.title || item.name || "";
+        return {
+          id: "tmdb:" + mediaType + ":" + item.id,
+          source: "catalogue" as const,
+          mediaType,
+          title,
+          year: (item.release_date || item.first_air_date || "").slice(0, 4),
+          overview: item.overview || "Details are available. Tap the title to check in-player playback.",
+          poster: posterUrl(item.poster_path),
+          rating: item.vote_average ? Math.round(item.vote_average * 10) / 10 : null
+        };
+      })
+      .sort((a, b) => relevanceRank(a.title, [query]) - relevanceRank(b.title, [query]))
+      .slice(0, Math.max(1, Math.min(8, Number(request.nextUrl.searchParams.get("limit")) || 6)));
+
+    const payload = { results, category, configured: tmdbConfigured(), mode: "suggest" };
+    suggestionCache.set(cacheKey, { payload, expiresAt: Date.now() + 45_000 });
+    while (suggestionCache.size > 300) {
+      const oldestKey = suggestionCache.keys().next().value;
+      if (!oldestKey) break;
+      suggestionCache.delete(oldestKey);
+    }
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "private, max-age=20, stale-while-revalidate=40" }
     });
   }
 
