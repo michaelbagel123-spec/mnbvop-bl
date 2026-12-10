@@ -379,6 +379,7 @@ export default function Home() {
     }
 
     const controller = new AbortController();
+    setSearchSuggestions([]);
     const timer = window.setTimeout(() => {
       setSuggestionsLoading(true);
       fetch("/api/search?q=" + encodeURIComponent(term) + "&type=" + category + "&mode=suggest&limit=6", {
@@ -392,11 +393,13 @@ export default function Home() {
           if (!controller.signal.aborted) {
             const items = Array.isArray(data.results) ? data.results.slice(0, 6) : [];
             setSearchSuggestions(items);
-            suggestionCacheRef.current.set(cacheKey, { items, cachedAt: Date.now() });
-            while (suggestionCacheRef.current.size > 60) {
-              const oldestKey = suggestionCacheRef.current.keys().next().value;
-              if (!oldestKey) break;
-              suggestionCacheRef.current.delete(oldestKey);
+            if (items.length > 0) {
+              suggestionCacheRef.current.set(cacheKey, { items, cachedAt: Date.now() });
+              while (suggestionCacheRef.current.size > 60) {
+                const oldestKey = suggestionCacheRef.current.keys().next().value;
+                if (!oldestKey) break;
+                suggestionCacheRef.current.delete(oldestKey);
+              }
             }
           }
         })
@@ -456,7 +459,7 @@ export default function Home() {
     setSearchError("");
     const cacheKey = selectedCategory + "|" + normalizeSearchTerm(value);
     const cached = searchCacheRef.current.get(cacheKey);
-    if (cached && Date.now() - cached.cachedAt < 90_000) {
+    if (cached && cached.items.length > 0 && Date.now() - cached.cachedAt < 90_000) {
       setSearchItems(cached.items);
       setSearchMessage(cached.message);
       setSearchLoading(false);
@@ -477,11 +480,15 @@ export default function Home() {
         const message = data.message || "";
         setSearchItems(items);
         setSearchMessage(message);
-        searchCacheRef.current.set(cacheKey, { items, message, cachedAt: Date.now() });
-        while (searchCacheRef.current.size > 30) {
-          const oldestKey = searchCacheRef.current.keys().next().value;
-          if (!oldestKey) break;
-          searchCacheRef.current.delete(oldestKey);
+        // Do not cache empty searches: a temporary catalogue timeout must not
+        // make the same title appear permanently missing for the next 90 seconds.
+        if (items.length > 0) {
+          searchCacheRef.current.set(cacheKey, { items, message, cachedAt: Date.now() });
+          while (searchCacheRef.current.size > 30) {
+            const oldestKey = searchCacheRef.current.keys().next().value;
+            if (!oldestKey) break;
+            searchCacheRef.current.delete(oldestKey);
+          }
         }
       }
     } catch (error) {
@@ -1236,7 +1243,9 @@ export default function Home() {
                 />
               )}
 
-              {(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "vimeo" || watchResult?.kind === "streamly") && (
+              {/* Show Dub only when HLS.js has discovered multiple real audio renditions.
+                  Third-party iframe players do not expose their track lists to this page. */}
+              {watchResult?.kind === "hls" && audioTracks.length > 1 && (
                 <div className="watch-audio-menu-control watch-dub-control" aria-label="Audio language control">
                   <button
                     className="watch-icon-control watch-audio-trigger watch-dub-trigger"
@@ -1251,27 +1260,19 @@ export default function Home() {
                   </button>
                   {audioMenuOpen && (
                     <div className="watch-audio-menu watch-audio-menu-up" role="dialog" aria-label="Dub options">
-                      <strong>AVAILABLE DUBS</strong>
-                      {watchResult.kind === "hls" && audioTracks.length > 0 ? (
-                        audioTracks.map((track) => (
-                          <button
-                            type="button"
-                            className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
-                            key={track.id}
-                            aria-pressed={track.id === activeAudioTrack}
-                            onClick={() => selectAudioTrack(track.id)}
-                          >
-                            <span>{track.name}</span>
-                            {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
-                          </button>
-                        ))
-                      ) : watchResult.kind === "streamly" ? (
-                        <p>This server uses its own player. ALFAMVIES cannot read or change that player's audio tracks. Use the server's audio menu when it provides one.</p>
-                      ) : watchResult.kind === "hls" ? (
-                        <p>This stream exposes only one audio track.</p>
-                      ) : (
-                        <p>This source does not expose selectable audio tracks to ALFAMVIES.</p>
-                      )}
+                      <strong>AUDIO LANGUAGE</strong>
+                      {audioTracks.map((track) => (
+                        <button
+                          type="button"
+                          className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
+                          key={track.id}
+                          aria-pressed={track.id === activeAudioTrack}
+                          onClick={() => selectAudioTrack(track.id)}
+                        >
+                          <span>{track.name}</span>
+                          {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>
