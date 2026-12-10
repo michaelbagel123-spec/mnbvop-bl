@@ -286,6 +286,7 @@ export async function GET(request: NextRequest) {
     if (resolved?.delivery === "file") {
       return NextResponse.json({
         kind: "direct",
+        audioVariants: publicAudioVariants(resolved.audioVariants),
         film: {
           title: resolved.title,
           year: resolved.year,
