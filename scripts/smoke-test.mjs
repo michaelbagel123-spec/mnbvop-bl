@@ -322,7 +322,7 @@ try {
     searchSource.includes("fromTVMaze") &&
     searchSource.includes("anilistItems.flatMap"),
     "Search must return movie and series catalogue metadata without in-player results");
-  assert.ok(pageSource.includes("audioTracks.length > 1") &&
+  assert.ok(pageSource.includes("audioTracks.length > 0") &&
     pageSource.includes('selected.source === "variant"') &&
     pageSource.includes('selected.delivery === "file"') &&
     pageSource.includes('selected.delivery === "hls"') &&
