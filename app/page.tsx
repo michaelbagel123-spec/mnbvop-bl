@@ -67,7 +67,7 @@ const PLAYER_VOLUME_KEY = "alfamvies:preferred-player-volume";
 const PREFERRED_STREAMLY_SERVER_KEY = "alfamvies:preferred-streamly-server";
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
-  | { kind: "hls"; film: OpenFilm; playlistUrl: string }
+  | { kind: "hls"; film: OpenFilm; playlistUrl: string; audioMediaService?: boolean; mediaType?: "movie" | "tv"; tmdbId?: string; season?: number; episode?: number }
   | { kind: "vimeo"; film: VimeoFilm }
   | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
@@ -493,7 +493,10 @@ export default function Home() {
     }
   }
 
-  const openTitle = useCallback(async (item: CatalogueItem) => {
+  const openTitle = useCallback(async (
+    item: CatalogueItem,
+    episodeSelection: { season: number; episode: number } = { season: 1, episode: 1 }
+  ) => {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -513,7 +516,12 @@ export default function Home() {
     setSubtitleMenuOpen(false);
 
     try {
-      const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id), {
+      const watchQuery = new URLSearchParams({ id: item.id });
+      if (item.mediaType === "tv") {
+        watchQuery.set("season", String(Math.max(1, episodeSelection.season)));
+        watchQuery.set("episode", String(Math.max(1, episodeSelection.episode)));
+      }
+      const response = await fetch("/api/watch?" + watchQuery.toString(), {
         cache: "no-store",
         signal: controller.signal
       });
@@ -543,6 +551,62 @@ export default function Home() {
     setStreamlyIframeError(false);
     setStreamlyServerMenuOpen(false);
   }, [watchResult]);
+
+  // Imported TV episodes use the same season/episode controls as external
+  // embeds, but each selection resolves to a fresh multi-audio HLS manifest.
+  useEffect(() => {
+    if (watchResult?.kind !== "hls" || !watchResult.audioMediaService || watchResult.mediaType !== "tv") return;
+    setStreamlySeason(watchResult.season || 1);
+    setStreamlyEpisode(watchResult.episode || 1);
+  }, [watchResult]);
+
+  useEffect(() => {
+    if (
+      watchResult?.kind !== "hls" ||
+      !watchResult.audioMediaService ||
+      watchResult.mediaType !== "tv" ||
+      !watching
+    ) return;
+
+    const requestedSeason = Math.max(1, streamlySeason);
+    const requestedEpisode = Math.max(1, streamlyEpisode);
+    if ((watchResult.season || 1) === requestedSeason && (watchResult.episode || 1) === requestedEpisode) return;
+
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setWatchResult(null);
+    setWatchLoading(true);
+    setPlayerError(false);
+    setAudioTracks([]);
+    setActiveAudioTrack(-1);
+    setAudioMenuOpen(false);
+
+    const watchQuery = new URLSearchParams({
+      id: watching.id,
+      season: String(requestedSeason),
+      episode: String(requestedEpisode)
+    });
+    fetch("/api/watch?" + watchQuery.toString(), {
+      cache: "no-store",
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        const result = await response.json() as WatchResult;
+        if (!response.ok) throw new Error("Episode playback lookup failed.");
+        if (!controller.signal.aborted) setWatchResult(result);
+      })
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setWatchResult({
+          kind: "alternative",
+          message: "This episode is not available in the connected media library or playback sources."
+        });
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setWatchLoading(false);
+      });
+  }, [watchResult, watching, streamlySeason, streamlyEpisode]);
 
   function selectStreamlyServer(serverId: number) {
     if (!streamlyServers.some((server) => server.id === serverId)) return;
@@ -1065,12 +1129,12 @@ export default function Home() {
                 <span className="watch-topbar-divider" />
                 <div className="watch-now-title">
                   <strong id="watch-title">{watching.title}</strong>
-                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{watchResult?.kind === "streamly" && watchResult.mediaType === "tv" ? " · S" + String(streamlySeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
+                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "streamly" && watchResult.mediaType === "tv") || (watchResult?.kind === "hls" && watchResult.audioMediaService && watchResult.mediaType === "tv")) ? " · S" + String(streamlySeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
                 </div>
               </div>
 
               <div className="watch-topbar-actions">
-                {watchResult?.kind === "streamly" && watchResult.mediaType === "tv" && (
+                {((watchResult?.kind === "streamly" && watchResult.mediaType === "tv") || (watchResult?.kind === "hls" && watchResult.audioMediaService && watchResult.mediaType === "tv")) && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
                     <label>SEASON
                       <input type="number" min="1" max="9999" value={streamlySeason} onChange={(event) => {
