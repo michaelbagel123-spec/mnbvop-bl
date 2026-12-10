@@ -128,6 +128,13 @@ try {
   assert.ok(miraculousBody.results.some((item) =>
     item.mediaType === "movie" && /miraculous/i.test(item.title)
   ), "Miraculous films must appear in all-catalogue search");
+
+  const familyGuySearch = await request("/api/search?q=Family%20Guy&type=all", 20000);
+  assert.equal(familyGuySearch.status, 200, "Family Guy search must return HTTP 200");
+  const familyGuyBody = await familyGuySearch.json();
+  assert.ok(familyGuyBody.results.some((item) =>
+    item.mediaType === "tv" && /^family guy$/i.test(item.title)
+  ), "Family Guy must appear in all-catalogue search through Cinemeta or TVmaze");
   if (discovery.configured) {
     const spiderMovies = allBody.results.filter((item) =>
       item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
@@ -295,6 +302,9 @@ try {
     "Vimeo playback must not force autoplay");
   assert.ok(pageSource.includes("cl-search-suggestions") && pageSource.includes("searchSuggestions.map"),
     "Search must show debounced title suggestions while a viewer types");
+  assert.ok(!pageSource.includes("IN-PLAYER") &&
+    !searchSource.includes("searchPlayableCatalogue"),
+    "Search cards must not mix in the unwanted IN-PLAYER/open-video catalogue");
   assert.ok(pageSource.includes("if (items.length > 0)") &&
     pageSource.includes("Do not cache empty searches"),
     "Empty or temporarily failed searches must not be cached as permanent missing titles");
@@ -308,25 +318,26 @@ try {
     searchSource.includes("mode") &&
     searchSource.includes("fromCinemeta"),
     "Search autocomplete must use Cinemeta when TMDB suggestions are unavailable");
-  assert.ok(searchSource.includes("item.playbackAvailable") &&
-    searchSource.includes("Number.isInteger(item.moviedb_id)") &&
+  assert.ok(!searchSource.includes("searchPlayableCatalogue") &&
+    searchSource.includes("fromTVMaze") &&
     searchSource.includes("anilistItems.flatMap"),
-    "Search must exclude metadata-only titles without an internal player route");
-  assert.ok(pageSource.includes("audioTracks.length > 1") &&
-    pageSource.includes("watchResult?.kind === \"hls\"") &&
-    !pageSource.includes("This server uses its own player.") &&
-    !pageSource.includes("This source does not expose selectable audio tracks"),
-    "Dub must appear only when ALFAMVIES has discovered multiple selectable HLS audio renditions");
+    "Search must return movie and series catalogue metadata without in-player results");
+  assert.ok(pageSource.includes('watchResult.kind === "streamly"') &&
+    pageSource.includes('watchResult.kind === "vimeo"') &&
+    pageSource.includes('watchResult.kind === "hls"') &&
+    pageSource.includes("audioTracks.length > 0") &&
+    !pageSource.includes("This server uses its own player."),
+    "Dub must remain available across supported player types and offer only genuine HLS tracks");
   assert.ok(pageSource.includes("watch-dub-control") &&
     pageSource.includes("watch-audio-menu-up") &&
-    pageSource.includes("audioTracks.length > 1") &&
     pageSource.includes(">Dub</span>") &&
     pageSource.includes("AUDIO LANGUAGE") &&
+    pageSource.includes("watch-audio-unavailable") &&
     !pageSource.includes("watch-track-controls") &&
     !pageSource.includes(">Subtitles</span>") &&
     !pageSource.includes("Audio / Dub") &&
     !pageSource.includes("This server uses its own player."),
-    "Dub must be positioned in the lower player controls and shown only for real multi-audio HLS streams");
+    "Dub must stay visible and report when a source does not expose selectable tracks");
   assert.ok(!streamlyServers.includes("autoPlay=true"),
     "VidFast must not be forced to autoplay inside its embedded frame");
   assert.ok(pageSource.includes("resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId)") &&
