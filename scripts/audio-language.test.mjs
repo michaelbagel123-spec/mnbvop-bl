@@ -3,8 +3,10 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   buildAudioTrackOptions,
+  buildNativeAudioTrackOptions,
   createHlsAudioPreference,
-  matchesAudioTrackPreference
+  matchesAudioTrackPreference,
+  selectNativeAudioTrack
 } from "../lib/audio-language.js";
 
 test("audio tracks use readable language names and preserve track descriptions", () => {
@@ -58,4 +60,39 @@ test("ALFAMVIES uses HLS.js 1.7.5 and exposes every advertised audio media group
   assert.ok(appSource.includes("hls.setAudioOption(preferredTrack)"));
   assert.ok(appSource.includes("Events.AUDIO_TRACK_SWITCHED"));
   assert.ok(!appSource.includes("hls.audioTrack = trackId"));
+});
+
+
+test("native video audio tracks are listed using their real language metadata", () => {
+  const video = {
+    audioTracks: [
+      { language: "it", label: "Stereo", enabled: false },
+      { language: "en-US", label: "", enabled: true },
+      { language: "fr", label: "Commentary", enabled: false }
+    ]
+  };
+  const rows = buildNativeAudioTrackOptions(video);
+  assert.deepEqual(rows.map((track) => track.name), [
+    "Italian · Stereo",
+    "English",
+    "French · Commentary"
+  ]);
+  assert.equal(rows.find((track) => track.active)?.id, 1);
+});
+
+test("native video audio selection enables only the chosen real track", () => {
+  const video = {
+    audioTracks: [
+      { language: "it", label: "Italian", enabled: false },
+      { language: "en", label: "English", enabled: true }
+    ]
+  };
+  assert.equal(selectNativeAudioTrack(video, 0), true);
+  assert.deepEqual(video.audioTracks.map((track) => track.enabled), [true, false]);
+  assert.equal(selectNativeAudioTrack(video, 9), false);
+});
+
+test("native track discovery safely reports no tracks when the browser lacks the API", () => {
+  assert.deepEqual(buildNativeAudioTrackOptions({}), []);
+  assert.equal(selectNativeAudioTrack({}, 0), false);
 });
