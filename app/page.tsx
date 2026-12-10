@@ -651,6 +651,9 @@ export default function Home() {
     // HLS.js 1.7.5 schedules this switch at a safe boundary by default and
     // can select a matching audio group on another quality level when needed.
     hls.setAudioOption(hlsTrack);
+    // Reflect the viewer's requested language immediately while HLS.js
+    // completes its scheduled rendition switch at the next safe boundary.
+    setActiveAudioTrack(trackId);
     setAudioMenuOpen(false);
     try {
       window.localStorage.setItem(
