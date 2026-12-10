@@ -57,6 +57,13 @@ try {
     throw new Error("Search language filter unit tests failed.\n" + searchLanguageTests.stdout + searchLanguageTests.stderr);
   }
   console.log(searchLanguageTests.stdout.trim());
+  const searchSuggestionTests = spawnSync(process.execPath, ["--test", new URL("./search-suggestions.test.mjs", import.meta.url).pathname], {
+    encoding: "utf8"
+  });
+  if (searchSuggestionTests.status !== 0) {
+    throw new Error("Search suggestion tests failed.\n" + searchSuggestionTests.stdout + searchSuggestionTests.stderr);
+  }
+  console.log(searchSuggestionTests.stdout.trim());
   await waitForServer();
 
   const home = await request("/");
@@ -111,6 +118,14 @@ try {
     item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
   );
   assert.ok(spiderMovies.length >= 3, "Spider-Man search must surface multiple films from the franchise");
+
+  const quickSearch = await request("/api/search?q=Spider-Man&type=all&mode=suggest&limit=6", 15000);
+  assert.equal(quickSearch.status, 200, "Fast title suggestions must return HTTP 200");
+  const quickBody = await quickSearch.json();
+  assert.equal(quickBody.mode, "suggest", "Fast title suggestions must use the lightweight mode");
+  assert.ok(Array.isArray(quickBody.results), "Fast title suggestions must return a results array");
+  assert.ok(quickBody.results.some((item) => /spider[- ]?man/i.test(item.title)),
+    "Fast title suggestions must find Spider-Man titles");
 
   const simpsonsSearch = await request("/api/search?q=Simpson&type=all", 25000);
   assert.equal(simpsonsSearch.status, 200, "Simpson alias search must return HTTP 200");
@@ -204,8 +219,9 @@ try {
     "Streamly adapter must use the source's external embed endpoints");
   assert.ok(streamlyServers.includes("autoPlay=false") && streamlyServers.includes("autoplay=false"),
     "VidFast and VidLink embeds must not autoplay muted by default");
-  assert.ok(pageSource.includes("Press Play inside the video to start with sound"),
-    "Third-party iframe playback must explain the user-gesture needed for audible playback");
+  assert.ok(!pageSource.includes("Press Play inside the video to start with sound") &&
+    !pageSource.includes("watch-embed-sound-note"),
+    "The extra sound instruction must be absent from the movie player");
   assert.ok(watchSource.includes("buildStreamlyServers") && watchSource.includes('kind: "streamly"'),
     "Watch API must return the generated multi-server list when it has a TMDB ID");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
@@ -216,6 +232,11 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
     "The full-screen player must preserve series episode and playback server selection");
+  assert.ok(pageSource.includes("hls.allSubtitleTracks") &&
+    pageSource.includes("hls.setSubtitleOption(hlsTrack)") &&
+    pageSource.includes("Events.SUBTITLE_TRACKS_UPDATED") &&
+    pageSource.includes("Events.SUBTITLE_TRACK_SWITCH"),
+    "HLS playback must list and switch real subtitle tracks");
   assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") &&
     pageSource.includes("hls.allAudioTracks") &&
     pageSource.includes("hls.setAudioOption(hlsTrack)") &&
@@ -244,8 +265,14 @@ try {
     searchSource.includes("Number.isInteger(item.moviedb_id)") &&
     searchSource.includes("anilistItems.flatMap"),
     "Search must exclude metadata-only titles without an internal player route");
-  assert.ok(pageSource.includes("watch-audio-menu-control") && pageSource.includes("Audio and dubbing are controlled by this embedded player"),
-    "Every playable source must show the Audio/Dub panel and explain provider-owned tracks");
+  assert.ok(pageSource.includes("watch-track-controls") &&
+    pageSource.includes(">Subtitles</span>") &&
+    pageSource.includes(">Dub</span>") &&
+    pageSource.includes("AVAILABLE DUBS") &&
+    pageSource.includes("SUBTITLES") &&
+    !pageSource.includes("Audio / Dub") &&
+    !pageSource.includes("Audio and dubbing are controlled by this embedded player"),
+    "The player must show adjacent Subtitles and Dub menus without the old explanation");
   assert.ok(!streamlyServers.includes("autoPlay=true"),
     "VidFast must not be forced to autoplay inside its embedded frame");
   assert.ok(pageSource.includes("resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId)") &&
