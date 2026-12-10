@@ -2549,3 +2549,73 @@ body{background:#080808;color:#f5f5f1}
  .watch-dub-control{right:clamp(114px,31vw,128px);bottom:16px}
  .watch-dub-trigger{min-width:62px;gap:4px;padding:0 6px}
 }
+
+
+/* Responsive and rendering-cost refinements for ALFAMVIES. */
+.cl-home{min-height:100dvh}
+.cl-section:not(.cl-search-results){content-visibility:auto;contain-intrinsic-size:auto 410px}
+.cl-poster-art img,.cl-wide-art img{background:#10141b}
+.cl-poster-card img,.cl-topten-card img,.cl-wide-card img{backface-visibility:hidden}
+@media(min-width:1600px){
+  .cl-home{max-width:2560px;margin-inline:auto}
+  .cl-gutter{padding-left:clamp(56px,4.4vw,118px);padding-right:clamp(56px,4.4vw,118px)}
+  .cl-header{height:82px}
+  .cl-brand-name{font-size:19px}
+  .cl-primary-nav{gap:clamp(24px,2.1vw,42px)}
+  .cl-primary-nav a{font-size:14px}
+  .cl-hero{height:82svh;min-height:720px;max-height:1280px}
+  .cl-hero h1{font-size:clamp(58px,5vw,104px)}
+  .cl-hero-description{font-size:15px;max-width:650px}
+  .cl-section-heading h2{font-size:clamp(25px,2vw,36px)}
+  .cl-slider-track{gap:clamp(16px,1.1vw,24px)}
+  .cl-poster-card{width:clamp(190px,11vw,252px)}
+  .cl-wide-card{width:clamp(340px,23vw,480px)}
+  .cl-poster-copy strong,.cl-wide-copy strong{font-size:14px}
+}
+@media(min-width:2400px){
+  .cl-home{max-width:3000px}
+  .cl-header-inner{max-width:2800px;margin-inline:auto}
+  .cl-slider-track{gap:26px}
+  .cl-poster-card{width:260px}
+  .cl-wide-card{width:500px}
+  .watch-topbar{min-height:92px}
+  .watch-now-title strong{font-size:18px}
+  .watch-icon-control{min-width:46px;min-height:46px}
+}
+@media(max-width:760px){
+  .cl-header-glass{backdrop-filter:blur(13px) saturate(145%);-webkit-backdrop-filter:blur(13px) saturate(145%)}
+  .cl-hero-background{animation:none;transform:none}
+  .cl-slider-track{-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;gap:11px}
+  .cl-poster-card,.cl-topten-card,.cl-wide-card{scroll-snap-align:start}
+  .cl-search-panel{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .cl-search-suggestion{min-height:42px}
+}
+@media(max-width:560px){
+  .cl-gutter{padding-left:15px;padding-right:15px}
+  .cl-hero{height:auto;min-height:560px;padding-top:78px}
+  .cl-hero-background{background-position:center top}
+  .cl-section{margin-bottom:30px}
+  .cl-section-heading{gap:9px}
+  .cl-section-heading h2{font-size:20px}
+  .cl-slider-track{padding-top:8px;padding-bottom:11px}
+  .cl-poster-card{width:128px}
+  .cl-wide-card{width:min(78vw,310px)}
+  .cl-search-panel{width:calc(100% - 20px);left:10px;right:10px}
+  .cl-search-panel form{gap:7px}
+  .cl-search-panel input{min-width:0;font-size:14px}
+  .cl-search-panel select{max-width:94px}
+}
+@media(max-width:380px){
+  .cl-brand-name{font-size:13px}
+  .cl-header-actions{gap:5px}
+  .cl-header-search{width:36px;min-width:36px}
+  .cl-poster-card{width:116px}
+  .cl-hero h1{font-size:clamp(38px,11vw,48px)}
+}
+@media(hover:none){
+  .cl-poster-card:hover .cl-poster-art img,.cl-wide-card:hover .cl-wide-art img{transform:none;filter:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .cl-hero-background{animation:none;transform:none}
+  .cl-section{scroll-behavior:auto}
+}
