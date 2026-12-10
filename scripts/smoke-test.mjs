@@ -391,9 +391,11 @@ try {
     pageSource.includes('title="Toggle fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
   assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
-    pageSource.includes("shell.requestFullscreen()") &&
+    pageSource.includes("shell?.requestFullscreen?.bind(shell)") &&
+    pageSource.includes("webkitEnterFullscreen") &&
+    pageSource.includes('orientation?.lock?.("landscape")') &&
     !pageSource.includes("const target = mediaElement || shell"),
-    "Fullscreen must target the entire player shell so controls and media share one screen");
+    "Fullscreen must target the player shell, use native mobile-video fallbacks and request landscape when supported");
   assert.ok(pageSource.includes("player-controls-hidden") &&
     pageSource.includes("}, 5000)") &&
     cssSource.includes(".watch-player-shell.player-controls-hidden") &&
