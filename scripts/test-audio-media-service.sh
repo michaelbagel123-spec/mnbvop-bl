@@ -6,23 +6,23 @@ CONTAINER="alfamvies-audio-media-ci"
 TOKEN="alfamvies-ci-audio-token"
 BASE="http://127.0.0.1:18080"
 TMP_DIR="$(mktemp -d)"
-DATA_DIR="$TMP_DIR/data"
+VOLUME="alfamvies-audio-media-ci-data"
 
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  docker volume rm "$VOLUME" >/dev/null 2>&1 || true
   docker rmi -f "$IMAGE" >/dev/null 2>&1 || true
-  # Files are written by the root user inside the test container.
-  sudo rm -rf "$TMP_DIR"
+  rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
 
 docker build -t "$IMAGE" services/audio-media
-mkdir -p "$DATA_DIR"
+docker volume create "$VOLUME" >/dev/null
 docker run -d --name "$CONTAINER" -p 18080:8080 \
   -e AUDIO_MEDIA_API_TOKEN="$TOKEN" \
   -e ALFAMVIES_ORIGIN="http://127.0.0.1:3000" \
   -e MEDIA_ROOT=/data \
-  -v "$DATA_DIR:/data" "$IMAGE" >/dev/null
+  -v "$VOLUME:/data" "$IMAGE" >/dev/null
 
 for attempt in $(seq 1 40); do
   if curl -fsS "$BASE/healthz" >/dev/null 2>&1; then break; fi
