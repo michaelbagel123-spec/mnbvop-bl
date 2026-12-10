@@ -44,6 +44,46 @@ The optional `partner-feed` adapter is ready for a supplier-provided JSON feed a
 
 The feed must use schema version `1` and identify its supplier as `sofast` or `fast-channels-tv`. Each item supplies an ID, category, media type, title, playback URL and MIME type, a supplier reference URL, and rights evidence (an entitlement reference, territories, `operatorApproved: true`, and optional start/end dates). The operator must set `operatorApproved` only after independently reviewing the underlying agreement and title/event entitlement. Items without current rights for `STREAMING_REGION` are filtered out. Feed, media, poster and reference URLs must use HTTPS and an exact host listed in `ALFAMVIES_PARTNER_ALLOWED_HOSTS`. The feed requires a server-side bearer token. HLS delivery also requires supplier CORS permission for manifests and media segments. Encrypted HLS/DRM licence-server flows, DASH and arbitrary iframe embeds are intentionally not enabled by this generic adapter.
 
+A supplier can also provide an optional `playback.audioVariants` array to expose a genuine language picker. Include one entry for each language-specific video stream (not just a label), and make exactly one entry the default. The default entry's URL, delivery type and MIME type must exactly match the main `playback` object. Every URL is checked against the same HTTPS host allowlist. Example:
+
+```json
+{
+  "playback": {
+    "delivery": "hls",
+    "url": "https://media.example.org/movie-en/master.m3u8",
+    "mimeType": "application/vnd.apple.mpegurl",
+    "audioVariants": [
+      {
+        "language": "en",
+        "label": "English",
+        "delivery": "hls",
+        "url": "https://media.example.org/movie-en/master.m3u8",
+        "mimeType": "application/vnd.apple.mpegurl",
+        "default": true
+      },
+      {
+        "language": "it",
+        "label": "Italiano",
+        "delivery": "hls",
+        "url": "https://media.example.org/movie-it/master.m3u8",
+        "mimeType": "application/vnd.apple.mpegurl",
+        "default": false
+      },
+      {
+        "language": "de",
+        "label": "Deutsch",
+        "delivery": "hls",
+        "url": "https://media.example.org/movie-de/master.m3u8",
+        "mimeType": "application/vnd.apple.mpegurl",
+        "default": false
+      }
+    ]
+  }
+}
+```
+
+When the viewer selects a language, ALFAMVIES changes to that actual media stream and attempts to preserve the playback position. The menu is populated from validated manifest tracks or these supplier-provided streams only. A third-party iframe that provides no documented audio-track API or authorised per-language URLs cannot be controlled by the parent site, so it will not be given fake language choices.
+
 Configure `ALFAMVIES_PARTNER_PROVIDER_ID`, `ALFAMVIES_PARTNER_FEED_URL`, `ALFAMVIES_PARTNER_FEED_TOKEN` and `ALFAMVIES_PARTNER_ALLOWED_HOSTS` only after a supplier provides them. The adapter also requires `ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED=true`, which the operator must set only after reviewing the contract and item/event entitlement schedule. Each feed entry must also include `rights.operatorApproved: true`. A populated environment is labelled **feed set — verify**, not fully integrated. Returned titles still need rights review and an actual in-player test before public launch. No supplier credential or agreement is included in this repository.
 
 ### Supplier integrations prepared, but not connected
