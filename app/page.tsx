@@ -627,9 +627,20 @@ export default function Home() {
     const hlsTrack = hls?.allSubtitleTracks.find((track) => track.id === trackId);
     if (!hls || !selected || !hlsTrack) return;
 
-    hls.setSubtitleOption(hlsTrack);
+    // subtitleTrack is an index within the currently active subtitle group,
+    // while allSubtitleTracks uses manifest-wide track IDs.
+    let activeGroupIndex = hls.subtitleTracks.findIndex((track) => track.id === trackId);
+    if (activeGroupIndex < 0) {
+      const matchedTrack = hls.setSubtitleOption(hlsTrack);
+      if (matchedTrack) {
+        activeGroupIndex = hls.subtitleTracks.findIndex((track) => track.id === matchedTrack.id);
+      }
+    }
+    if (activeGroupIndex < 0) return;
+
+    hls.subtitleTrack = activeGroupIndex;
     hls.subtitleDisplay = true;
-    setActiveSubtitleTrack(trackId);
+    setActiveSubtitleTrack(hls.subtitleTracks[activeGroupIndex].id);
     setSubtitleMenuOpen(false);
   }
 
