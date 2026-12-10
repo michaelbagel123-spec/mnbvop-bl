@@ -4,6 +4,7 @@ import { buildStreamlyServers } from "@/lib/streamly-servers";
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
+import { resolveAudioMediaPlayback } from "@/lib/audio-media-service";
 
 export const dynamic = "force-dynamic";
 
@@ -191,8 +192,45 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
   }
 
+  // Prefer the dedicated multi-audio HLS library when this exact title or
+  // episode has been imported into the FFmpeg media service. A miss falls
+  // through to the existing provider adapters and external-source handling.
+  if (streamlyTmdbId) {
+    const requestedSeason = Math.max(1, Number.parseInt(request.nextUrl.searchParams.get("season") || "1", 10) || 1);
+    const requestedEpisode = Math.max(1, Number.parseInt(request.nextUrl.searchParams.get("episode") || "1", 10) || 1);
+    const audioMedia = await resolveAudioMediaPlayback(
+      mediaType,
+      streamlyTmdbId,
+      requestedSeason,
+      requestedEpisode
+    );
+    if (audioMedia) {
+      const resolvedTitle = audioMedia.title || title;
+      const resolvedYear = audioMedia.year || mediaYear;
+      const resolvedOverview = audioMedia.overview || "";
+      return NextResponse.json({
+        kind: "hls",
+        film: {
+          title: resolvedTitle,
+          year: resolvedYear,
+          overview: resolvedOverview,
+          videoUrl: audioMedia.playlistUrl,
+          pageUrl: audioMedia.playlistUrl,
+          licenseName: "ALFAMVIES Media Library",
+          licenseUrl: ""
+        },
+        playlistUrl: audioMedia.playlistUrl,
+        audioMediaService: true,
+        mediaType,
+        tmdbId: streamlyTmdbId,
+        season: mediaType === "tv" ? requestedSeason : undefined,
+        episode: mediaType === "tv" ? requestedEpisode : undefined
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
   // Catalogue metadata and availability are not a video stream. Ask only registered,
-  // authorised playback adapters for an exact title match; never infer a stream from TMDB.
+  // configured playback adapters for an exact title match; never infer a stream from TMDB.
   const sourceCandidates = await searchPlayableCatalogue(title, sourceCategory, 12);
   const expectedTitle = normalizeTitle(title);
   const matchingSource = sourceCandidates.find((candidate) => {
