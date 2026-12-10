@@ -176,8 +176,8 @@ export function GenreBrowser({
               {movies.map((item) => (
                 <button className="title-card" key={item.id} type="button" onClick={() => openTitle(item)}>
                   <span className="poster-wrap">
-                    {item.poster
-                      ? <img className="poster-image" src={item.poster} alt="" loading="lazy" />
+                    {item.poster || item.backdrop
+                      ? <img className="poster-image" src={item.poster || item.backdrop || ""} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                       : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
                     <span className="poster-shade" />
                     <span className="poster-play"><span>↗</span></span>
