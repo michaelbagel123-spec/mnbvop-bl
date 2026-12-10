@@ -154,8 +154,8 @@ function TitleCard({
   return (
     <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => void openTitle(item)}>
       <span className="poster-wrap">
-        {item.poster
-          ? <img className="poster-image" src={item.poster} alt="" loading="lazy" />
+        {item.poster || item.backdrop
+          ? <img className="poster-image" src={item.poster || item.backdrop || ""} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
           : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
         <span className="poster-shade" />
         <span className="poster-play"><span>↗</span></span>
@@ -217,7 +217,7 @@ function BrowseShelf({
                 <span className="cl-topten-artline">
                   <span className="cl-topten-rank" aria-hidden="true">{index + 1}</span>
                   <span className="cl-topten-poster">
-                    {item.poster ? <img src={item.poster} alt="" loading="lazy" draggable="false" /> : <span className="cl-art-fallback">ALFA</span>}
+                    {item.poster || item.backdrop ? <img src={item.poster || item.backdrop || ""} alt="" loading="lazy" decoding="async" draggable="false" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <span className="cl-art-fallback">ALFA</span>}
                     <span className="cl-card-play" aria-hidden="true">▶</span>
                   </span>
                 </span>
@@ -226,7 +226,7 @@ function BrowseShelf({
             ) : isWide ? (
               <>
                 <span className="cl-wide-art">
-                  {item.backdrop || item.poster ? <img src={item.backdrop || item.poster || ""} alt="" loading="lazy" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
+                  {item.backdrop || item.poster ? <img src={item.backdrop || item.poster || ""} alt="" loading="lazy" decoding="async" draggable="false" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
                 </span>
                 <span className="cl-wide-copy">
@@ -237,7 +237,7 @@ function BrowseShelf({
             ) : (
               <>
                 <span className="cl-poster-art">
-                  {item.poster ? <img src={item.poster} alt="" loading="lazy" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
+                  {item.poster || item.backdrop ? <img src={item.poster || item.backdrop || ""} alt="" loading="lazy" decoding="async" draggable="false" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
                   
                 </span>
@@ -1221,7 +1221,7 @@ export default function Home() {
       )}
 
       <section className="cl-hero" id="home" aria-roledescription="carousel">
-        <div key={activeFeatured?.id || "empty-feature"} className="cl-hero-background" style={activeFeatured?.backdrop ? { backgroundImage: "url(" + activeFeatured.backdrop + ")" } : undefined} />
+        <div key={activeFeatured?.id || "empty-feature"} className="cl-hero-background" style={(activeFeatured?.backdrop || activeFeatured?.poster) ? { backgroundImage: "url(" + (activeFeatured.backdrop || activeFeatured.poster) + ")" } : undefined} />
         <div className="cl-hero-vignette" />
         <div className="cl-hero-inner cl-gutter">
           <div className="cl-hero-copy">
@@ -1262,7 +1262,7 @@ export default function Home() {
                 const item = featuredItems[(featuredIndex + index + 1) % featuredItems.length];
                 return (
                   <button type="button" key={item.id} className="cl-next-card" onClick={() => setFeaturedIndex((featuredIndex + index + 1) % featuredItems.length)}>
-                    <span className="cl-next-art">{item.poster || item.backdrop ? <img src={item.poster || item.backdrop || ""} alt="" loading="lazy" /> : <span>ALFA</span>}</span>
+                    <span className="cl-next-art">{item.poster || item.backdrop ? <img src={item.poster || item.backdrop || ""} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : <span>ALFA</span>}</span>
                     <span className="cl-next-copy"><small>No. {String((featuredIndex + index + 1) % featuredItems.length + 1).padStart(2, "0")}</small><strong>{item.title}</strong><em>{item.year} / {item.mediaType === "tv" ? "Series" : "Film"}</em></span>
                     <span className="cl-next-arrow">↗</span>
                   </button>
