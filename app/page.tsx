@@ -20,7 +20,6 @@ type CatalogueItem = {
   poster: string | null;
   backdrop?: string | null;
   rating: number | null;
-  directAvailable?: boolean;
 };
 
 type Shelf = {
@@ -137,7 +136,7 @@ function TitleCard({
           : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
         <span className="poster-shade" />
         <span className="poster-play"><span>↗</span></span>
-        {item.directAvailable && <span className="card-source-tag">IN-PLAYER</span>}
+        
         {rank && <span className="rank-number">{rank}</span>}
       </span>
       <span className="title-card-copy">
@@ -217,7 +216,7 @@ function BrowseShelf({
                 <span className="cl-poster-art">
                   {item.poster ? <img src={item.poster} alt="" loading="lazy" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
-                  {item.directAvailable && <span className="cl-source-pill">IN-PLAYER</span>}
+                  
                 </span>
                 <span className="cl-poster-copy">
                   <strong>{item.title}</strong>
@@ -1243,9 +1242,11 @@ export default function Home() {
                 />
               )}
 
-              {/* Show Dub only when HLS.js has discovered multiple real audio renditions.
-                  Third-party iframe players do not expose their track lists to this page. */}
-              {watchResult?.kind === "hls" && audioTracks.length > 1 && (
+              {/* Keep Dub available in every supported player. The menu lists
+                  switchable languages only when the source exposes real audio renditions. */}
+              {!watchLoading && watchResult &&
+                (watchResult.kind === "direct" || watchResult.kind === "hls" ||
+                  watchResult.kind === "vimeo" || watchResult.kind === "streamly") && (
                 <div className="watch-audio-menu-control watch-dub-control" aria-label="Audio language control">
                   <button
                     className="watch-icon-control watch-audio-trigger watch-dub-trigger"
@@ -1261,18 +1262,31 @@ export default function Home() {
                   {audioMenuOpen && (
                     <div className="watch-audio-menu watch-audio-menu-up" role="dialog" aria-label="Dub options">
                       <strong>AUDIO LANGUAGE</strong>
-                      {audioTracks.map((track) => (
-                        <button
-                          type="button"
-                          className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
-                          key={track.id}
-                          aria-pressed={track.id === activeAudioTrack}
-                          onClick={() => selectAudioTrack(track.id)}
-                        >
-                          <span>{track.name}</span>
-                          {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
-                        </button>
-                      ))}
+                      {watchResult.kind === "hls" && audioTracks.length > 0 ? (
+                        <>
+                          {audioTracks.length === 1 && <p className="watch-audio-unavailable">Only one audio language is supplied by this stream.</p>}
+                          {audioTracks.map((track) => (
+                            <button
+                              type="button"
+                              className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
+                              key={track.id}
+                              aria-pressed={track.id === activeAudioTrack}
+                              onClick={() => selectAudioTrack(track.id)}
+                            >
+                              <span>{track.name}</span>
+                              {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
+                            </button>
+                          ))}
+                        </>
+                      ) : (
+                        <p className="watch-audio-unavailable">
+                          {watchResult.kind === "hls"
+                            ? "This stream does not publish selectable audio tracks."
+                            : watchResult.kind === "direct"
+                              ? "This video file does not expose alternate audio tracks."
+                              : "This external player keeps its audio tracks inside its own player. ALFAMVIES can switch languages only when a source exposes its audio tracks."}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
