@@ -1147,18 +1147,52 @@ export default function Home() {
 
   function togglePlayerFullscreen() {
     const shell = playerShellRef.current;
-    if (!shell) return;
-    if (document.fullscreenElement === shell) {
-      void document.exitFullscreen().catch(() => undefined);
+    const video = videoRef.current as (HTMLVideoElement & {
+      webkitEnterFullscreen?: () => void;
+      webkitEnterFullScreen?: () => void;
+    }) | null;
+    const orientation = window.screen.orientation as (ScreenOrientation & {
+      lock?: (orientation: "landscape") => Promise<void>;
+      unlock?: () => void;
+    }) | undefined;
+
+    const isFullscreen = document.fullscreenElement === shell ||
+      (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement === shell;
+    if (isFullscreen) {
+      const exit = document.exitFullscreen?.bind(document) ||
+        (document as Document & { webkitExitFullscreen?: () => Promise<void> }).webkitExitFullscreen?.bind(document);
+      if (exit) void exit().catch(() => undefined);
+      orientation?.unlock?.();
       return;
     }
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
+
+    // iPhone Safari supports native video fullscreen even where the Fullscreen API
+    // is unavailable for arbitrary elements. Keep this call inside the tap handler.
+    if (!shell?.requestFullscreen && video) {
+      const enterVideoFullscreen = video.webkitEnterFullscreen || video.webkitEnterFullScreen;
+      if (enterVideoFullscreen) {
+        enterVideoFullscreen.call(video);
+        return;
+      }
+    }
+
+    const request = shell?.requestFullscreen?.bind(shell) ||
+      (shell as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> }) | null)?.webkitRequestFullscreen?.bind(shell);
+    if (!request) {
+      // Last-resort native fullscreen for mobile browsers that expose video fullscreen only.
+      const enterVideoFullscreen = video?.webkitEnterFullscreen || video?.webkitEnterFullScreen;
+      if (enterVideoFullscreen) enterVideoFullscreen.call(video);
       return;
     }
-    if (typeof shell.requestFullscreen === "function") {
-      void shell.requestFullscreen().then(revealPlayerControls).catch(() => undefined);
-    }
+    void request().then(() => {
+      revealPlayerControls();
+      // Landscape locking is best-effort: iOS Safari may reject it, while
+      // Android browsers generally allow it after entering fullscreen.
+      return orientation?.lock?.("landscape").catch(() => undefined);
+    }).catch(() => {
+      const enterVideoFullscreen = video?.webkitEnterFullscreen || video?.webkitEnterFullScreen;
+      if (enterVideoFullscreen) enterVideoFullscreen.call(video);
+    });
   }
 
   function enableSound() {
@@ -1468,7 +1502,7 @@ export default function Home() {
                   </button>
                   {audioMenuOpen && (
                     <div className="watch-audio-menu watch-audio-menu-up" role="dialog" aria-label="Dub options">
-                      {audioTracks.map((track) => (
+                      {audioTracks.length > 0 ? audioTracks.map((track) => (
                         <button
                           type="button"
                           className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
@@ -1479,7 +1513,9 @@ export default function Home() {
                           <span>{track.name}</span>
                           {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
                         </button>
-                      ))}
+                      )) : (
+                        <p role="status">No alternate audio tracks are exposed by this playback source.</p>
+                      )}
                     </div>
                   )}
                 </div>
