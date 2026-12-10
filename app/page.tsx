@@ -1468,7 +1468,7 @@ export default function Home() {
                   </button>
                   {audioMenuOpen && (
                     <div className="watch-audio-menu watch-audio-menu-up" role="dialog" aria-label="Dub options">
-                      {audioTracks.length > 0 ? audioTracks.map((track) => (
+                      {audioTracks.map((track) => (
                         <button
                           type="button"
                           className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
@@ -1479,11 +1479,7 @@ export default function Home() {
                           <span>{track.name}</span>
                           {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
                         </button>
-                      )) : (
-                        <div className="watch-audio-empty" role="status">
-                          No selectable alternate audio tracks are supplied by this source.
-                        </div>
-                      )}
+                      ))}
                     </div>
                   )}
                 </div>

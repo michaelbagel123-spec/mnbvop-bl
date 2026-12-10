@@ -347,9 +347,10 @@ try {
     "Dub must list only verified language variants and switch the actual media source while preserving playback position");
   assert.ok(pageSource.includes('watchResult?.kind === "streamly")') &&
     pageSource.includes("watch-dub-control") &&
-    pageSource.includes("watch-audio-empty") &&
-    !pageSource.includes("{audioTracks.length > 0 && ("),
-    "The Dub button must stay visible for active players even before any real audio tracks are exposed");
+    pageSource.includes("audioTracks.map((track) =>") &&
+    !pageSource.includes("{audioTracks.length > 0 && (") &&
+    !pageSource.includes("No selectable alternate audio tracks"),
+    "The Dub button must stay visible and its menu must contain only actual language choices, without fallback text");
   assert.ok(pageSource.includes("buildNativeAudioTrackOptions") &&
     pageSource.includes("selectNativeAudioTrack") &&
     pageSource.includes("audioVariantOptions(result.audioVariants)"),
