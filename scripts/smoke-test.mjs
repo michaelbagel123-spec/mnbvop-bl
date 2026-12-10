@@ -269,14 +269,15 @@ try {
     searchSource.includes("Number.isInteger(item.moviedb_id)") &&
     searchSource.includes("anilistItems.flatMap"),
     "Search must exclude metadata-only titles without an internal player route");
-  assert.ok(pageSource.includes("watch-track-controls") &&
-    pageSource.includes(">Subtitles</span>") &&
+  assert.ok(pageSource.includes("watch-dub-control") &&
+    pageSource.includes("watch-audio-menu-up") &&
     pageSource.includes(">Dub</span>") &&
     pageSource.includes("AVAILABLE DUBS") &&
-    pageSource.includes("SUBTITLES") &&
+    !pageSource.includes("watch-track-controls") &&
+    !pageSource.includes(">Subtitles</span>") &&
     !pageSource.includes("Audio / Dub") &&
     !pageSource.includes("Audio and dubbing are controlled by this embedded player"),
-    "The player must show adjacent Subtitles and Dub menus without the old explanation");
+    "The duplicate topbar Subtitles control must be removed and Dub must sit low beside the player captions/settings row");
   assert.ok(!streamlyServers.includes("autoPlay=true"),
     "VidFast must not be forced to autoplay inside its embedded frame");
   assert.ok(pageSource.includes("resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId)") &&
@@ -330,7 +331,7 @@ try {
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
   console.log("PASS HLS language labels, ISO language matching, saved manual preference and pre-start audio selection");
   console.log("PASS Korean catalogue filtering, in-player-only results and debounced title suggestions");
-  console.log("PASS Audio/Dub panel for every player type with genuine HLS track switching");
+  console.log("PASS lower-player Dub control, clear third-party embed limitation and genuine HLS track switching");
   console.log("PASS unmuted direct/HLS startup, remembered non-zero volume and browser autoplay fallback");
   console.log("PASS remembered preferred embed server and sequential iframe-network fallback");
   console.log("PASS Streamly-compatible 11-server embed list, watch API wiring and episode/server controls");
