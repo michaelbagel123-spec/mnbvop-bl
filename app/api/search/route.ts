@@ -22,6 +22,7 @@ type SearchItem = {
   release_date?: string;
   first_air_date?: string;
   poster_path?: string | null;
+  backdrop_path?: string | null;
   vote_average?: number;
   media_type?: MediaType;
   genre_ids?: number[];
@@ -136,14 +137,36 @@ function includeCinemetaDocumentary(item: CinemetaMovie): boolean {
   return Boolean(item.genres?.some((genre) => /documentary/i.test(genre)));
 }
 
-function deduplicate<T extends { title: string; year: string; mediaType: MediaType }>(items: T[]): T[] {
-  const seen = new Set<string>();
+function deduplicate<T extends {
+  title: string;
+  year: string;
+  mediaType: MediaType;
+  poster?: string | null;
+  backdrop?: string | null;
+  overview?: string;
+}>(items: T[]): T[] {
+  const seen = new Map<string, number>();
   const result: T[] = [];
   for (const item of items) {
     const key = normalize(item.title) + "|" + item.year + "|" + item.mediaType;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(item);
+    const existingIndex = seen.get(key);
+    if (existingIndex === undefined) {
+      seen.set(key, result.length);
+      result.push(item);
+      continue;
+    }
+
+    // Do not let a poster-less result from one catalogue erase artwork
+    // supplied by another matching metadata provider.
+    const existing = result[existingIndex];
+    result[existingIndex] = {
+      ...existing,
+      poster: existing.poster || item.poster || null,
+      backdrop: existing.backdrop || item.backdrop || null,
+      overview: (existing.overview && existing.overview.length > 40)
+        ? existing.overview
+        : item.overview || existing.overview
+    };
   }
   return result;
 }
@@ -166,6 +189,7 @@ function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
     year: item.year ? String(item.year) : item.released?.slice(0, 4) || item.releaseInfo?.slice(0, 4) || "",
     overview: item.description || "Details are available. Tap the title to check in-player playback.",
     poster: item.poster || null,
+    backdrop: item.background || null,
     rating: item.imdbRating
       ? Number.isFinite(Number(item.imdbRating)) ? Number(item.imdbRating) : null
       : null
@@ -284,6 +308,7 @@ export async function GET(request: NextRequest) {
           year: (item.release_date || item.first_air_date || "").slice(0, 4),
           overview: item.overview || "Details are available. Tap the title to check in-player playback.",
           poster: posterUrl(item.poster_path),
+          backdrop: posterUrl(item.backdrop_path, "original"),
           rating: item.vote_average ? Math.round(item.vote_average * 10) / 10 : null
         };
       });
@@ -410,6 +435,7 @@ export async function GET(request: NextRequest) {
         year: (item.release_date || item.first_air_date || "").slice(0, 4),
         overview: item.overview || "Details are available. Tap the title to check in-player playback.",
         poster: posterUrl(item.poster_path),
+        backdrop: posterUrl(item.backdrop_path, "original"),
         rating: item.vote_average ? Math.round(item.vote_average * 10) / 10 : null
       };
     });
@@ -452,6 +478,7 @@ export async function GET(request: NextRequest) {
       year: item.year,
       overview: item.overview,
       poster: item.poster,
+      backdrop: item.backdrop,
       rating: item.rating
     }];
   });
