@@ -151,9 +151,14 @@ function deduplicate<T extends { title: string; year: string; mediaType: MediaTy
 function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
   const imdbId = item.imdb_id || item.id;
   const mediaType: MediaType = expectedType === "series" ? "tv" : "movie";
+  const tmdbId = typeof item.moviedb_id === "number" && Number.isInteger(item.moviedb_id) && item.moviedb_id > 0
+    ? item.moviedb_id
+    : typeof item.moviedb_id === "string" && /^[1-9][0-9]{0,11}$/.test(item.moviedb_id)
+      ? item.moviedb_id
+      : null;
   return {
-    id: typeof item.moviedb_id === "number" && Number.isInteger(item.moviedb_id) && item.moviedb_id > 0
-      ? "tmdb:" + mediaType + ":" + item.moviedb_id
+    id: tmdbId
+      ? "tmdb:" + mediaType + ":" + tmdbId
       : "cinemeta:" + expectedType + ":" + imdbId,
     source: "catalogue" as const,
     mediaType,
@@ -196,8 +201,9 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // Suggestions are intentionally lightweight: one TMDB lookup while typing,
-  // instead of querying every catalogue and provider for every keystroke.
+  // Suggestions use both TMDB and Cinemeta. Cinemeta often returns perfectly
+  // valid titles before it has attached a TMDB cross-reference, so do not make
+  // autocomplete depend on a numeric TMDB ID.
   if (request.nextUrl.searchParams.get("mode") === "suggest") {
     const region = regionCode();
     const cacheKey = region + "|" + category + "|" + normalize(query);
@@ -209,22 +215,21 @@ export async function GET(request: NextRequest) {
     }
 
     if (["live-tv", "sports"].includes(category)) {
-      return NextResponse.json({ results: [], category, configured: tmdbConfigured() });
+      return NextResponse.json({ results: [], category, configured: tmdbConfigured(), mode: "suggest" });
     }
 
+    const terms = searchAliases(query);
     const suggestionPath = category === "movie" ? "/search/movie"
       : category === "series" ? "/search/tv" : "/search/multi";
-    const exact = await tmdbRequest<{ results?: SearchItem[] }>(suggestionPath, {
+    const tmdbResponse = await tmdbRequest<{ results?: SearchItem[] }>(suggestionPath, {
       query,
       include_adult: "false",
       language: "en-US",
-      region,
       page: "1"
     });
-    let rawSuggestions = exact?.results || [];
+    let rawSuggestions = tmdbResponse?.results || [];
 
-    // If an exact lookup has no hits, try a few bounded one-letter typo
-    // candidates. This catches common slips such as "Darkthouse" -> "Darkhouse".
+    // Run bounded typo candidates only when the direct lookup misses.
     if (rawSuggestions.length === 0) {
       const typoVariants = createTypoSearchVariants(query, 4);
       if (typoVariants.length) {
@@ -233,7 +238,6 @@ export async function GET(request: NextRequest) {
             query: term,
             include_adult: "false",
             language: "en-US",
-            region,
             page: "1"
           })
         ));
@@ -242,13 +246,15 @@ export async function GET(request: NextRequest) {
     }
 
     const seenSuggestions = new Set<number>();
-    const results = rawSuggestions
+    const tmdbSuggestionItems = rawSuggestions
       .filter((item) => Number.isInteger(item.id) && !seenSuggestions.has(item.id))
       .filter((item) => {
         seenSuggestions.add(item.id);
-        return !isKoreanTitle(item) && (category === "all"
-          ? item.media_type === "movie" || item.media_type === "tv"
-          : category === "movie" || category === "series" || includeInCategory(item, category));
+        if (isKoreanTitle(item)) return false;
+        if (category === "all") return item.media_type === "movie" || item.media_type === "tv";
+        if (category === "movie") return item.media_type === "movie" || !item.media_type;
+        if (category === "series") return item.media_type === "tv" || !item.media_type;
+        return includeInCategory(item, category);
       })
       .filter((item) => Boolean(item.title || item.name))
       .map((item) => {
@@ -266,16 +272,56 @@ export async function GET(request: NextRequest) {
           poster: posterUrl(item.poster_path),
           rating: item.vote_average ? Math.round(item.vote_average * 10) / 10 : null
         };
-      })
-      .sort((a, b) => relevanceRank(a.title, [query]) - relevanceRank(b.title, [query]))
+      });
+
+    const needsCinemetaMovies = ["all", "movie", "anime", "cartoon", "documentary"].includes(category);
+    const needsCinemetaSeries = ["all", "series", "anime", "cartoon", "documentary"].includes(category);
+    const [movieGroups, seriesGroups] = await Promise.all([
+      needsCinemetaMovies
+        ? Promise.all(terms.map((term) => searchCinemeta(
+            "movie", term, 18,
+            category === "anime" || category === "cartoon" ? "Animation" : undefined
+          )))
+        : Promise.resolve([]),
+      needsCinemetaSeries
+        ? Promise.all(terms.map((term) => searchCinemeta(
+            "series", term, 18,
+            category === "anime" || category === "cartoon" ? "Animation" : undefined
+          )))
+        : Promise.resolve([])
+    ]);
+
+    const cinemetaSuggestionItems = [
+      ...movieGroups.flat()
+        .filter((item) => !isKoreanTitle(item))
+        .filter((item) => {
+          if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
+          if (category === "documentary") return includeCinemetaDocumentary(item);
+          return true;
+        })
+        .map((item) => fromCinemeta(item, "movie")),
+      ...seriesGroups.flat()
+        .filter((item) => !isKoreanTitle(item))
+        .filter((item) => {
+          if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
+          if (category === "documentary") return includeCinemetaDocumentary(item);
+          return true;
+        })
+        .map((item) => fromCinemeta(item, "series"))
+    ];
+
+    const results = deduplicate([...tmdbSuggestionItems, ...cinemetaSuggestionItems])
+      .sort((a, b) => relevanceRank(a.title, terms) - relevanceRank(b.title, terms))
       .slice(0, Math.max(1, Math.min(8, Number(request.nextUrl.searchParams.get("limit")) || 6)));
 
     const payload: SuggestionCachePayload = { results, category, configured: tmdbConfigured(), mode: "suggest" };
-    suggestionCache.set(cacheKey, { payload, expiresAt: Date.now() + 45_000 });
-    while (suggestionCache.size > 300) {
-      const oldestKey = suggestionCache.keys().next().value;
-      if (!oldestKey) break;
-      suggestionCache.delete(oldestKey);
+    if (results.length > 0) {
+      suggestionCache.set(cacheKey, { payload, expiresAt: Date.now() + 45_000 });
+      while (suggestionCache.size > 300) {
+        const oldestKey = suggestionCache.keys().next().value;
+        if (!oldestKey) break;
+        suggestionCache.delete(oldestKey);
+      }
     }
     return NextResponse.json(payload, {
       headers: { "Cache-Control": "private, max-age=20, stale-while-revalidate=40" }
@@ -292,7 +338,7 @@ export async function GET(request: NextRequest) {
     ? ["movie", "series", "anime", "cartoon", "documentary"]
     : [category];
   const queryVariants = searchAliases(query);
-  const [tmdbGroups, cinemetaMovies, cinemetaSeriesGroups, playableSourceGroups, anilistItems] = await Promise.all([
+  const [tmdbGroups, cinemetaMovieGroups, cinemetaSeriesGroups, playableSourceGroups, anilistItems] = await Promise.all([
     ["live-tv", "sports"].includes(category)
       ? Promise.resolve([])
       : Promise.all(queryVariants.map((term) => tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
@@ -302,15 +348,24 @@ export async function GET(request: NextRequest) {
           region: regionCode(),
           page: "1"
         }))),
-    needsMovies ? searchCinemeta("movie", query, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
+    needsMovies
+      ? Promise.all(queryVariants.map((term) => searchCinemeta(
+          "movie", term, 30,
+          category === "anime" || category === "cartoon" ? "Animation" : undefined
+        )))
+      : Promise.resolve([]),
     needsSeries
-      ? Promise.all(queryVariants.map((term) => searchCinemeta("series", term, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined)))
+      ? Promise.all(queryVariants.map((term) => searchCinemeta(
+          "series", term, 30,
+          category === "anime" || category === "cartoon" ? "Animation" : undefined
+        )))
       : Promise.resolve([]),
     Promise.all(playableCategories.map((playableCategory) => searchPlayableCatalogue(query, playableCategory, category === "all" ? 5 : 8))),
     needsAnime ? searchAniListAnime(query, 20) : Promise.resolve([])
   ]);
   const playableSources = playableSourceGroups.flat();
   const tmdbResults = tmdbGroups.flatMap((group) => group?.results || []);
+  const cinemetaMovies = cinemetaMovieGroups.flat();
   const cinemetaSeries = cinemetaSeriesGroups.flat();
 
   const tmdbItems = tmdbResults
@@ -338,7 +393,6 @@ export async function GET(request: NextRequest) {
 
   const cinemetaItems = [
     ...(needsMovies ? cinemetaMovies.filter((item) => {
-      if (!Number.isInteger(item.moviedb_id) || Number(item.moviedb_id) <= 0) return false;
       if (isKoreanTitle(item)) return false;
       if (category === "all" || category === "movie") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
@@ -346,7 +400,6 @@ export async function GET(request: NextRequest) {
       return false;
     }).map((item) => fromCinemeta(item, "movie")) : []),
     ...(needsSeries ? cinemetaSeries.filter((item) => {
-      if (!Number.isInteger(item.moviedb_id) || Number(item.moviedb_id) <= 0) return false;
       if (isKoreanTitle(item)) return false;
       if (category === "all" || category === "series") return true;
       if (category === "anime" || category === "cartoon") return includeCinemetaAnimation(item, category);
