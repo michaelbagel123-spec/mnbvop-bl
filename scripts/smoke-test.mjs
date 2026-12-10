@@ -325,7 +325,7 @@ try {
   assert.ok(pageSource.includes("audioTracks.length > 0") &&
     pageSource.includes('selected.source === "variant"') &&
     pageSource.includes('selected.delivery === "file"') &&
-    pageSource.includes('selected.delivery === "hls"') &&
+    pageSource.includes("HlsModule.isSupported()") &&
     pageSource.includes("resumeAt") &&
     pageSource.includes("resumePlayback"),
     "Dub must list only verified language variants and switch the actual media source while preserving playback position");
