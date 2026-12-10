@@ -114,6 +114,14 @@ try {
   const allBody = await allSearch.json();
   assert.equal(allBody.category, "all", "All-catalogue search must echo the all category");
   assert.ok(Array.isArray(allBody.results), "All-catalogue search must return a results array");
+
+  // Regression: Cinemeta title records often have an IMDb ID but no numeric
+  // TMDB cross-reference in the search response. They must still be searchable.
+  const miraculousSearch = await request("/api/search?q=Miraculous&type=all", 25000);
+  assert.equal(miraculousSearch.status, 200, "Miraculous search must return HTTP 200");
+  const miraculousBody = await miraculousSearch.json();
+  assert.ok(miraculousBody.results.some((item) => /miraculous/i.test(item.title)),
+    "Miraculous movie/series results must not be discarded when Cinemeta omits moviedb_id");
   if (discovery.configured) {
     const spiderMovies = allBody.results.filter((item) =>
       item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
@@ -281,12 +289,28 @@ try {
     "Vimeo playback must not force autoplay");
   assert.ok(pageSource.includes("cl-search-suggestions") && pageSource.includes("searchSuggestions.map"),
     "Search must show debounced title suggestions while a viewer types");
+  assert.ok(pageSource.includes("if (items.length > 0)") &&
+    pageSource.includes("Do not cache empty searches"),
+    "Empty or temporarily failed searches must not be cached as permanent missing titles");
   assert.ok(searchSource.includes("isKoreanTitle(item)"),
     "Search must filter Korean titles identified by catalogue language or country metadata");
+  assert.ok(searchSource.includes('searchCinemeta("movie"') &&
+    searchSource.includes('searchCinemeta("series"') &&
+    !searchSource.includes("if (!Number.isInteger(item.moviedb_id) || Number(item.moviedb_id) <= 0) return false;"),
+    "Movie and series search must preserve valid Cinemeta IMDb results even without a TMDB cross-reference");
+  assert.ok(searchSource.includes("cinemetaSuggestionItems") &&
+    searchSource.includes("mode") &&
+    searchSource.includes("fromCinemeta"),
+    "Search autocomplete must use Cinemeta when TMDB suggestions are unavailable");
   assert.ok(searchSource.includes("item.playbackAvailable") &&
     searchSource.includes("Number.isInteger(item.moviedb_id)") &&
     searchSource.includes("anilistItems.flatMap"),
     "Search must exclude metadata-only titles without an internal player route");
+  assert.ok(pageSource.includes("audioTracks.length > 1") &&
+    pageSource.includes("watchResult?.kind === \"hls\"") &&
+    !pageSource.includes("This server uses its own player.") &&
+    !pageSource.includes("This source does not expose selectable audio tracks"),
+    "Dub must appear only when ALFAMVIES has discovered multiple selectable HLS audio renditions");
   assert.ok(pageSource.includes("watch-dub-control") &&
     pageSource.includes("watch-audio-menu-up") &&
     pageSource.includes(">Dub</span>") &&
