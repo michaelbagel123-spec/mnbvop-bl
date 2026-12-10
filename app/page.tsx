@@ -1120,90 +1120,6 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                {(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "vimeo" || watchResult?.kind === "streamly") && (
-                  <div className="watch-track-controls" aria-label="Language and subtitle settings">
-                    <div className="watch-audio-menu-control">
-                      <button
-                        className="watch-icon-control watch-audio-trigger"
-                        type="button"
-                        onClick={() => { setSubtitleMenuOpen((open) => !open); setAudioMenuOpen(false); }}
-                        aria-expanded={subtitleMenuOpen}
-                        aria-haspopup="dialog"
-                        title="Subtitles"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 10h4m2 0h4M7 14h3m3 0h4" /></svg>
-                        <span>Subtitles</span>
-                      </button>
-                      {subtitleMenuOpen && (
-                        <div className="watch-audio-menu" role="dialog" aria-label="Subtitle options">
-                          <strong>SUBTITLES</strong>
-                          {watchResult.kind === "hls" && subtitleTracks.length > 0 ? (
-                            <>
-                              <button
-                                type="button"
-                                className={activeSubtitleTrack === -1 ? "watch-audio-option is-active" : "watch-audio-option"}
-                                aria-pressed={activeSubtitleTrack === -1}
-                                onClick={disableSubtitles}
-                              >
-                                <span>Off</span>
-                                {activeSubtitleTrack === -1 && <span aria-hidden="true">✓</span>}
-                              </button>
-                              {subtitleTracks.map((track) => (
-                                <button
-                                  type="button"
-                                  className={track.id === activeSubtitleTrack ? "watch-audio-option is-active" : "watch-audio-option"}
-                                  key={track.id}
-                                  aria-pressed={track.id === activeSubtitleTrack}
-                                  onClick={() => selectSubtitleTrack(track.id)}
-                                >
-                                  <span>{track.name}</span>
-                                  {track.id === activeSubtitleTrack && <span aria-hidden="true">✓</span>}
-                                </button>
-                              ))}
-                            </>
-                          ) : (
-                            <p>No subtitle tracks are available for this stream.</p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="watch-audio-menu-control">
-                      <button
-                        className="watch-icon-control watch-audio-trigger"
-                        type="button"
-                        onClick={() => { setAudioMenuOpen((open) => !open); setSubtitleMenuOpen(false); }}
-                        aria-expanded={audioMenuOpen}
-                        aria-haspopup="dialog"
-                        title="Dub"
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zm13-2a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14" /></svg>
-                        <span>Dub</span>
-                      </button>
-                      {audioMenuOpen && (
-                        <div className="watch-audio-menu" role="dialog" aria-label="Dub options">
-                          <strong>AVAILABLE DUBS</strong>
-                          {watchResult.kind === "hls" && audioTracks.length > 0 ? (
-                            audioTracks.map((track) => (
-                              <button
-                                type="button"
-                                className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
-                                key={track.id}
-                                aria-pressed={track.id === activeAudioTrack}
-                                onClick={() => selectAudioTrack(track.id)}
-                              >
-                                <span>{track.name}</span>
-                                {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
-                              </button>
-                            ))
-                          ) : (
-                            <p>No alternate audio tracks are available for this stream.</p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
                 <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen (F)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
                 </button>
@@ -1251,6 +1167,47 @@ export default function Home() {
                   onLoad={() => { setStreamlyIframeError(false); }}
                   onError={handleStreamlyFrameError}
                 />
+              )}
+
+              {(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "vimeo" || watchResult?.kind === "streamly") && (
+                <div className="watch-audio-menu-control watch-dub-control" aria-label="Audio language control">
+                  <button
+                    className="watch-icon-control watch-audio-trigger watch-dub-trigger"
+                    type="button"
+                    onClick={() => setAudioMenuOpen((open) => !open)}
+                    aria-expanded={audioMenuOpen}
+                    aria-haspopup="dialog"
+                    title="Dub"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zm13-2a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14" /></svg>
+                    <span>Dub</span>
+                  </button>
+                  {audioMenuOpen && (
+                    <div className="watch-audio-menu watch-audio-menu-up" role="dialog" aria-label="Dub options">
+                      <strong>AVAILABLE DUBS</strong>
+                      {watchResult.kind === "hls" && audioTracks.length > 0 ? (
+                        audioTracks.map((track) => (
+                          <button
+                            type="button"
+                            className={track.id === activeAudioTrack ? "watch-audio-option is-active" : "watch-audio-option"}
+                            key={track.id}
+                            aria-pressed={track.id === activeAudioTrack}
+                            onClick={() => selectAudioTrack(track.id)}
+                          >
+                            <span>{track.name}</span>
+                            {track.id === activeAudioTrack && <span aria-hidden="true">✓</span>}
+                          </button>
+                        ))
+                      ) : watchResult.kind === "streamly" ? (
+                        <p>This server uses its own player. ALFAMVIES cannot read or change that player's audio tracks. Use the server's audio menu when it provides one.</p>
+                      ) : watchResult.kind === "hls" ? (
+                        <p>This stream exposes only one audio track.</p>
+                      ) : (
+                        <p>This source does not expose selectable audio tracks to ALFAMVIES.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
 
               {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
