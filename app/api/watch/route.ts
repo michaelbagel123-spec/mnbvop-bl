@@ -18,6 +18,10 @@ type TmdbContent = {
   media_type?: "movie" | "tv" | "person";
 };
 type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
+type TmdbFindResponse = {
+  movie_results?: Array<TmdbContent & { id: number }>;
+  tv_results?: Array<TmdbContent & { id: number }>;
+};
 
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
@@ -130,12 +134,33 @@ export async function GET(request: NextRequest) {
     title = item.name;
     mediaType = cinemetaType === "series" ? "tv" : "movie";
     mediaYear = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
-    if (item.moviedb_id && Number.isInteger(item.moviedb_id)) streamlyTmdbId = String(item.moviedb_id);
 
-    if (item.moviedb_id && tmdbConfigured()) {
+    // Cinemeta search cards frequently omit moviedb_id even though the IMDb
+    // record is valid. Resolve the IMDb ID through TMDB instead of leaving the
+    // title visible but without the normal playback-server lookup.
+    const rawTmdbId = item.moviedb_id;
+    const parsedTmdbId = typeof rawTmdbId === "number" && Number.isInteger(rawTmdbId) && rawTmdbId > 0
+      ? String(rawTmdbId)
+      : typeof rawTmdbId === "string" && /^[1-9][0-9]{0,11}$/.test(rawTmdbId)
+        ? rawTmdbId
+        : null;
+    if (parsedTmdbId) streamlyTmdbId = parsedTmdbId;
+
+    if (!streamlyTmdbId && tmdbConfigured()) {
+      const found = await tmdbRequest<TmdbFindResponse>("/find/" + encodeURIComponent(imdbId), {
+        external_source: "imdb_id",
+        language: "en-US"
+      });
+      const match = mediaType === "tv"
+        ? found?.tv_results?.[0]
+        : found?.movie_results?.[0];
+      if (match?.id) streamlyTmdbId = String(match.id);
+    }
+
+    if (streamlyTmdbId && tmdbConfigured()) {
       const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
       availability = await tmdbRequest<AvailabilityResponse>(
-        endpoint + item.moviedb_id + "/watch/providers"
+        endpoint + streamlyTmdbId + "/watch/providers"
       );
     }
   } else if (anilistMatch) {
