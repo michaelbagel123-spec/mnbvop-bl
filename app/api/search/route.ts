@@ -270,7 +270,7 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => relevanceRank(a.title, [query]) - relevanceRank(b.title, [query]))
       .slice(0, Math.max(1, Math.min(8, Number(request.nextUrl.searchParams.get("limit")) || 6)));
 
-    const payload = { results, category, configured: tmdbConfigured(), mode: "suggest" };
+    const payload: SuggestionCachePayload = { results, category, configured: tmdbConfigured(), mode: "suggest" };
     suggestionCache.set(cacheKey, { payload, expiresAt: Date.now() + 45_000 });
     while (suggestionCache.size > 300) {
       const oldestKey = suggestionCache.keys().next().value;
