@@ -114,25 +114,29 @@ try {
   const allBody = await allSearch.json();
   assert.equal(allBody.category, "all", "All-catalogue search must echo the all category");
   assert.ok(Array.isArray(allBody.results), "All-catalogue search must return a results array");
-  const spiderMovies = allBody.results.filter((item) =>
-    item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
-  );
-  assert.ok(spiderMovies.length >= 3, "Spider-Man search must surface multiple films from the franchise");
+  if (discovery.configured) {
+    const spiderMovies = allBody.results.filter((item) =>
+      item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
+    );
+    assert.ok(spiderMovies.length >= 3, "Spider-Man search must surface multiple films from the franchise");
 
-  const quickSearch = await request("/api/search?q=Spider-Man&type=all&mode=suggest&limit=6", 15000);
-  assert.equal(quickSearch.status, 200, "Fast title suggestions must return HTTP 200");
-  const quickBody = await quickSearch.json();
-  assert.equal(quickBody.mode, "suggest", "Fast title suggestions must use the lightweight mode");
-  assert.ok(Array.isArray(quickBody.results), "Fast title suggestions must return a results array");
-  assert.ok(quickBody.results.some((item) => /spider[- ]?man/i.test(item.title)),
-    "Fast title suggestions must find Spider-Man titles");
+    const quickSearch = await request("/api/search?q=Spider-Man&type=all&mode=suggest&limit=6", 15000);
+    assert.equal(quickSearch.status, 200, "Fast title suggestions must return HTTP 200");
+    const quickBody = await quickSearch.json();
+    assert.equal(quickBody.mode, "suggest", "Fast title suggestions must use the lightweight mode");
+    assert.ok(Array.isArray(quickBody.results), "Fast title suggestions must return a results array");
+    assert.ok(quickBody.results.some((item) => /spider[- ]?man/i.test(item.title)),
+      "Fast title suggestions must find Spider-Man titles");
 
-  const simpsonsSearch = await request("/api/search?q=Simpson&type=all", 25000);
-  assert.equal(simpsonsSearch.status, 200, "Simpson alias search must return HTTP 200");
-  const simpsonsBody = await simpsonsSearch.json();
-  assert.ok(simpsonsBody.results.some((item) =>
-    item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
-  ), "A singular Simpson search must find the animated TV series The Simpsons");
+    const simpsonsSearch = await request("/api/search?q=Simpson&type=all", 25000);
+    assert.equal(simpsonsSearch.status, 200, "Simpson alias search must return HTTP 200");
+    const simpsonsBody = await simpsonsSearch.json();
+    assert.ok(simpsonsBody.results.some((item) =>
+      item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
+    ), "A singular Simpson search must find the animated TV series The Simpsons");
+  } else {
+    console.log("SKIP TMDB title-result integration checks: TMDB credentials are not configured in this local test environment.");
+  }
 
   const search = await request("/api/search?q=Cicada&type=movie", 25000);
   assert.equal(search.status, 200, "Search endpoint must return HTTP 200");
