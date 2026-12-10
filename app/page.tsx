@@ -810,7 +810,7 @@ export default function Home() {
       const preferredLanguage = readPreferredAudioLanguage();
       const preferredTrack = preferredLanguage
         ? options.find((track) => matchesAudioTrackPreference(
-            { lang: track.language ?? null, name: track.name },
+            { id: track.id, lang: track.language ?? null, name: track.name },
             preferredLanguage
           ))
         : undefined;
