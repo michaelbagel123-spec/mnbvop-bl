@@ -1417,7 +1417,7 @@ export default function Home() {
                 />
               )}
 
-              {audioTracks.length > 1 && (
+              {audioTracks.length > 0 && (
                 <div className="watch-audio-menu-control watch-dub-control" aria-label="Audio language control">
                   <button
                     className="watch-icon-control watch-audio-trigger watch-dub-trigger"
