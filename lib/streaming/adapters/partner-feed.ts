@@ -67,13 +67,13 @@ function parseAudioVariants(value: unknown, main: { delivery: "file" | "hls"; ur
     const mimeType = typeof raw.mimeType === "string" ? raw.mimeType : "";
     const url = allowedUrl(raw.url, hosts);
     if (!/^[a-z]{2,3}(?:-[A-Z]{2})?$/.test(language) ||
-        !label || label.length > 48 || /[<>\\u0000-\\u001f]/.test(label) ||
+        !label || label.length > 48 || /[<>\u0000-\u001f]/.test(label) ||
         (delivery !== "file" && delivery !== "hls") ||
         !url || typeof raw.default !== "boolean") return undefined;
     if (delivery === "file" && !["video/mp4", "video/webm"].includes(mimeType)) return undefined;
     if (delivery === "hls" &&
         (!["application/vnd.apple.mpegurl", "application/x-mpegURL"].includes(mimeType) ||
-         !/\\.m3u8(?:$|[?#])/i.test(url))) return undefined;
+         !/\.m3u8(?:$|[?#])/i.test(url))) return undefined;
     const key = language.toLowerCase();
     if (seenLanguages.has(key)) return undefined;
     seenLanguages.add(key);
