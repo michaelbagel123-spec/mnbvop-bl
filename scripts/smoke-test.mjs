@@ -187,6 +187,8 @@ try {
   assert.equal(invalidWatch.status, 400, "Malformed title IDs must be rejected");
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const audioMediaSource = await readFile(new URL("../lib/audio-media-service.ts", import.meta.url), "utf8");
+  const audioMediaBackend = await readFile(new URL("../services/audio-media/app.py", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
     "Homepage must render the Up next rail and featured carousel controls");
@@ -236,6 +238,22 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
     "The full-screen player must preserve series episode and playback server selection");
+  assert.ok(watchSource.includes("resolveAudioMediaPlayback") &&
+    watchSource.includes("audioMediaService: true") &&
+    audioMediaSource.includes("AUDIO_MEDIA_SERVICE_URL") &&
+    audioMediaSource.includes("AUDIO_MEDIA_SERVICE_PUBLIC_URL") &&
+    audioMediaSource.includes("AUDIO_MEDIA_SERVICE_TOKEN"),
+    "Watch API must prefer the configured multi-audio HLS service for imported TMDB titles and episodes");
+  assert.ok(audioMediaBackend.includes("ffprobe") &&
+    audioMediaBackend.includes("ffmpeg") &&
+    audioMediaBackend.includes("#EXT-X-MEDIA:TYPE=AUDIO") &&
+    audioMediaBackend.includes("audioTracks") &&
+    audioMediaBackend.includes("require_token"),
+    "The companion media service must probe embedded audio tracks, generate separate HLS renditions and protect its management API");
+  assert.ok(pageSource.includes("watchResult.audioMediaService") &&
+    pageSource.includes("requestedSeason") &&
+    pageSource.includes("requestedEpisode"),
+    "The player must request the selected imported TV episode from the multilingual HLS service");
   assert.ok(pageSource.includes("hls.allSubtitleTracks") &&
     pageSource.includes("hls.setSubtitleOption(hlsTrack)") &&
     pageSource.includes("Events.SUBTITLE_TRACKS_UPDATED") &&
@@ -329,6 +347,7 @@ try {
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
+  console.log("PASS imported media library integration with FFprobe, FFmpeg multi-audio HLS output and TV episode selection");
   console.log("PASS HLS language labels, ISO language matching, saved manual preference and pre-start audio selection");
   console.log("PASS Korean catalogue filtering, in-player-only results and debounced title suggestions");
   console.log("PASS lower-player Dub control, clear third-party embed limitation and genuine HLS track switching");
