@@ -231,7 +231,7 @@ try {
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
     pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
     "Playback must use the edge-to-edge cinematic player with compact overlay controls");
-  assert.ok(pageSource.includes("async function openTitle") && !pageSource.includes("selectedTitle") &&
+  assert.ok(pageSource.includes("const openTitle = useCallback(async") && !pageSource.includes("selectedTitle") &&
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
