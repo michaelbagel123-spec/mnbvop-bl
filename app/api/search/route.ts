@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaMovie, CinemetaType, searchCinemeta } from "@/lib/cinemeta";
 import { searchAniListAnime } from "@/lib/anilist";
+import { searchTVMazeShows } from "@/lib/tvmaze";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
-import { searchPlayableCatalogue } from "@/lib/streaming/adapters";
 import { getCategoryCoverage } from "@/lib/streaming/registry";
 import { isKoreanTitle } from "@/lib/search-language";
 import { createTypoSearchVariants } from "@/lib/search-suggestions";
@@ -163,12 +163,26 @@ function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
     source: "catalogue" as const,
     mediaType,
     title: item.name || item.title || "",
-    year: item.year ? String(item.year) : item.released?.slice(0, 4) || "",
+    year: item.year ? String(item.year) : item.released?.slice(0, 4) || item.releaseInfo?.slice(0, 4) || "",
     overview: item.description || "Details are available. Tap the title to check in-player playback.",
     poster: item.poster || null,
     rating: item.imdbRating
       ? Number.isFinite(Number(item.imdbRating)) ? Number(item.imdbRating) : null
       : null
+  };
+}
+
+
+function fromTVMaze(item: Awaited<ReturnType<typeof searchTVMazeShows>>[number]) {
+  return {
+    id: "cinemeta:series:" + item.imdbId,
+    source: "catalogue" as const,
+    mediaType: "tv" as const,
+    title: item.title,
+    year: item.year,
+    overview: item.overview || "Series details are available.",
+    poster: item.poster,
+    rating: item.rating
   };
 }
 
@@ -276,7 +290,8 @@ export async function GET(request: NextRequest) {
 
     const needsCinemetaMovies = ["all", "movie", "anime", "cartoon", "documentary"].includes(category);
     const needsCinemetaSeries = ["all", "series", "anime", "cartoon", "documentary"].includes(category);
-    const [movieGroups, seriesGroups] = await Promise.all([
+    const needsTVMaze = category === "all" || category === "series";
+    const [movieGroups, seriesGroups, tvMazeGroups] = await Promise.all([
       needsCinemetaMovies
         ? Promise.all(terms.map((term) => searchCinemeta(
             "movie", term, 18,
@@ -288,6 +303,9 @@ export async function GET(request: NextRequest) {
             "series", term, 18,
             category === "anime" || category === "cartoon" ? "Animation" : undefined
           )))
+        : Promise.resolve([]),
+      needsTVMaze
+        ? Promise.all(terms.map((term) => searchTVMazeShows(term, 12)))
         : Promise.resolve([])
     ]);
 
@@ -310,7 +328,8 @@ export async function GET(request: NextRequest) {
         .map((item) => fromCinemeta(item, "series"))
     ];
 
-    const results = deduplicate([...tmdbSuggestionItems, ...cinemetaSuggestionItems])
+    const tvMazeSuggestionItems = tvMazeGroups.flat().map(fromTVMaze);
+    const results = deduplicate([...tmdbSuggestionItems, ...cinemetaSuggestionItems, ...tvMazeSuggestionItems])
       .sort((a, b) => relevanceRank(a.title, terms) - relevanceRank(b.title, terms))
       .slice(0, Math.max(1, Math.min(8, Number(request.nextUrl.searchParams.get("limit")) || 6)));
 
@@ -324,21 +343,23 @@ export async function GET(request: NextRequest) {
       }
     }
     return NextResponse.json(payload, {
-      headers: { "Cache-Control": "private, max-age=20, stale-while-revalidate=40" }
+      headers: {
+        "Cache-Control": results.length
+          ? "private, max-age=20, stale-while-revalidate=40"
+          : "no-store"
+      }
     });
   }
 
   const needsMovies = category === "all" || category === "movie" || category === "anime" || category === "cartoon" || category === "documentary";
   const needsSeries = category === "all" || !["movie", "live-tv", "sports"].includes(category);
-  const needsAnime = category === "all" || category === "anime";
+  const needsAnime = category === "anime";
+  const needsTVMaze = category === "all" || category === "series";
   const tmdbPath = category === "all" ? "/search/multi"
     : category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
-  const playableCategories: Array<Exclude<Category, "all">> = category === "all"
-    ? ["movie", "series", "anime", "cartoon", "documentary"]
-    : [category];
   const queryVariants = searchAliases(query);
-  const [tmdbGroups, cinemetaMovieGroups, cinemetaSeriesGroups, playableSourceGroups, anilistItems] = await Promise.all([
+  const [tmdbGroups, cinemetaMovieGroups, cinemetaSeriesGroups, tvMazeGroups, anilistItems] = await Promise.all([
     ["live-tv", "sports"].includes(category)
       ? Promise.resolve([])
       : Promise.all(queryVariants.map((term) => tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
@@ -360,13 +381,15 @@ export async function GET(request: NextRequest) {
           category === "anime" || category === "cartoon" ? "Animation" : undefined
         )))
       : Promise.resolve([]),
-    Promise.all(playableCategories.map((playableCategory) => searchPlayableCatalogue(query, playableCategory, category === "all" ? 5 : 8))),
+    needsTVMaze
+      ? Promise.all(queryVariants.map((term) => searchTVMazeShows(term, 24)))
+      : Promise.resolve([]),
     needsAnime ? searchAniListAnime(query, 20) : Promise.resolve([])
   ]);
-  const playableSources = playableSourceGroups.flat();
   const tmdbResults = tmdbGroups.flatMap((group) => group?.results || []);
   const cinemetaMovies = cinemetaMovieGroups.flat();
   const cinemetaSeries = cinemetaSeriesGroups.flat();
+  const tvMazeSeries = tvMazeGroups.flat();
 
   const tmdbItems = tmdbResults
     .filter((item) => !isKoreanTitle(item))
@@ -408,6 +431,8 @@ export async function GET(request: NextRequest) {
     }).map((item) => fromCinemeta(item, "series")) : [])
   ];
 
+  const tvMazeItems = tvMazeSeries.map(fromTVMaze);
+
   const anilistCatalogueItems = anilistItems.flatMap((item) => {
     const expectedTitle = normalize(item.title);
     const tmdbMatch = tmdbResults.find((candidate) => {
@@ -431,20 +456,7 @@ export async function GET(request: NextRequest) {
     }];
   });
 
-  const streamingItems = playableSources.filter((item) => item.playbackAvailable).map((item) => ({
-    id: item.id,
-    source: item.providerId === "vimeo-ott" ? "vimeo" as const
-      : item.providerId === "wikimedia-commons" ? "commons" as const : "partner" as const,
-    mediaType: item.mediaType === "live" ? "live" as const : item.mediaType === "tv" ? "tv" as const : "movie" as const,
-    title: item.title,
-    year: item.year,
-    overview: item.overview,
-    poster: item.poster,
-    rating: null,
-    directAvailable: item.playbackAvailable
-  }));
-
-  const results = deduplicate([...streamingItems, ...tmdbItems, ...cinemetaItems, ...anilistCatalogueItems])
+  const results = deduplicate([...tmdbItems, ...cinemetaItems, ...tvMazeItems, ...anilistCatalogueItems])
     .sort((a, b) => relevanceRank(a.title, queryVariants) - relevanceRank(b.title, queryVariants))
     .slice(0, category === "all" ? 60 : 30);
 
@@ -456,9 +468,7 @@ export async function GET(request: NextRequest) {
       ...(tmdbResults.length ? ["tmdb"] : []),
       ...(cinemetaMovies.length ? ["cinemeta-movies"] : []),
       ...(cinemetaSeries.length ? ["cinemeta-series"] : []),
-      ...(playableSources.some((item) => item.providerId === "wikimedia-commons") ? ["wikimedia-commons"] : []),
-      ...(playableSources.some((item) => item.providerId === "vimeo-ott") ? ["vimeo-ott"] : []),
-      ...(playableSources.some((item) => item.providerId === "partner-feed") ? ["authorised-partner-feed"] : []),
+      ...(tvMazeSeries.length ? ["tvmaze-series"] : []),
       ...(anilistItems.length ? ["anilist"] : [])
     ],
     region: regionCode(),
@@ -467,6 +477,12 @@ export async function GET(request: NextRequest) {
       ? { message: "No authorised partner-feed entries matched this search in region " + regionCode() + "." }
       : {})
   }, {
-    headers: { "Cache-Control": "public, s-maxage=90, stale-while-revalidate=300" }
+    // Don't cache an empty result set; a temporary upstream failure must not
+    // hide real titles for the CDN's cache window.
+    headers: {
+      "Cache-Control": results.length
+        ? "public, s-maxage=60, stale-while-revalidate=240"
+        : "no-store"
+    }
   });
 }
