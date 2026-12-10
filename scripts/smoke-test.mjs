@@ -122,6 +122,12 @@ try {
   const miraculousBody = await miraculousSearch.json();
   assert.ok(miraculousBody.results.some((item) => /miraculous/i.test(item.title)),
     "Miraculous movie/series results must not be discarded when Cinemeta omits moviedb_id");
+  assert.ok(miraculousBody.results.some((item) =>
+    item.mediaType === "tv" && /miraculous: tales of ladybug/i.test(item.title)
+  ), "The Miraculous animated series must appear in all-catalogue search");
+  assert.ok(miraculousBody.results.some((item) =>
+    item.mediaType === "movie" && /miraculous/i.test(item.title)
+  ), "Miraculous films must appear in all-catalogue search");
   if (discovery.configured) {
     const spiderMovies = allBody.results.filter((item) =>
       item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
