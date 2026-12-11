@@ -283,6 +283,8 @@ export default function Home() {
   const [activeAudioTrack, setActiveAudioTrack] = useState<number | string>(-1);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [playerControlsVisible, setPlayerControlsVisible] = useState(true);
+  const [playerFullscreen, setPlayerFullscreen] = useState(false);
+  const [playerCssFullscreen, setPlayerCssFullscreen] = useState(false);
   const [subtitleTracks, setSubtitleTracks] = useState<AudioTrackOption[]>([]);
   const [activeSubtitleTrack, setActiveSubtitleTrack] = useState(-1);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
@@ -488,7 +490,24 @@ export default function Home() {
     setSubtitleTracks([]);
     setActiveSubtitleTrack(-1);
     setSubtitleMenuOpen(false);
+    setPlayerFullscreen(false);
+    setPlayerCssFullscreen(false);
   }, []);
+
+  const goHome = useCallback(() => {
+    closeWatch();
+    setSearched(false);
+    setSearchItems([]);
+    setSearchError("");
+    setSearchMessage("");
+    setQuery("");
+    setCategory("all");
+    setSearchOpen(false);
+    setSearchSuggestions([]);
+    setMobileNavOpen(false);
+    window.history.replaceState(null, "", "/");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [closeWatch]);
 
   function toggleMyList(item: CatalogueItem) {
     setMyList((current) => current.some((saved) => saved.id === item.id)
@@ -565,6 +584,8 @@ export default function Home() {
     setWatching(item);
     setWatchResult(null);
     setWatchLoading(true);
+    setPlayerFullscreen(false);
+    setPlayerCssFullscreen(false);
     setPlayerError(false);
     setPlayerMuted(false);
     setPlayerVolume(readPreferredPlayerVolume());
@@ -1116,12 +1137,46 @@ export default function Home() {
 
   useEffect(() => {
     if (!watching) return;
+    const updateFullscreenState = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      const fullscreenElement = document.fullscreenElement || doc.webkitFullscreenElement || null;
+      const shell = playerShellRef.current;
+      const video = videoRef.current as (HTMLVideoElement & { webkitDisplayingFullscreen?: boolean }) | null;
+      setPlayerFullscreen(Boolean(fullscreenElement && shell?.contains(fullscreenElement)) || Boolean(video?.webkitDisplayingFullscreen));
+    };
+    const video = videoRef.current;
+    document.addEventListener("fullscreenchange", updateFullscreenState);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenState);
+    video?.addEventListener("webkitbeginfullscreen", updateFullscreenState);
+    video?.addEventListener("webkitendfullscreen", updateFullscreenState);
+    updateFullscreenState();
+    return () => {
+      document.removeEventListener("fullscreenchange", updateFullscreenState);
+      document.removeEventListener("webkitfullscreenchange", updateFullscreenState);
+      video?.removeEventListener("webkitbeginfullscreen", updateFullscreenState);
+      video?.removeEventListener("webkitendfullscreen", updateFullscreenState);
+    };
+  }, [watching, watchResult]);
+
+  useEffect(() => {
+    if (!watching) return;
     const handleKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (document.fullscreenElement !== playerShellRef.current) closeWatch();
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      const fullscreenElement = document.fullscreenElement || doc.webkitFullscreenElement || null;
+      if (event.key === "Escape" && !fullscreenElement && !playerCssFullscreen) {
+        closeWatch();
+        return;
+      }
+      if (event.key === "Escape" && playerCssFullscreen) {
+        event.preventDefault();
+        setPlayerCssFullscreen(false);
+        setPlayerFullscreen(false);
+        const orientation = window.screen.orientation as ScreenOrientation & { unlock?: () => void };
+        orientation?.unlock?.();
+        return;
       }
       if (
-        event.key.toLowerCase() === "f" &&
+        (event.code === "KeyF" || event.key.toLowerCase() === "f") &&
         !event.repeat &&
         !event.altKey &&
         !event.ctrlKey &&
@@ -1129,70 +1184,137 @@ export default function Home() {
       ) {
         const target = event.target;
         const editing = target instanceof HTMLElement &&
-          target.closest("input, textarea, select, [contenteditable='true']");
+          target.closest("input, textarea, select, button, [contenteditable='true']");
         if (!editing) {
           event.preventDefault();
-          togglePlayerFullscreen();
+          void togglePlayerFullscreen();
         }
       }
     };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [watching, watchResult, closeWatch]);
+    window.addEventListener("keydown", handleKey, true);
+    return () => window.removeEventListener("keydown", handleKey, true);
+  }, [watching, watchResult, closeWatch, playerCssFullscreen]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void searchTitles(query);
   }
 
-  function togglePlayerFullscreen() {
+  async function togglePlayerFullscreen() {
     const shell = playerShellRef.current;
-    const video = videoRef.current as (HTMLVideoElement & {
+    if (!shell) return;
+
+    type WebkitDocument = Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    type WebkitElement = HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    type WebkitVideo = HTMLVideoElement & {
       webkitEnterFullscreen?: () => void;
       webkitEnterFullScreen?: () => void;
-    }) | null;
+      webkitExitFullscreen?: () => void;
+      webkitDisplayingFullscreen?: boolean;
+    };
+
+    const doc = document as WebkitDocument;
+    const video = videoRef.current as WebkitVideo | null;
+    const frame = iframeRef.current as (HTMLIFrameElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
     const orientation = window.screen.orientation as (ScreenOrientation & {
       lock?: (orientation: "landscape") => Promise<void>;
       unlock?: () => void;
     }) | undefined;
+    const fullscreenElement = document.fullscreenElement || doc.webkitFullscreenElement || null;
+    const isNativeVideoFullscreen = Boolean(video?.webkitDisplayingFullscreen);
+    const isFullscreen = Boolean(fullscreenElement && shell.contains(fullscreenElement)) ||
+      isNativeVideoFullscreen || playerCssFullscreen;
 
-    const isFullscreen = document.fullscreenElement === shell ||
-      (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement === shell;
     if (isFullscreen) {
-      const exit = document.exitFullscreen?.bind(document) ||
-        (document as Document & { webkitExitFullscreen?: () => Promise<void> }).webkitExitFullscreen?.bind(document);
-      if (exit) void exit().catch(() => undefined);
+      if (playerCssFullscreen) {
+        setPlayerCssFullscreen(false);
+        setPlayerFullscreen(false);
+        orientation?.unlock?.();
+        return;
+      }
+      const exit = document.exitFullscreen?.bind(document) || doc.webkitExitFullscreen?.bind(doc);
+      if (exit && fullscreenElement) {
+        try {
+          await exit();
+        } catch {
+          setPlayerCssFullscreen(false);
+          setPlayerFullscreen(false);
+        }
+      } else if (isNativeVideoFullscreen) {
+        const nativeExit = video?.webkitExitFullscreen || doc.webkitExitFullscreen;
+        try {
+          nativeExit?.call(video?.webkitExitFullscreen ? video : document);
+        } catch {
+          // iOS Safari owns native video-fullscreen controls when script exit is unavailable.
+        }
+      }
       orientation?.unlock?.();
       return;
     }
 
-    // iPhone Safari supports native video fullscreen even where the Fullscreen API
-    // is unavailable for arbitrary elements. Keep this call inside the tap handler.
-    if (!shell?.requestFullscreen && video) {
-      const enterVideoFullscreen = video.webkitEnterFullscreen || video.webkitEnterFullScreen;
-      if (enterVideoFullscreen) {
-        enterVideoFullscreen.call(video);
+    const shellWithWebkit = shell as WebkitElement;
+    const standardRequest = shell.requestFullscreen?.bind(shell);
+    const prefixedRequest = shellWithWebkit.webkitRequestFullscreen?.bind(shell);
+    const request = standardRequest || prefixedRequest;
+
+    // Fullscreen the player shell so media, Dub and player controls share the real viewport.
+    if (request) {
+      try {
+        if (standardRequest) await standardRequest({ navigationUI: "hide" });
+        else await prefixedRequest?.();
+        setPlayerCssFullscreen(false);
+        setPlayerFullscreen(true);
+        revealPlayerControls();
+        try {
+          await orientation?.lock?.("landscape");
+        } catch {
+          // iOS Safari and some desktop browsers do not allow scripted rotation.
+        }
         return;
+      } catch {
+        // Continue to native mobile media fullscreen or the CSS viewport fallback.
       }
     }
 
-    const request = shell?.requestFullscreen?.bind(shell) ||
-      (shell as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> }) | null)?.webkitRequestFullscreen?.bind(shell);
-    if (!request) {
-      // Last-resort native fullscreen for mobile browsers that expose video fullscreen only.
-      const enterVideoFullscreen = video?.webkitEnterFullscreen || video?.webkitEnterFullScreen;
-      if (enterVideoFullscreen) enterVideoFullscreen.call(video);
-      return;
+    // iPhone Safari supports native video fullscreen when arbitrary-element fullscreen is unavailable.
+    const enterVideoFullscreen = video?.webkitEnterFullscreen || video?.webkitEnterFullScreen;
+    if (video && enterVideoFullscreen) {
+      try {
+        enterVideoFullscreen.call(video);
+        setPlayerFullscreen(true);
+        try {
+          await orientation?.lock?.("landscape");
+        } catch {
+          // Native iOS fullscreen controls its own orientation.
+        }
+        return;
+      } catch {
+        // Fall through to the in-page fullscreen mode.
+      }
     }
-    void request().then(() => {
-      revealPlayerControls();
-      // Landscape locking is best-effort: iOS Safari may reject it, while
-      // Android browsers generally allow it after entering fullscreen.
-      return orientation?.lock?.("landscape").catch(() => undefined);
-    }).catch(() => {
-      const enterVideoFullscreen = video?.webkitEnterFullscreen || video?.webkitEnterFullScreen;
-      if (enterVideoFullscreen) enterVideoFullscreen.call(video);
-    });
+
+    // Some WebViews expose fullscreen on the iframe but not on its container.
+    const frameRequest = frame?.requestFullscreen?.bind(frame) || frame?.webkitRequestFullscreen?.bind(frame);
+    if (frameRequest) {
+      try {
+        await frameRequest();
+        setPlayerFullscreen(true);
+        return;
+      } catch {
+        // Use the in-page fallback below.
+      }
+    }
+
+    // Best-effort mobile fallback: use the visual viewport even when the browser
+    // does not expose Fullscreen API for arbitrary elements.
+    setPlayerCssFullscreen(true);
+    setPlayerFullscreen(true);
+    revealPlayerControls();
   }
 
   function enableSound() {
@@ -1225,7 +1347,7 @@ export default function Home() {
             <AlfaBrandLockup />
           </a>
           <nav className="cl-primary-nav" aria-label="Primary">
-            <a className="is-active" href="#home">Home</a>
+            <a className="is-active" href="#home" onClick={(event) => { event.preventDefault(); goHome(); }}>Home</a>
             <a href="#anime">Anime</a>
             <a href="#trending">Discover</a>
             <a href="#my-list">Library</a>
@@ -1372,12 +1494,12 @@ export default function Home() {
 
       {watching && (
         <div className="watch-player-overlay">
-          <section ref={playerShellRef} className={"watch-player-shell " + (playerControlsVisible ? "player-controls-visible" : "player-controls-hidden")} onPointerMove={revealPlayerControls} onPointerDown={revealPlayerControls} onTouchStart={revealPlayerControls} onFocusCapture={revealPlayerControls} role="dialog" aria-modal="true" aria-labelledby="watch-title">
+          <section ref={playerShellRef} className={"watch-player-shell " + (playerCssFullscreen ? "player-css-fullscreen " : "") + (playerControlsVisible ? "player-controls-visible" : "player-controls-hidden")} onPointerMove={revealPlayerControls} onPointerDown={revealPlayerControls} onTouchStart={revealPlayerControls} onFocusCapture={revealPlayerControls} role="dialog" aria-modal="true" aria-labelledby="watch-title">
             <header className="watch-topbar">
               <div className="watch-topbar-left">
-                <button className="watch-back" type="button" onClick={closeWatch} aria-label="Back to ALFAMVIES">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
-                  <span>Back</span>
+                <button className="watch-back" type="button" onClick={goHome} aria-label="Go to home">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9.5 20v-6h5v6" /></svg>
+                  <span>Home</span>
                 </button>
                 <span className="watch-topbar-divider" />
                 <div className="watch-now-title">
@@ -1437,9 +1559,6 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Toggle fullscreen (F)">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
-                </button>
                 <button className="watch-icon-control watch-close" type="button" onClick={closeWatch} aria-label="Close player" title="Close">×</button>
               </div>
             </header>
@@ -1458,6 +1577,7 @@ export default function Home() {
                   className="watch-video"
                   src={watchResult.kind === "direct" ? watchResult.film.videoUrl : undefined}
                   controls
+                  controlsList="nofullscreen"
                   playsInline
                   preload="auto"
                   autoPlay
@@ -1550,6 +1670,21 @@ export default function Home() {
               {(playerMuted || playerNeedsInteraction) && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && !playerError && (
                 <button className="watch-unmute" type="button" onClick={enableSound}>
                   {playerNeedsInteraction ? "Play with sound" : "Enable sound"}
+                </button>
+              )}
+              {(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "vimeo" || watchResult?.kind === "streamly") && (
+                <button
+                  className="watch-icon-control watch-bottom-fullscreen"
+                  type="button"
+                  onClick={() => void togglePlayerFullscreen()}
+                  aria-label={playerFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                  title={playerFullscreen ? "Exit fullscreen" : "Fullscreen (F)"}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    {playerFullscreen
+                      ? <path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6" />
+                      : <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3" />}
+                  </svg>
                 </button>
               )}
             </div>
