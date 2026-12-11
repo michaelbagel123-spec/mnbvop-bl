@@ -2847,3 +2847,44 @@ body{background:#080808;color:#f5f5f1}
   visibility: visible;
   pointer-events: auto;
 }
+
+
+/* Embedded cross-origin frames cannot report their inner pointer movement to the app.
+   Keep the app-owned navigation, Dub selector and fullscreen action reachable. */
+.watch-player-shell.player-controls-hidden {
+  cursor: auto;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;
+  background: transparent;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar-left > :not(.watch-back),
+.watch-player-shell.player-controls-hidden .watch-topbar-actions {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-hidden .watch-back {
+  position: fixed;
+  top: auto;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 2147483001;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  padding: 0 12px;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 13px;
+  background: rgba(9,12,18,.78);
+  box-shadow: 0 8px 28px rgba(0,0,0,.4), inset 0 1px rgba(255,255,255,.16);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+.watch-player-shell.player-controls-hidden .watch-dub-control {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
