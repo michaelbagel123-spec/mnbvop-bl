@@ -402,6 +402,7 @@ try {
     pageSource.includes("PREFERRED_AUDIO_LANGUAGE_KEY"),
     "HLS playback must restore the latest saved language during initial selection and later audio-group updates");
   assert.ok(pageSource.includes('event.code === "KeyF"') &&
+    pageSource.includes('onPointerDown={revealPlayerControls}') &&
     pageSource.includes('window.addEventListener("keydown", handleKey, true)') &&
     pageSource.includes("watch-bottom-fullscreen") &&
     pageSource.includes('aria-label={playerFullscreen ? "Exit fullscreen" : "Enter fullscreen"}') &&
