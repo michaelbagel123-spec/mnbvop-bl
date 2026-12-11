@@ -66,6 +66,12 @@ type Provider = { id: number; name: string; logo: string | null; type: string };
 type AudioTrackOption = { id: number; name: string; language?: string; source: "hls" | "native" };
 type SubtitleTrackOption = { id: string; name: string; language?: string; source: "hls" | "native"; trackId: number };
 type WatchProgress = { item: CatalogueItem; position: number; duration: number; updatedAt: number };
+type AuthorizedSourceOption = {
+  id: string;
+  providerId: string;
+  name: string;
+  delivery: "file" | "hls" | "embed";
+};
 type NativeAudioTrack = { label?: string; language?: string; enabled: boolean };
 type NativeAudioTrackList = {
   length: number;
@@ -97,6 +103,7 @@ function matchesPreferredLanguage(values: Array<string | undefined>, preferred: 
   });
 }
 type WatchResult =
+  | { kind: "source-options"; title: string; mediaType: "movie" | "tv"; sources: AuthorizedSourceOption[]; message: string }
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string }
   | { kind: "vimeo"; film: VimeoFilm }
@@ -279,6 +286,9 @@ export default function Home() {
   const [myListReady, setMyListReady] = useState(false);
   const [continueWatching, setContinueWatching] = useState<WatchProgress[]>([]);
   const [progressReady, setProgressReady] = useState(false);
+  const [authorizedSources, setAuthorizedSources] = useState<AuthorizedSourceOption[]>([]);
+  const [activeAuthorizedSourceId, setActiveAuthorizedSourceId] = useState("");
+  const [authorizedSourceMenuOpen, setAuthorizedSourceMenuOpen] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(1);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
@@ -529,6 +539,9 @@ export default function Home() {
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
     setStreamlyServerMenuOpen(false);
+    setAuthorizedSources([]);
+    setActiveAuthorizedSourceId("");
+    setAuthorizedSourceMenuOpen(false);
 
     try {
       const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id), {
@@ -537,13 +550,59 @@ export default function Home() {
       });
       const result = await response.json() as WatchResult;
       if (!response.ok) throw new Error("Playback lookup failed.");
-      if (!controller.signal.aborted) setWatchResult(result);
+      if (!controller.signal.aborted) {
+        if (result.kind === "source-options") {
+          setAuthorizedSources(result.sources);
+          setActiveAuthorizedSourceId("");
+        } else {
+          setAuthorizedSources([]);
+          setActiveAuthorizedSourceId("");
+        }
+        setWatchResult(result);
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setWatchResult({
         kind: "alternative",
         message: "ALFAMVIES could not verify an authorised playable source for this title."
       });
+    } finally {
+      if (!controller.signal.aborted) setWatchLoading(false);
+    }
+  }
+
+  async function selectAuthorizedSource(source: AuthorizedSourceOption) {
+    savePlaybackProgress(true);
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setAuthorizedSourceMenuOpen(false);
+    setActiveAuthorizedSourceId(source.id);
+    setWatchLoading(true);
+    setPlayerError(false);
+    setAudioTracks([]);
+    setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
+    resumeAppliedRef.current = "";
+
+    try {
+      const response = await fetch("/api/watch?id=" + encodeURIComponent(source.id), {
+        cache: "no-store",
+        signal: controller.signal
+      });
+      const result = await response.json() as WatchResult;
+      if (!response.ok || result.kind === "source-options") throw new Error("Source resolution failed.");
+      if (!controller.signal.aborted) setWatchResult(result);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (!controller.signal.aborted) {
+        setPlayerError(true);
+        setWatchResult({
+          kind: "alternative",
+          message: "That authorised source could not be resolved. Choose another configured source."
+        });
+      }
     } finally {
       if (!controller.signal.aborted) setWatchLoading(false);
     }
