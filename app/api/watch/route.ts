@@ -46,7 +46,8 @@ export async function GET(request: NextRequest) {
       pageUrl: playback.referenceUrl || playback.url,
       licenseName: playback.licenseName || "Partner entitlement",
       licenseUrl: playback.licenseUrl || "",
-      attribution: playback.attribution
+      attribution: playback.attribution,
+      captions: playback.captions || []
     };
     return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url }, {
       headers: { "Cache-Control": "no-store" }
@@ -63,7 +64,8 @@ export async function GET(request: NextRequest) {
         pageUrl: playback.referenceUrl || playback.url,
         licenseName: playback.licenseName || "Declared open licence",
         licenseUrl: playback.licenseUrl || "",
-        attribution: playback.attribution
+        attribution: playback.attribution,
+        captions: playback.captions || []
       }
     }, { headers: { "Cache-Control": "no-store" } });
   }
