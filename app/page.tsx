@@ -79,7 +79,7 @@ type WatchResult =
   | { kind: "direct"; film: OpenFilm; audioVariants?: AudioVariant[] }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string; audioVariants?: AudioVariant[]; audioMediaService?: boolean; mediaType?: "movie" | "tv"; tmdbId?: string; season?: number; episode?: number }
   | { kind: "vimeo"; film: VimeoFilm }
-  | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; message: string }
+  | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; season?: number; episode?: number; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "alternative"; message?: string };
 
@@ -660,8 +660,8 @@ export default function Home() {
     const savedServerId = watchResult.servers.find((server) => String(server.id) === rememberedServerId)?.id ?? null;
     setPreferredStreamlyServerId(savedServerId);
     setStreamlyServerId(resolvePreferredStreamlyServer(watchResult.servers, rememberedServerId) || 1);
-    setStreamlySeason(1);
-    setStreamlyEpisode(1);
+    setStreamlySeason(watchResult.season || 1);
+    setStreamlyEpisode(watchResult.episode || 1);
     setStreamlyIframeError(false);
     setStreamlyServerMenuOpen(false);
   }, [watchResult]);
