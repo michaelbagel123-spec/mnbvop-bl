@@ -219,9 +219,14 @@ export async function getAniListTrendingAnime(limit = 18): Promise<AniListAnimeI
 }
 
 export async function getAniListSeasonalAnime(limit = 18): Promise<AniListAnimeItem[]> {
-  const month = new Date().getUTCMonth() + 1;
-  const season = month <= 3 ? "WINTER" : month <= 6 ? "SPRING" : month <= 9 ? "SUMMER" : "FALL";
-  const seasonYear = new Date().getUTCFullYear();
+  const now = new Date();
+  const month = now.getUTCMonth() + 1;
+  const calendarYear = now.getUTCFullYear();
+  // AniList's Winter season includes late-December releases from the preceding year.
+  const season = month === 12 || month <= 3
+    ? "WINTER"
+    : month <= 6 ? "SPRING" : month <= 9 ? "SUMMER" : "FALL";
+  const seasonYear = month === 12 ? calendarYear + 1 : calendarYear;
   const perPage = Math.max(1, Math.min(30, Math.trunc(limit) || 18));
   const data = await requestAniList<AniListPageData>(SEASONAL_QUERY, {
     season,
