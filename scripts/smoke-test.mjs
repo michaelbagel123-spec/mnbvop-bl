@@ -196,10 +196,18 @@ try {
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
-  assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
-    pageSource.includes("const target = mediaElement || shell") &&
-    pageSource.includes("void target.requestFullscreen()"),
-    "Fullscreen must target the actual video or embedded player before falling back to the shell");
+  assert.equal(
+    (pageSource.match(/aria-label="Toggle fullscreen"/g) || []).length,
+    1,
+    "The original player markup must contain exactly one fullscreen button"
+  );
+  assert.ok(pageSource.includes('className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen (F)"') &&
+    pageSource.includes("const request = shell.requestFullscreen?.bind(shell) || shellWithWebkit.webkitRequestFullscreen?.bind(shell)") &&
+    pageSource.includes("document.exitFullscreen?.bind(document) || doc.webkitExitFullscreen?.bind(doc)") &&
+    pageSource.includes("webkitEnterFullscreen") &&
+    !pageSource.includes("watch-bottom-fullscreen") &&
+    !pageSource.includes("const target = mediaElement || shell"),
+    "The single original fullscreen button must request and exit fullscreen on the player shell, with WebKit fallbacks and no replacement button");
   assert.ok(!pageSource.includes("EXTERNAL PLAYER ·") && !pageSource.includes("Open source ↗"),
     "The full-screen player must not show the external-player attribution strip");
 
