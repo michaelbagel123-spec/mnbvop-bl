@@ -145,6 +145,32 @@ try {
   assert.ok(familyGuyBody.results.some((item) =>
     item.mediaType === "tv" && /^family guy$/i.test(item.title)
   ), "Family Guy must appear in all-catalogue search through Cinemeta or TVmaze");
+
+  // These checks also run without TMDB credentials, using the live Cinemeta fallback.
+  const exactSimpsonsSearch = await request("/api/search?q=The%20Simpsons&type=all", 25000);
+  assert.equal(exactSimpsonsSearch.status, 200, "The Simpsons search must return HTTP 200");
+  const exactSimpsonsBody = await exactSimpsonsSearch.json();
+  assert.ok(exactSimpsonsBody.results.some((item) =>
+    item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
+  ), "Searching the full title must include the TV series, not only The Simpsons Movie");
+
+  const simpsonsSuggestions = await request("/api/search?q=Simpson&type=all&mode=suggest&limit=6", 25000);
+  assert.equal(simpsonsSuggestions.status, 200, "Simpsons autocomplete must return HTTP 200");
+  const simpsonsSuggestionBody = await simpsonsSuggestions.json();
+  assert.ok(simpsonsSuggestionBody.results.some((item) =>
+    item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
+  ), "The animated Simpsons series must appear in the first six autocomplete results");
+
+  const simpsonsEpisode = await request("/api/watch?id=cinemeta%3Aseries%3Att0096697&season=2&episode=5", 25000);
+  assert.equal(simpsonsEpisode.status, 200, "The Simpsons episode lookup must return HTTP 200");
+  const simpsonsEpisodeBody = await simpsonsEpisode.json();
+  assert.equal(simpsonsEpisodeBody.kind, "streamly", "The Simpsons series must resolve to TV playback servers");
+  assert.equal(simpsonsEpisodeBody.mediaType, "tv", "The Simpsons playback must remain a TV series");
+  assert.equal(simpsonsEpisodeBody.season, 2, "The selected season must be preserved by the watch API");
+  assert.equal(simpsonsEpisodeBody.episode, 5, "The selected episode must be preserved by the watch API");
+  assert.ok(simpsonsEpisodeBody.servers.every((server) =>
+    server.url.includes("/2/5") || server.url.includes("season=2&episode=5") || server.url.includes("s=2&e=5")
+  ), "Every external TV server must target the requested season 2, episode 5");
   if (discovery.configured) {
     const spiderMovies = allBody.results.filter((item) =>
       item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
@@ -159,25 +185,6 @@ try {
     assert.ok(quickBody.results.some((item) => /spider[- ]?man/i.test(item.title)),
       "Fast title suggestions must find Spider-Man titles");
 
-    const exactSimpsonsSearch = await request("/api/search?q=The%20Simpsons&type=all", 25000);
-    assert.equal(exactSimpsonsSearch.status, 200, "The Simpsons search must return HTTP 200");
-    const exactSimpsonsBody = await exactSimpsonsSearch.json();
-    assert.ok(exactSimpsonsBody.results.some((item) =>
-      item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
-    ), "Searching the full title must include the animated TV series, not only The Simpsons Movie");
-
-    const simpsonsSearch = await request("/api/search?q=Simpson&type=all", 25000);
-    assert.equal(simpsonsSearch.status, 200, "Simpson alias search must return HTTP 200");
-    const simpsonsBody = await simpsonsSearch.json();
-    assert.ok(simpsonsBody.results.some((item) =>
-      item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
-    ), "A singular Simpson search must find the animated TV series The Simpsons");
-    const simpsonsSuggestions = await request("/api/search?q=Simpson&type=all&mode=suggest&limit=6", 25000);
-    assert.equal(simpsonsSuggestions.status, 200, "Simpson autocomplete must return HTTP 200");
-    const simpsonsSuggestionBody = await simpsonsSuggestions.json();
-    assert.ok(simpsonsSuggestionBody.results.some((item) =>
-      item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
-    ), "A singular Simpson autocomplete search must find The Simpsons");
   } else {
     console.log("SKIP TMDB title-result integration checks: TMDB credentials are not configured in this local test environment.");
   }
@@ -408,6 +415,11 @@ try {
     pageSource.includes("playerCssFullscreen") &&
     cssSource.includes(".watch-player-shell.player-css-fullscreen"),
     "Fullscreen must handle standard, prefixed, native mobile and CSS viewport paths");
+  assert.ok(pageSource.includes('setStreamlySeason(watchResult.season || 1)') &&
+    watchSource.includes('readEpisodeNumber(request.nextUrl.searchParams.get("season"))') &&
+    watchSource.includes("buildStreamlyServers(mediaType, streamlyTmdbId, requestedSeason, requestedEpisode)") &&
+    watchSource.includes('season: mediaType === "tv" ? requestedSeason : undefined'),
+    "TV episode selection must survive the watch lookup and be used to build each embed URL");
   assert.ok(pageSource.includes("player-controls-hidden") &&
     pageSource.includes("}, 5000)") &&
     cssSource.includes(".watch-player-shell.player-controls-hidden") &&
