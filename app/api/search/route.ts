@@ -273,7 +273,23 @@ export async function GET(request: NextRequest) {
         page: "1"
       })
     ));
-    let rawSuggestions = tmdbSuggestionGroups.flatMap((group) => group?.results || []);
+    // TMDB multi-search can rank a related movie above or instead of a series.
+    // Search the TV index independently so series autocomplete is dependable.
+    const tmdbSeriesSuggestionGroups = category === "all"
+      ? await Promise.all(terms.map((term) =>
+          tmdbRequest<{ results?: SearchItem[] }>("/search/tv", {
+            query: term,
+            include_adult: "false",
+            language: "en-US",
+            page: "1"
+          })
+        ))
+      : [];
+    let rawSuggestions = [
+      ...tmdbSuggestionGroups.flatMap((group) => group?.results || []),
+      ...tmdbSeriesSuggestionGroups.flatMap((group) => group?.results || [])
+        .map((item) => ({ ...item, media_type: "tv" as const }))
+    ];
 
     // Run bounded typo candidates only when the direct lookup misses.
     if (rawSuggestions.length === 0) {
@@ -392,7 +408,7 @@ export async function GET(request: NextRequest) {
     : category === "movie" ? "/search/movie"
     : category === "series" ? "/search/tv" : "/search/multi";
   const queryVariants = searchAliases(query);
-  const [tmdbGroups, cinemetaMovieGroups, cinemetaSeriesGroups, tvMazeGroups, anilistItems] = await Promise.all([
+  const [tmdbGroups, tmdbSeriesGroups, cinemetaMovieGroups, cinemetaSeriesGroups, tvMazeGroups, anilistItems] = await Promise.all([
     ["live-tv", "sports"].includes(category)
       ? Promise.resolve([])
       : Promise.all(queryVariants.map((term) => tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
@@ -402,6 +418,15 @@ export async function GET(request: NextRequest) {
           region: regionCode(),
           page: "1"
         }))),
+    category === "all"
+      ? Promise.all(queryVariants.map((term) => tmdbRequest<{ results?: SearchItem[] }>("/search/tv", {
+          query: term,
+          include_adult: "false",
+          language: "en-US",
+          region: regionCode(),
+          page: "1"
+        })))
+      : Promise.resolve([]),
     needsMovies
       ? Promise.all(queryVariants.map((term) => searchCinemeta(
           "movie", term, 30,
@@ -419,7 +444,12 @@ export async function GET(request: NextRequest) {
       : Promise.resolve([]),
     needsAnime ? searchAniListAnime(query, 20) : Promise.resolve([])
   ]);
-  const tmdbResults = tmdbGroups.flatMap((group) => group?.results || []);
+  const tmdbSeriesResults = tmdbSeriesGroups.flatMap((group) => group?.results || [])
+    .map((item) => ({ ...item, media_type: "tv" as const }));
+  const tmdbResults = [
+    ...tmdbGroups.flatMap((group) => group?.results || []),
+    ...tmdbSeriesResults
+  ];
   const cinemetaMovies = cinemetaMovieGroups.flat();
   const cinemetaSeries = cinemetaSeriesGroups.flat();
   const tvMazeSeries = tvMazeGroups.flat();
