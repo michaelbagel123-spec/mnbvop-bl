@@ -221,7 +221,8 @@ export async function GET(request: NextRequest) {
           pageUrl: resolved.referenceUrl || resolved.url,
           licenseName: resolved.licenseName || "Declared open licence",
           licenseUrl: resolved.licenseUrl || "",
-          attribution: resolved.attribution
+          attribution: resolved.attribution,
+          captions: resolved.captions || []
         }
       }, { headers: { "Cache-Control": "no-store" } });
     }
@@ -234,7 +235,8 @@ export async function GET(request: NextRequest) {
         pageUrl: resolved.referenceUrl || resolved.url,
         licenseName: resolved.licenseName || "Partner entitlement",
         licenseUrl: resolved.licenseUrl || "",
-        attribution: resolved.attribution
+        attribution: resolved.attribution,
+        captions: resolved.captions || []
       };
       return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url }, {
         headers: { "Cache-Control": "no-store" }
