@@ -199,23 +199,53 @@ export async function GET(request: NextRequest) {
     ? ["movie", "series", "anime", "cartoon", "documentary"]
     : [category];
   const queryVariants = searchAliases(query);
-  const [tmdbGroups, cinemetaMovies, cinemetaSeriesGroups, playableSourceGroups, anilistItems] = await Promise.all([
+  const primaryQuery = queryVariants[0] || query;
+  const secondaryQuery = queryVariants[1];
+  const [primaryTmdbGroup, cinemetaMovies, primaryCinemetaSeries, playableSourceGroups, anilistItems] = await Promise.all([
     ["live-tv", "sports"].includes(category)
-      ? Promise.resolve([])
-      : Promise.all(queryVariants.map((term) => tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
-          query: term,
+      ? Promise.resolve(null)
+      : tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
+          query: primaryQuery,
           include_adult: "false",
           language: "en-US",
           region: regionCode(),
           page: "1"
-        }))),
-    needsMovies ? searchCinemeta("movie", query, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
+        }),
+    needsMovies ? searchCinemeta("movie", primaryQuery, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined) : Promise.resolve([]),
     needsSeries
-      ? Promise.all(queryVariants.map((term) => searchCinemeta("series", term, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined)))
+      ? searchCinemeta("series", primaryQuery, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined)
       : Promise.resolve([]),
     Promise.all(playableCategories.map((playableCategory) => searchPlayableCatalogue(query, playableCategory, category === "all" ? 5 : 8))),
     needsAnime ? searchAniListAnime(query, 20) : Promise.resolve([])
   ]);
+
+  const tmdbGroups = primaryTmdbGroup ? [primaryTmdbGroup] : [];
+  const cinemetaSeriesGroups = needsSeries ? [primaryCinemetaSeries] : [];
+  const primaryTitles = [
+    ...(primaryTmdbGroup?.results || []).map((item) => item.title || item.name || ""),
+    ...cinemetaMovies.map((item) => item.name || item.title || ""),
+    ...primaryCinemetaSeries.map((item) => item.name || item.title || ""),
+    ...anilistItems.map((item) => item.title || "")
+  ];
+  const hasStrongPrimaryMatch = primaryTitles.some((title) => relevanceRank(title, [primaryQuery]) <= 1);
+
+  if (!hasStrongPrimaryMatch && secondaryQuery && !["live-tv", "sports"].includes(category)) {
+    const [aliasTmdbGroup, aliasCinemetaSeries] = await Promise.all([
+      tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
+        query: secondaryQuery,
+        include_adult: "false",
+        language: "en-US",
+        region: regionCode(),
+        page: "1"
+      }),
+      needsSeries
+        ? searchCinemeta("series", secondaryQuery, 30, category === "anime" || category === "cartoon" ? "Animation" : undefined)
+        : Promise.resolve([])
+    ]);
+    if (aliasTmdbGroup) tmdbGroups.push(aliasTmdbGroup);
+    if (needsSeries) cinemetaSeriesGroups.push(aliasCinemetaSeries);
+  }
+
   const playableSources = playableSourceGroups.flat();
   const tmdbResults = tmdbGroups.flatMap((group) => group?.results || []);
   const cinemetaSeries = cinemetaSeriesGroups.flat();

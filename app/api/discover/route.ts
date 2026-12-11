@@ -42,8 +42,8 @@ function mapItem(item: TmdbItem, fallbackType?: "movie" | "tv"): ShelfItem | nul
     title,
     year: (item.release_date || item.first_air_date || "").slice(0, 4),
     overview: item.overview || "Discover more about this title.",
-    poster: posterUrl(item.poster_path),
-    backdrop: posterUrl(item.backdrop_path, "original"),
+    poster: posterUrl(item.poster_path, "w342"),
+    backdrop: posterUrl(item.backdrop_path, "w1280"),
     rating: typeof item.vote_average === "number" && item.vote_average > 0
       ? Math.round(item.vote_average * 10) / 10
       : null,

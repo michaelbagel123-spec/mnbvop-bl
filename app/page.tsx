@@ -59,7 +59,28 @@ type VimeoFilm = {
 };
 
 type Provider = { id: number; name: string; logo: string | null; type: string };
-type AudioTrackOption = { id: number; name: string; language?: string };
+type AudioTrackOption = { id: number; name: string; language?: string; source: "hls" | "native" };
+type NativeAudioTrack = { label?: string; language?: string; enabled: boolean };
+type NativeAudioTrackList = {
+  length: number;
+  [index: number]: NativeAudioTrack;
+  addEventListener(type: string, listener: EventListener): void;
+  removeEventListener(type: string, listener: EventListener): void;
+};
+type VideoWithNativeAudioTracks = HTMLVideoElement & { audioTracks?: NativeAudioTrackList };
+
+function audioTrackLabel(label: string | undefined, language: string | undefined, index: number): string {
+  const cleanLabel = label?.trim();
+  if (cleanLabel && !/^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})?$/i.test(cleanLabel)) return cleanLabel;
+
+  const code = language?.trim() || cleanLabel;
+  if (!code) return `Audio ${index + 1}`;
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code.replace(/_/g, "-")) || code;
+  } catch {
+    return code;
+  }
+}
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string }
@@ -111,7 +132,7 @@ function TitleCard({
     <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => void openTitle(item)}>
       <span className="poster-wrap">
         {item.poster
-          ? <img className="poster-image" src={item.poster} alt="" loading="lazy" />
+          ? <img className="poster-image" src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" />
           : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
         <span className="poster-shade" />
         <span className="poster-play"><span>↗</span></span>
@@ -173,7 +194,7 @@ function BrowseShelf({
                 <span className="cl-topten-artline">
                   <span className="cl-topten-rank" aria-hidden="true">{index + 1}</span>
                   <span className="cl-topten-poster">
-                    {item.poster ? <img src={item.poster} alt="" loading="lazy" draggable="false" /> : <span className="cl-art-fallback">ALFA</span>}
+                    {item.poster ? <img src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFA</span>}
                     <span className="cl-card-play" aria-hidden="true">▶</span>
                   </span>
                 </span>
@@ -182,7 +203,7 @@ function BrowseShelf({
             ) : isWide ? (
               <>
                 <span className="cl-wide-art">
-                  {item.backdrop || item.poster ? <img src={item.backdrop || item.poster || ""} alt="" loading="lazy" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
+                  {item.backdrop || item.poster ? <img src={item.backdrop || item.poster || ""} alt="" width={640} height={360} loading="lazy" decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
                 </span>
                 <span className="cl-wide-copy">
@@ -193,7 +214,7 @@ function BrowseShelf({
             ) : (
               <>
                 <span className="cl-poster-art">
-                  {item.poster ? <img src={item.poster} alt="" loading="lazy" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
+                  {item.poster ? <img src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
                   {item.directAvailable && <span className="cl-source-pill">IN-PLAYER</span>}
                 </span>
@@ -489,11 +510,21 @@ export default function Home() {
   }
 
   function selectAudioTrack(trackId: number) {
-    const hls = hlsRef.current;
     const selected = audioTracks.find((track) => track.id === trackId);
-    if (!hls || !selected) return;
+    if (!selected) return;
 
-    hls.audioTrack = trackId;
+    if (selected.source === "native") {
+      const nativeTracks = (videoRef.current as VideoWithNativeAudioTracks | null)?.audioTracks;
+      if (!nativeTracks || !nativeTracks[trackId]) return;
+      for (let index = 0; index < nativeTracks.length; index += 1) {
+        nativeTracks[index].enabled = index === trackId;
+      }
+    } else {
+      const hls = hlsRef.current;
+      if (!hls) return;
+      hls.audioTrack = trackId;
+    }
+
     setActiveAudioTrack(trackId);
     try {
       window.localStorage.setItem(
@@ -512,6 +543,7 @@ export default function Home() {
 
     let active = true;
     let hls: Hls | null = null;
+    let detachNativeAudioTrackListeners: () => void = () => {};
     setAudioTracks([]);
     setActiveAudioTrack(-1);
     player.muted = true;
@@ -526,13 +558,77 @@ export default function Home() {
       }
     };
 
+    const observeNativeAudioTracks = (): (() => void) => {
+      const nativeTracks = (player as VideoWithNativeAudioTracks).audioTracks;
+      if (!nativeTracks) return () => {};
+
+      const syncNativeAudioTracks = () => {
+        if (!active) return;
+        const options: AudioTrackOption[] = [];
+        for (let index = 0; index < nativeTracks.length; index += 1) {
+          const track = nativeTracks[index];
+          options.push({
+            id: index,
+            name: audioTrackLabel(track.label, track.language, index),
+            language: track.language || undefined,
+            source: "native"
+          });
+        }
+        setAudioTracks(options);
+
+        let preferredLanguage = "";
+        try {
+          preferredLanguage = window.localStorage.getItem("alfamvies:preferred-audio-language") || "";
+        } catch {
+          // A saved language is optional; the stream default remains available.
+        }
+        if (preferredLanguage) {
+          const preferredTrack = options.find((track) =>
+            [track.language, track.name].some((value) =>
+              typeof value === "string" && value.toLocaleLowerCase() === preferredLanguage.toLocaleLowerCase()
+            )
+          );
+          if (preferredTrack) {
+            for (let index = 0; index < nativeTracks.length; index += 1) {
+              nativeTracks[index].enabled = index === preferredTrack.id;
+            }
+          }
+        }
+
+        let enabledTrack = -1;
+        for (let index = 0; index < nativeTracks.length; index += 1) {
+          if (nativeTracks[index].enabled) {
+            enabledTrack = index;
+            break;
+          }
+        }
+        setActiveAudioTrack(enabledTrack >= 0 ? enabledTrack : options[0]?.id ?? -1);
+      };
+
+      const onTrackListChange: EventListener = () => syncNativeAudioTracks();
+      nativeTracks.addEventListener("addtrack", onTrackListChange);
+      nativeTracks.addEventListener("removetrack", onTrackListChange);
+      nativeTracks.addEventListener("change", onTrackListChange);
+      player.addEventListener("loadedmetadata", onTrackListChange);
+      syncNativeAudioTracks();
+
+      return () => {
+        nativeTracks.removeEventListener("addtrack", onTrackListChange);
+        nativeTracks.removeEventListener("removetrack", onTrackListChange);
+        nativeTracks.removeEventListener("change", onTrackListChange);
+        player.removeEventListener("loadedmetadata", onTrackListChange);
+      };
+    };
+
     if (result.kind === "direct") {
+      detachNativeAudioTrackListeners = observeNativeAudioTracks();
       player.load();
       void player.play().catch(() => {
         if (active) setPlayerError(true);
       });
       return () => {
         active = false;
+        detachNativeAudioTrackListeners();
         destroyHls();
       };
     }
@@ -547,6 +643,7 @@ export default function Home() {
       if (!active) return;
       if (!HlsModule.isSupported()) {
         if (player.canPlayType("application/vnd.apple.mpegurl")) {
+          detachNativeAudioTrackListeners = observeNativeAudioTracks();
           player.src = result.playlistUrl;
           player.load();
           void player.play().catch(() => {
@@ -569,10 +666,11 @@ export default function Home() {
       const syncAudioTracks = () => {
         if (!active || !hls) return;
         const availableTracks = hls.audioTracks;
-        const options = availableTracks.map((track) => ({
+        const options = availableTracks.map((track, index) => ({
           id: track.id,
-          name: track.name?.trim() || track.lang || `Audio ${track.id + 1}`,
-          language: track.lang || undefined
+          name: audioTrackLabel(track.name, track.lang, index),
+          language: track.lang || undefined,
+          source: "hls" as const
         }));
         setAudioTracks(options);
 
@@ -580,7 +678,7 @@ export default function Home() {
         try {
           preferredLanguage = window.localStorage.getItem("alfamvies:preferred-audio-language") || "";
         } catch {
-          // A saved preference is optional; the stream default remains available.
+          // A saved language is optional; the stream default remains available.
         }
         if (preferredLanguage) {
           const preferredTrack = availableTracks.find((track) =>
@@ -616,10 +714,10 @@ export default function Home() {
 
     return () => {
       active = false;
+      detachNativeAudioTrackListeners();
       destroyHls();
     };
   }, [watchResult]);
-
   useEffect(() => {
     if (!watching) return;
     const previousOverflow = document.body.style.overflow;
@@ -695,9 +793,9 @@ export default function Home() {
       <header className="cl-header">
         <div className="cl-header-glass" />
         <div className="cl-header-inner cl-gutter">
-          <a className="cl-brand" href="#home" aria-label="ALFAMVIES home">
-            <span className="cl-brand-symbol">A</span>
-            <span className="cl-brand-name">ALFA<span>MVIES</span><i>.</i></span>
+          <a className="wordmark" href="#home" aria-label="ALFAMVIES home">
+            <span className="wordmark-symbol">A</span>
+            <span>ALFAMVIES<span className="wordmark-period">.</span></span>
           </a>
           <nav className="cl-primary-nav" aria-label="Primary">
             <a className="is-active" href="#home">Home</a>
@@ -744,7 +842,22 @@ export default function Home() {
       )}
 
       <section className="cl-hero" id="home" aria-roledescription="carousel">
-        <div key={activeFeatured?.id || "empty-feature"} className="cl-hero-background" style={activeFeatured?.backdrop ? { backgroundImage: "url(" + activeFeatured.backdrop + ")" } : undefined} />
+        {activeFeatured?.backdrop ? (
+          <img
+            key={activeFeatured.id}
+            className="cl-hero-background"
+            src={activeFeatured.backdrop}
+            alt=""
+            aria-hidden="true"
+            width={1920}
+            height={1080}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+          />
+        ) : (
+          <div className="cl-hero-background" aria-hidden="true" />
+        )}
         <div className="cl-hero-vignette" />
         <div className="cl-hero-inner cl-gutter">
           <div className="cl-hero-copy">
@@ -785,7 +898,7 @@ export default function Home() {
                 const item = featuredItems[(featuredIndex + index + 1) % featuredItems.length];
                 return (
                   <button type="button" key={item.id} className="cl-next-card" onClick={() => setFeaturedIndex((featuredIndex + index + 1) % featuredItems.length)}>
-                    <span className="cl-next-art">{item.poster || item.backdrop ? <img src={item.poster || item.backdrop || ""} alt="" loading="lazy" /> : <span>ALFA</span>}</span>
+                    <span className="cl-next-art">{item.poster || item.backdrop ? <img src={item.poster || item.backdrop || ""} alt="" width={342} height={513} loading="lazy" decoding="async" /> : <span>ALFA</span>}</span>
                     <span className="cl-next-copy"><small>No. {String((featuredIndex + index + 1) % featuredItems.length + 1).padStart(2, "0")}</small><strong>{item.title}</strong><em>{item.year} / {item.mediaType === "tv" ? "Series" : "Film"}</em></span>
                     <span className="cl-next-arrow">↗</span>
                   </button>
@@ -819,7 +932,7 @@ export default function Home() {
       </div>
 
       <footer className="cl-footer cl-gutter">
-        <a className="cl-brand" href="#home"><span className="cl-brand-symbol">A</span><span className="cl-brand-name">ALFA<span>MVIES</span><i>.</i></span></a>
+        <a className="wordmark" href="#home"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
         <span>DISCOVER YOUR NEXT WATCH.</span>
         <div><a href="/credits">Credits &amp; sources</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
       </footer>
@@ -891,11 +1004,12 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                {watchResult?.kind === "hls" && audioTracks.length > 1 && (
+                {(watchResult?.kind === "hls" || watchResult?.kind === "direct") && audioTracks.length > 1 && (
                   <label className="watch-audio-control">
-                    <span>AUDIO</span>
+                    <span>DUB</span>
                     <select
-                      aria-label="Audio language"
+                      aria-label="Dub language"
+                      title="Choose audio language"
                       value={audioTracks.some((track) => track.id === activeAudioTrack) ? activeAudioTrack : audioTracks[0].id}
                       onChange={(event) => selectAudioTrack(Number(event.target.value))}
                     >
