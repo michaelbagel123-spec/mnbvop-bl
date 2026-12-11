@@ -48,8 +48,16 @@ function publicAudioVariants(variants?: PlaybackAudioVariant[]) {
   }));
 }
 
+function readEpisodeNumber(value: string | null): number {
+  if (!value || !/^\d{1,4}$/.test(value)) return 1;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 9999 ? parsed : 1;
+}
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
+  const requestedSeason = readEpisodeNumber(request.nextUrl.searchParams.get("season"));
+  const requestedEpisode = readEpisodeNumber(request.nextUrl.searchParams.get("episode"));
   const region = regionCode();
 
   const playback = await resolveProviderPlayback(id);
@@ -233,8 +241,6 @@ export async function GET(request: NextRequest) {
   // episode has been imported into the FFmpeg media service. A miss falls
   // through to the existing provider adapters and external-source handling.
   if (streamlyTmdbId) {
-    const requestedSeason = Math.max(1, Number.parseInt(request.nextUrl.searchParams.get("season") || "1", 10) || 1);
-    const requestedEpisode = Math.max(1, Number.parseInt(request.nextUrl.searchParams.get("episode") || "1", 10) || 1);
     const audioMedia = await resolveAudioMediaPlayback(
       mediaType,
       streamlyTmdbId,
@@ -346,7 +352,7 @@ export async function GET(request: NextRequest) {
   })));
 
   if (streamlyTmdbId) {
-    const servers = buildStreamlyServers(mediaType, streamlyTmdbId);
+    const servers = buildStreamlyServers(mediaType, streamlyTmdbId, requestedSeason, requestedEpisode);
     if (servers.length) {
       return NextResponse.json({
         kind: "streamly",
@@ -354,6 +360,8 @@ export async function GET(request: NextRequest) {
         mediaType,
         region,
         tmdbId: streamlyTmdbId,
+        season: mediaType === "tv" ? requestedSeason : undefined,
+        episode: mediaType === "tv" ? requestedEpisode : undefined,
         servers,
         providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
         providers,
