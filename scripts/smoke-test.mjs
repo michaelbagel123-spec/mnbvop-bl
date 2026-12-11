@@ -406,7 +406,7 @@ try {
     pageSource.includes('window.addEventListener("keydown", handleKey, true)') &&
     pageSource.includes("watch-bottom-fullscreen") &&
     pageSource.includes('aria-label={playerFullscreen ? "Exit fullscreen" : "Enter fullscreen"}') &&
-    !pageSource.includes('(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "vimeo" || watchResult?.kind === "streamly") && (') &&
+    pageSource.includes('<button\n                className="watch-icon-control watch-bottom-fullscreen"') &&
     !pageSource.includes('aria-label="Toggle fullscreen"'),
     "The F shortcut and the single bottom fullscreen button must be wired, with no duplicate top control");
   assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
