@@ -180,7 +180,7 @@ const SEASONAL_QUERY = [
   "    }",
   "  }",
   "}"
-].join("\\n");
+].join("\n");
 
 const DETAIL_QUERY = [
   "query AlfamviesAnimeDetail($id: Int!) {",
