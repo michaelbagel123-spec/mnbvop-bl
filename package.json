@@ -4,18 +4,23 @@
   "private": true,
   "scripts": {
     "dev": "bash scripts/launch-local.sh dev",
-    "build": "next build",
+    "build": "npm run test:all-preferences && next build",
     "start": "bash scripts/launch-local.sh start",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke-test.mjs",
     "dev:next": "next dev",
-    "start:next": "next start"
+    "start:next": "next start",
+    "test:audio": "node --test scripts/audio-language.test.mjs",
+    "test:player-preferences": "node --test scripts/player-preferences.test.mjs",
+    "test:search-language": "node --test scripts/search-language.test.mjs",
+    "test:search-suggestions": "node --test scripts/search-suggestions.test.mjs",
+    "test:all-preferences": "node --test scripts/audio-language.test.mjs scripts/player-preferences.test.mjs scripts/search-language.test.mjs scripts/search-suggestions.test.mjs"
   },
   "dependencies": {
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "hls.js": "^1.7.4"
+    "hls.js": "^1.7.5"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",

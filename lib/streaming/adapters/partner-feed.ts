@@ -1,5 +1,5 @@
 import { regionCode } from "@/lib/tmdb";
-import type { EntertainmentCategory, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
+import type { EntertainmentCategory, PlaybackAudioVariant, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
 
 type PartnerId = "sofast" | "fast-channels-tv";
 type PartnerEntry = {
@@ -10,7 +10,7 @@ type PartnerEntry = {
   year: string;
   overview: string;
   poster: string | null;
-  playback: { delivery: "file" | "hls"; url: string; mimeType: string };
+  playback: { delivery: "file" | "hls"; url: string; mimeType: string; audioVariants?: PlaybackAudioVariant[] };
   referenceUrl: string;
   rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
 };
@@ -52,6 +52,44 @@ function dateAllowed(value: unknown, now: number, lower: boolean): boolean {
   return Number.isFinite(time) && (lower ? now >= time : now <= time);
 }
 
+function parseAudioVariants(value: unknown, main: { delivery: "file" | "hls"; url: string; mimeType: string }, hosts: Set<string>): PlaybackAudioVariant[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length < 2 || value.length > 16) return undefined;
+
+  const variants: PlaybackAudioVariant[] = [];
+  const seenLanguages = new Set<string>();
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object") return undefined;
+    const raw = entry as Record<string, unknown>;
+    const language = typeof raw.language === "string" ? raw.language.trim() : "";
+    const label = typeof raw.label === "string" ? raw.label.trim() : "";
+    const delivery = raw.delivery;
+    const mimeType = typeof raw.mimeType === "string" ? raw.mimeType : "";
+    const url = allowedUrl(raw.url, hosts);
+    if (!/^[a-z]{2,3}(?:-[A-Z]{2})?$/.test(language) ||
+        !label || label.length > 48 || /[<>\u0000-\u001f]/.test(label) ||
+        (delivery !== "file" && delivery !== "hls") ||
+        !url || typeof raw.default !== "boolean") return undefined;
+    if (delivery === "file" && !["video/mp4", "video/webm"].includes(mimeType)) return undefined;
+    if (delivery === "hls" &&
+        (!["application/vnd.apple.mpegurl", "application/x-mpegURL"].includes(mimeType) ||
+         !/\.m3u8(?:$|[?#])/i.test(url))) return undefined;
+    const key = language.toLowerCase();
+    if (seenLanguages.has(key)) return undefined;
+    seenLanguages.add(key);
+    variants.push({ language, label, delivery, url, mimeType, default: raw.default });
+  }
+
+  const defaults = variants.filter((variant) => variant.default);
+  if (defaults.length !== 1) return undefined;
+  // The declared default must be the exact source used by the normal player
+  // response. Every other row is a real, separately addressable media stream.
+  if (defaults[0].url !== main.url ||
+      defaults[0].delivery !== main.delivery ||
+      defaults[0].mimeType !== main.mimeType) return undefined;
+  return variants;
+}
+
 function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;
@@ -78,6 +116,8 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
   if (!territories.includes("*") && !territories.includes("WORLDWIDE") && !territories.includes(regionCode().toUpperCase())) return null;
   const now = Date.now();
   if (!dateAllowed(rights.validFrom, now, true) || !dateAllowed(rights.validUntil, now, false)) return null;
+  const audioVariants = parseAudioVariants(playback.audioVariants, { delivery, url, mimeType }, hosts);
+  if (playback.audioVariants !== undefined && !audioVariants) return null;
   const category = raw.category as EntertainmentCategory;
   const mediaType = raw.mediaType as PartnerEntry["mediaType"];
   if ((category === "live-tv" || category === "sports") && (mediaType !== "live" || delivery !== "hls")) return null;
@@ -88,7 +128,7 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     year: typeof raw.year === "string" && /^\d{4}$/.test(raw.year) ? raw.year : "",
     overview: raw.overview,
     poster: allowedUrl(raw.poster, hosts),
-    playback: { delivery, url, mimeType },
+    playback: { delivery, url, mimeType, audioVariants },
     referenceUrl,
     rights: {
       reference: rights.reference.trim(), territories, operatorApproved: true,
@@ -161,7 +201,7 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
     return {
       providerId: "partner-feed", itemId: entry.id, delivery: entry.playback.delivery, url: entry.playback.url,
       mimeType: entry.playback.mimeType, title: entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
-      rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
+      rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl, audioVariants: entry.playback.audioVariants,
       licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution
     };
   }

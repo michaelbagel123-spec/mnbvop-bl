@@ -13,6 +13,15 @@ export type StreamingMediaType = "movie" | "tv" | "live" | "audio" | "game";
 export type PlaybackDelivery = "file" | "hls" | "dash" | "embed";
 export type RightsBasis = "open-license-declared" | "operator-managed-catalogue";
 
+export type PlaybackAudioVariant = {
+  language: string;
+  label: string;
+  delivery: "file" | "hls";
+  url: string;
+  mimeType: string;
+  default: boolean;
+};
+
 export type StreamingCatalogueItem = {
   id: string;
   providerId: string;
@@ -41,6 +50,7 @@ export type ResolvedPlayback = {
   licenseName?: string;
   licenseUrl?: string;
   attribution?: string;
+  audioVariants?: PlaybackAudioVariant[];
 };
 
 export interface StreamingProviderAdapter {

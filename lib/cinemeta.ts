@@ -10,11 +10,12 @@ export type CinemetaMovie = {
   type?: string;
   year?: string | number;
   released?: string;
+  releaseInfo?: string;
   description?: string;
   poster?: string;
   background?: string;
   imdbRating?: string | number;
-  moviedb_id?: number;
+  moviedb_id?: number | string;
   runtime?: string;
   genres?: string[];
   country?: string[];

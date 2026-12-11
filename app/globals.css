@@ -2233,9 +2233,10 @@ body{background:#080808;color:#f5f5f1}
 .cl-header-glass{position:absolute;inset:0;background:linear-gradient(rgba(6,6,8,.91),rgba(6,6,8,.75));backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.06)}
 .cl-header-inner{position:relative;height:100%;display:flex;align-items:center;justify-content:space-between;gap:16px}
 .cl-brand{display:inline-flex;align-items:center;gap:10px;flex:none;min-width:0}
-.cl-brand-symbol{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.2);border-radius:11px;background:linear-gradient(145deg,#b11a20,#661014);color:#fff;font-size:20px;font-weight:850;letter-spacing:-.08em;box-shadow:0 5px 22px rgba(229,9,20,.17)}
-.cl-brand-name{color:#f3efe7;font-size:17px;font-weight:850;letter-spacing:-.07em;white-space:nowrap}
-.cl-brand-name span{font-weight:550;color:#d9d4ca}.cl-brand-name i{font-style:normal;color:var(--cl-accent)}
+.cl-brand-symbol{width:42px;height:42px;display:grid;place-items:center;flex:none;overflow:hidden;border:1px solid rgba(133,202,247,.42);border-radius:14px;background:radial-gradient(circle at 25% 12%,rgba(113,197,246,.23),transparent 48%),linear-gradient(145deg,#142b3c,#070c13 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 7px 26px rgba(41,130,190,.18)}
+.cl-brand-symbol svg{width:33px;height:33px;display:block;filter:drop-shadow(0 2px 5px rgba(94,190,255,.2))}
+.cl-brand-name{display:inline-flex;align-items:baseline;gap:0;color:#f7faff;font-size:18px;font-weight:850;letter-spacing:-.075em;white-space:nowrap}
+.cl-brand-name strong{font-weight:900;color:#f7faff}.cl-brand-name span{font-weight:650;color:#b7c6d4}.cl-brand-name i{margin-left:1px;font-style:normal;color:#75caff;text-shadow:0 0 14px rgba(117,202,255,.5)}
 .cl-primary-nav{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:2px;padding:4px;border:1px solid rgba(255,255,255,.08);border-radius:9999px;background:rgba(255,255,255,.045);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .cl-primary-nav a{height:36px;display:flex;align-items:center;padding:0 20px;border-radius:9999px;color:rgba(243,239,231,.65);font-size:13px;font-weight:520;white-space:nowrap;transition:color .25s,background .25s}
 .cl-primary-nav a:hover{color:#f3efe7}.cl-primary-nav a.is-active{background:var(--cl-paper);color:var(--cl-ink)}
@@ -2362,7 +2363,7 @@ body{background:#080808;color:#f5f5f1}
 @media(max-width:1100px){.cl-primary-nav a{padding:0 15px}.cl-hero-inner{gap:22px}.cl-up-next{width:270px}}
 @media(max-width:900px){.cl-primary-nav{left:48%}.cl-primary-nav a{padding:0 12px;font-size:12px}.cl-header-search kbd{display:none}.cl-up-next{width:238px}.cl-next-art{width:52px;height:72px}}
 @media(max-width:767px){
- .cl-header{height:64px}.cl-header-inner{gap:10px}.cl-brand-symbol{width:31px;height:31px}.cl-brand-name{font-size:15px}
+ .cl-header{height:64px}.cl-header-inner{gap:10px}.cl-brand-symbol{width:36px;height:36px;border-radius:12px}.cl-brand-symbol svg{width:29px;height:29px}.cl-brand-name{font-size:15px}
  .cl-primary-nav{display:none}.cl-header-search{width:40px;padding:0}.cl-header-search span,.cl-header-search kbd{display:none}
  .cl-header-library{width:39px;height:39px}.cl-mobile-menu-button{display:inline-flex}.cl-mobile-nav{display:flex}
  .cl-search-panel{top:72px;right:12px;width:calc(100vw - 24px)}.cl-search-panel form{flex-wrap:wrap}
@@ -2503,3 +2504,413 @@ body{background:#080808;color:#f5f5f1}
  .watch-audio-control select{max-width:64px}
 }
 @media(prefers-reduced-motion:reduce){.watch-topbar{transition:none}.watch-loading-ring{animation:none}}
+
+
+/* ALFAMVIES search autocomplete */
+.cl-search-suggestions{display:flex;flex-direction:column;gap:3px;margin-top:8px;padding:8px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(5,7,11,.96)}
+.cl-search-suggestions-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 8px 7px;color:rgba(235,240,246,.58);font-size:8px;font-weight:800;letter-spacing:.14em}
+.cl-search-suggestions-heading small{color:rgba(219,226,235,.42);font-size:8px;font-weight:500;letter-spacing:0}
+.cl-search-suggestion{width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#f2f5f8;text-align:left;cursor:pointer}
+.cl-search-suggestion:hover,.cl-search-suggestion:focus-visible{outline:0;background:rgba(255,255,255,.09)}
+.cl-search-suggestion>span{min-width:0;overflow:hidden;font-size:11px;font-weight:650;text-overflow:ellipsis;white-space:nowrap}
+.cl-search-suggestion>small{flex:none;color:#99a4b1;font-size:9px}
+
+/* Audio/Dub menu: real switching is offered only for exposed HLS renditions. */
+.watch-audio-menu-control{position:relative;flex:none}
+.watch-audio-trigger{height:36px;display:inline-flex;align-items:center;gap:8px;padding:0 11px;border:1px solid rgba(255,255,255,.18);border-radius:11px;background:rgba(19,20,24,.72);color:#f4f5f7;font-size:10px;font-weight:650;white-space:nowrap;cursor:pointer;backdrop-filter:blur(16px)}
+.watch-audio-trigger:hover,.watch-audio-trigger[aria-expanded="true"]{border-color:rgba(255,255,255,.38);background:rgba(255,255,255,.12)}
+.watch-audio-trigger svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.watch-audio-menu{position:absolute;z-index:30;top:calc(100% + 9px);right:0;width:min(290px,calc(100vw - 24px));padding:12px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(10,12,16,.97);box-shadow:0 18px 55px rgba(0,0,0,.58);backdrop-filter:blur(24px)}
+.watch-audio-menu>strong{display:block;margin:2px 4px 9px;color:rgba(235,241,248,.54);font-size:8px;font-weight:850;letter-spacing:.14em}
+.watch-audio-menu>p{margin:3px 4px;color:#d4dbe4;font-size:10px;line-height:1.65}
+.watch-audio-option{width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#e7edf4;text-align:left;font-size:10px;cursor:pointer}
+.watch-audio-option:hover,.watch-audio-option.is-active{background:rgba(135,197,245,.14);color:#fff}
+.watch-audio-option.is-active{font-weight:750}
+@media(max-width:560px){
+ .cl-search-suggestions{margin-top:6px;padding:6px}
+ .cl-search-suggestion{min-height:35px;padding:7px}
+ .watch-audio-trigger{height:34px;gap:5px;padding:0 7px;font-size:9px}
+ .watch-audio-trigger svg{width:13px;height:13px}
+ .watch-audio-menu{top:calc(100% + 7px);right:-40px}
+}
+
+
+
+/* Keep the ALFAMVIES Dub selector low, beside the embedded player's caption/settings row. */
+.watch-dub-control{position:absolute;z-index:14;right:clamp(150px,10vw,190px);bottom:24px}
+.watch-dub-trigger{width:auto;min-width:72px;height:38px;justify-content:center}
+.watch-audio-menu-up{top:auto;bottom:calc(100% + 9px);right:0}
+@media(max-width:760px){
+ .watch-dub-control{right:clamp(118px,31vw,138px);bottom:18px}
+ .watch-dub-trigger{min-width:66px;height:34px;padding:0 8px;font-size:9px}
+ .watch-audio-menu-up{right:-8px;width:min(270px,calc(100vw - 20px))}
+}
+@media(max-width:420px){
+ .watch-dub-control{right:clamp(114px,31vw,128px);bottom:16px}
+ .watch-dub-trigger{min-width:62px;gap:4px;padding:0 6px}
+}
+
+
+/* Responsive and rendering-cost refinements for ALFAMVIES. */
+.cl-home{min-height:100dvh}
+.cl-section:not(.cl-search-results){content-visibility:auto;contain-intrinsic-size:auto 410px}
+.cl-poster-art img,.cl-wide-art img{background:#10141b}
+.cl-poster-card img,.cl-topten-card img,.cl-wide-card img{backface-visibility:hidden}
+@media(min-width:1600px){
+  .cl-home{max-width:2560px;margin-inline:auto}
+  .cl-gutter{padding-left:clamp(56px,4.4vw,118px);padding-right:clamp(56px,4.4vw,118px)}
+  .cl-header{height:82px}
+  .cl-brand-name{font-size:19px}
+  .cl-primary-nav{gap:clamp(24px,2.1vw,42px)}
+  .cl-primary-nav a{font-size:14px}
+  .cl-hero{height:82svh;min-height:720px;max-height:1280px}
+  .cl-hero h1{font-size:clamp(58px,5vw,104px)}
+  .cl-hero-description{font-size:15px;max-width:650px}
+  .cl-section-heading h2{font-size:clamp(25px,2vw,36px)}
+  .cl-slider-track{gap:clamp(16px,1.1vw,24px)}
+  .cl-poster-card{width:clamp(190px,11vw,252px)}
+  .cl-wide-card{width:clamp(340px,23vw,480px)}
+  .cl-poster-copy strong,.cl-wide-copy strong{font-size:14px}
+}
+@media(min-width:2400px){
+  .cl-home{max-width:3000px}
+  .cl-header-inner{max-width:2800px;margin-inline:auto}
+  .cl-slider-track{gap:26px}
+  .cl-poster-card{width:260px}
+  .cl-wide-card{width:500px}
+  .watch-topbar{min-height:92px}
+  .watch-now-title strong{font-size:18px}
+  .watch-icon-control{min-width:46px;min-height:46px}
+}
+@media(max-width:760px){
+  .cl-header-glass{backdrop-filter:blur(13px) saturate(145%);-webkit-backdrop-filter:blur(13px) saturate(145%)}
+  .cl-hero-background{animation:none;transform:none}
+  .cl-slider-track{-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;gap:11px}
+  .cl-poster-card,.cl-topten-card,.cl-wide-card{scroll-snap-align:start}
+  .cl-search-panel{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .cl-search-suggestion{min-height:42px}
+}
+@media(max-width:560px){
+  .cl-gutter{padding-left:15px;padding-right:15px}
+  .cl-hero{height:auto;min-height:560px;padding-top:78px}
+  .cl-hero-background{background-position:center top}
+  .cl-section{margin-bottom:30px}
+  .cl-section-heading{gap:9px}
+  .cl-section-heading h2{font-size:20px}
+  .cl-slider-track{padding-top:8px;padding-bottom:11px}
+  .cl-poster-card{width:128px}
+  .cl-wide-card{width:min(78vw,310px)}
+  .cl-search-panel{width:calc(100% - 20px);left:10px;right:10px}
+  .cl-search-panel form{gap:7px}
+  .cl-search-panel input{min-width:0;font-size:14px}
+  .cl-search-panel select{max-width:94px}
+}
+@media(max-width:380px){
+  .cl-brand-name{font-size:13px}
+  .cl-header-actions{gap:5px}
+  .cl-header-search{width:36px;min-width:36px}
+  .cl-poster-card{width:116px}
+  .cl-hero h1{font-size:clamp(38px,11vw,48px)}
+}
+@media(hover:none){
+  .cl-poster-card:hover .cl-poster-art img,.cl-wide-card:hover .cl-wide-art img{transform:none;filter:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .cl-hero-background{animation:none;transform:none}
+  .cl-section{scroll-behavior:auto}
+}
+
+
+/* Five-second player auto-hide and stronger liquid-glass controls. */
+.watch-player-shell.player-controls-hidden { cursor: none; }
+.watch-player-shell .watch-topbar,
+.watch-player-shell .watch-dub-control,
+.watch-player-shell .watch-source-credit,
+.watch-player-shell .watch-unmute {
+  transition: opacity .28s ease, visibility .28s ease;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar,
+.watch-player-shell.player-controls-hidden .watch-dub-control,
+.watch-player-shell.player-controls-hidden .watch-source-credit,
+.watch-player-shell.player-controls-hidden .watch-unmute {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-visible .watch-topbar,
+.watch-player-shell.player-controls-visible .watch-dub-control,
+.watch-player-shell.player-controls-visible .watch-source-credit,
+.watch-player-shell.player-controls-visible .watch-unmute {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.watch-player-shell:fullscreen,
+.watch-player-shell:-webkit-full-screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw !important;
+  height: 100dvh !important;
+  min-width: 100vw;
+  min-height: 100dvh;
+  padding: 0;
+  background: #000;
+}
+.watch-player-shell:fullscreen .watch-canvas,
+.watch-player-shell:-webkit-full-screen .watch-canvas {
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+}
+.watch-player-shell:fullscreen .watch-video,
+.watch-player-shell:-webkit-full-screen .watch-video {
+  width: 100vw;
+  height: 100dvh;
+  object-fit: contain;
+}
+.watch-player-shell:fullscreen .watch-iframe,
+.watch-player-shell:-webkit-full-screen .watch-iframe {
+  width: 100vw;
+  height: 100dvh;
+  min-width: 100vw;
+  min-height: 100dvh;
+}
+.watch-video:fullscreen,
+.watch-video:-webkit-full-screen {
+  width: 100vw;
+  height: 100dvh;
+  object-fit: contain;
+  background: #000;
+}
+.watch-iframe:fullscreen,
+.watch-iframe:-webkit-full-screen {
+  width: 100vw;
+  height: 100dvh;
+  min-width: 100vw;
+  min-height: 100dvh;
+  border: 0;
+  background: #000;
+}
+.watch-icon-control,
+.watch-episode-picker,
+.watch-server-menu,
+.watch-audio-menu {
+  border-color: rgba(255,255,255,.24) !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.16), rgba(255,255,255,.055) 42%, rgba(8,12,20,.72)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 18px 52px rgba(0,0,0,.4);
+  -webkit-backdrop-filter: blur(25px) saturate(185%);
+  backdrop-filter: blur(25px) saturate(185%);
+}
+.watch-topbar {
+  border-bottom: 1px solid rgba(255,255,255,.10);
+  background: linear-gradient(180deg, rgba(255,255,255,.095), rgba(9,12,18,.34) 72%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(155%);
+  backdrop-filter: blur(8px) saturate(155%);
+}
+.cl-header-glass {
+  border-bottom: 1px solid rgba(255,255,255,.13);
+  background: linear-gradient(135deg, rgba(255,255,255,.105), rgba(255,255,255,.025) 56%, rgba(14,19,29,.38));
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+}
+.cl-search-suggestions {
+  border-color: rgba(255,255,255,.17);
+  background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(8,11,18,.88) 58%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 20px 55px rgba(0,0,0,.35);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+@media (max-width: 760px) {
+  .watch-icon-control,
+  .watch-server-menu,
+  .watch-audio-menu {
+    -webkit-backdrop-filter: blur(16px) saturate(165%);
+    backdrop-filter: blur(16px) saturate(165%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-player-shell .watch-topbar,
+  .watch-player-shell .watch-dub-control,
+  .watch-player-shell .watch-source-credit {
+    transition: none;
+  }
+}
+
+
+/* Reliable ALFAMVIES fullscreen: one app-owned control at the bottom of the player. */
+.watch-player-shell:fullscreen,
+.watch-player-shell:-webkit-full-screen,
+.watch-player-shell.player-css-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-width: 100vw;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+}
+.watch-player-shell:fullscreen .watch-canvas,
+.watch-player-shell:-webkit-full-screen .watch-canvas,
+.watch-player-shell.player-css-fullscreen .watch-canvas {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+.watch-player-shell:fullscreen .watch-video,
+.watch-player-shell:-webkit-full-screen .watch-video,
+.watch-player-shell.player-css-fullscreen .watch-video {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  background: #000;
+}
+.watch-player-shell:fullscreen .watch-iframe,
+.watch-player-shell:-webkit-full-screen .watch-iframe,
+.watch-player-shell.player-css-fullscreen .watch-iframe {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 100vw;
+  min-height: 100vh;
+  min-height: 100dvh;
+  border: 0;
+  background: #000;
+}
+.watch-bottom-fullscreen {
+  position: absolute;
+  z-index: 20;
+  right: clamp(14px, 3vw, 42px);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: rgba(255,255,255,.28);
+  border-radius: 13px;
+  background: rgba(9,12,18,.78);
+  box-shadow: 0 8px 28px rgba(0,0,0,.4), inset 0 1px rgba(255,255,255,.16);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+.watch-bottom-fullscreen svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.watch-player-shell.player-controls-hidden .watch-bottom-fullscreen {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-visible .watch-bottom-fullscreen {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+@media (max-width: 760px) {
+  .watch-bottom-fullscreen {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: 42px;
+    height: 42px;
+  }
+}
+@supports not (height: 100dvh) {
+  .watch-player-shell:fullscreen,
+  .watch-player-shell:-webkit-full-screen,
+  .watch-player-shell.player-css-fullscreen {
+    height: 100vh !important;
+    min-height: 100vh;
+  }
+}
+
+
+/* Keep the primary fullscreen action reachable even when iframe controls auto-hide. */
+.watch-player-shell.player-controls-hidden .watch-bottom-fullscreen {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+
+/* Embedded cross-origin frames cannot report their inner pointer movement to the app.
+   Keep the app-owned navigation, Dub selector and fullscreen action reachable. */
+.watch-player-shell.player-controls-hidden {
+  cursor: auto;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;
+  background: transparent;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar-left > :not(.watch-back),
+.watch-player-shell.player-controls-hidden .watch-topbar-actions {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-hidden .watch-back {
+  position: fixed;
+  top: auto;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 2147483001;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  padding: 0 12px;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 13px;
+  background: rgba(9,12,18,.78);
+  box-shadow: 0 8px 28px rgba(0,0,0,.4), inset 0 1px rgba(255,255,255,.16);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+.watch-player-shell.player-controls-hidden .watch-dub-control {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+
+/* Keep essential app controls reachable when a cross-origin iframe owns pointer input. */
+.watch-player-shell.player-controls-hidden .watch-back {
+  position: absolute;
+  top: 14px;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: auto;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar-actions {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar-actions > .watch-close {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-hidden .watch-episode-picker,
+.watch-player-shell.player-controls-hidden .watch-server-control,
+.watch-player-shell.player-controls-hidden .watch-server-trigger {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}

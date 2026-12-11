@@ -18,6 +18,16 @@ The product architecture covers:
 
 The homepage's **Entertainment, all in one place** panel reports the difference between integrated playback, metadata-only discovery, a supplier that still needs configuration, and a category that needs a content-rights partner. The new `GET /api/providers` endpoint returns the same machine-readable coverage and provider directory.
 
+## Multilingual HLS media backend
+
+ALFAMVIES keeps its existing HLS.js player and now has an optional companion service under `services/audio-media/`. The service follows the useful FamilyFlix pattern (FFprobe discovers every embedded audio stream; FFmpeg emits one HLS audio rendition per track) and is called by `GET /api/watch` before the other configured playback adapters.
+
+When a matching title is imported, the viewer gets the same ALFAMVIES player and Dub menu. HLS.js reads the service's `#EXT-X-MEDIA` entries, lists the available languages, applies the viewer's saved preference and switches the selected rendition. TV season/episode controls request the corresponding imported episode.
+
+The service is not a Vercel function. It needs a Docker host, FFmpeg, persistent storage, a public HTTPS media URL and the same server-only bearer token configured in Vercel. See [the service setup and API guide](services/audio-media/README.md). Configure `AUDIO_MEDIA_SERVICE_URL`, `AUDIO_MEDIA_SERVICE_PUBLIC_URL` and `AUDIO_MEDIA_SERVICE_TOKEN` in the Vercel preview environment.
+
+The service processes uploaded media; it does not fetch titles from TMDB or create missing dubs. A title not in the media library continues through the existing provider path. Third-party iframe players remain outside ALFAMVIES' audio controls.
+
 ## Provider architecture
 
 Adapters implement a shared contract in `lib/streaming/contracts.ts`. The current registry lives in `lib/streaming/registry.ts`; individual adapters are in `lib/streaming/adapters/`. Search returns normalized catalogue items. Playback resolution returns a typed delivery (direct file, HLS, DASH or embed) only when an enabled adapter can resolve the selected item.
@@ -33,6 +43,46 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 The optional `partner-feed` adapter is ready for a supplier-provided JSON feed after ALFAMVIES has a distribution agreement and credentials. It supports MP4/WebM files and HLS playlists for movies, series, anime, cartoons, documentaries, live TV and authorised sports events. It does not scrape unofficial hosts or infer playable streams from metadata.
 
 The feed must use schema version `1` and identify its supplier as `sofast` or `fast-channels-tv`. Each item supplies an ID, category, media type, title, playback URL and MIME type, a supplier reference URL, and rights evidence (an entitlement reference, territories, `operatorApproved: true`, and optional start/end dates). The operator must set `operatorApproved` only after independently reviewing the underlying agreement and title/event entitlement. Items without current rights for `STREAMING_REGION` are filtered out. Feed, media, poster and reference URLs must use HTTPS and an exact host listed in `ALFAMVIES_PARTNER_ALLOWED_HOSTS`. The feed requires a server-side bearer token. HLS delivery also requires supplier CORS permission for manifests and media segments. Encrypted HLS/DRM licence-server flows, DASH and arbitrary iframe embeds are intentionally not enabled by this generic adapter.
+
+A supplier can also provide an optional `playback.audioVariants` array to expose a genuine language picker. Include one entry for each language-specific video stream (not just a label), and make exactly one entry the default. The default entry's URL, delivery type and MIME type must exactly match the main `playback` object. Every URL is checked against the same HTTPS host allowlist. Example:
+
+```json
+{
+  "playback": {
+    "delivery": "hls",
+    "url": "https://media.example.org/movie-en/master.m3u8",
+    "mimeType": "application/vnd.apple.mpegurl",
+    "audioVariants": [
+      {
+        "language": "en",
+        "label": "English",
+        "delivery": "hls",
+        "url": "https://media.example.org/movie-en/master.m3u8",
+        "mimeType": "application/vnd.apple.mpegurl",
+        "default": true
+      },
+      {
+        "language": "it",
+        "label": "Italiano",
+        "delivery": "hls",
+        "url": "https://media.example.org/movie-it/master.m3u8",
+        "mimeType": "application/vnd.apple.mpegurl",
+        "default": false
+      },
+      {
+        "language": "de",
+        "label": "Deutsch",
+        "delivery": "hls",
+        "url": "https://media.example.org/movie-de/master.m3u8",
+        "mimeType": "application/vnd.apple.mpegurl",
+        "default": false
+      }
+    ]
+  }
+}
+```
+
+When the viewer selects a language, ALFAMVIES changes to that actual media stream and attempts to preserve the playback position. The menu is populated from validated manifest tracks or these supplier-provided streams only. A third-party iframe that provides no documented audio-track API or authorised per-language URLs cannot be controlled by the parent site, so it will not be given fake language choices.
 
 Configure `ALFAMVIES_PARTNER_PROVIDER_ID`, `ALFAMVIES_PARTNER_FEED_URL`, `ALFAMVIES_PARTNER_FEED_TOKEN` and `ALFAMVIES_PARTNER_ALLOWED_HOSTS` only after a supplier provides them. The adapter also requires `ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED=true`, which the operator must set only after reviewing the contract and item/event entitlement schedule. Each feed entry must also include `rights.operatorApproved: true`. A populated environment is labelled **feed set — verify**, not fully integrated. Returned titles still need rights review and an actual in-player test before public launch. No supplier credential or agreement is included in this repository.
 

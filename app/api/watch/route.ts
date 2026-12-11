@@ -4,6 +4,8 @@ import { buildStreamlyServers } from "@/lib/streamly-servers";
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
+import type { PlaybackAudioVariant } from "@/lib/streaming/contracts";
+import { resolveAudioMediaPlayback } from "@/lib/audio-media-service";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,10 @@ type TmdbContent = {
   media_type?: "movie" | "tv" | "person";
 };
 type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
+type TmdbFindResponse = {
+  movie_results?: Array<TmdbContent & { id: number }>;
+  tv_results?: Array<TmdbContent & { id: number }>;
+};
 
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
@@ -32,8 +38,26 @@ function justWatchSearchUrl(title: string, region: string): string {
   return url.toString();
 }
 
+function publicAudioVariants(variants?: PlaybackAudioVariant[]) {
+  return variants?.map((variant) => ({
+    language: variant.language,
+    label: variant.label,
+    delivery: variant.delivery,
+    url: variant.url,
+    default: variant.default
+  }));
+}
+
+function readEpisodeNumber(value: string | null): number {
+  if (!value || !/^\d{1,4}$/.test(value)) return 1;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 9999 ? parsed : 1;
+}
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
+  const requestedSeason = readEpisodeNumber(request.nextUrl.searchParams.get("season"));
+  const requestedEpisode = readEpisodeNumber(request.nextUrl.searchParams.get("episode"));
   const region = regionCode();
 
   const playback = await resolveProviderPlayback(id);
@@ -48,13 +72,14 @@ export async function GET(request: NextRequest) {
       licenseUrl: playback.licenseUrl || "",
       attribution: playback.attribution
     };
-    return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url }, {
+    return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url, audioVariants: publicAudioVariants(playback.audioVariants) }, {
       headers: { "Cache-Control": "no-store" }
     });
   }
   if (playback?.delivery === "file") {
     return NextResponse.json({
       kind: "direct",
+      audioVariants: publicAudioVariants(playback.audioVariants),
       film: {
         title: playback.title,
         year: playback.year,
@@ -129,12 +154,33 @@ export async function GET(request: NextRequest) {
     title = item.name;
     mediaType = cinemetaType === "series" ? "tv" : "movie";
     mediaYear = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
-    if (item.moviedb_id && Number.isInteger(item.moviedb_id)) streamlyTmdbId = String(item.moviedb_id);
 
-    if (item.moviedb_id && tmdbConfigured()) {
+    // Cinemeta search cards frequently omit moviedb_id even though the IMDb
+    // record is valid. Resolve the IMDb ID through TMDB instead of leaving the
+    // title visible but without the normal playback-server lookup.
+    const rawTmdbId = item.moviedb_id;
+    const parsedTmdbId = typeof rawTmdbId === "number" && Number.isInteger(rawTmdbId) && rawTmdbId > 0
+      ? String(rawTmdbId)
+      : typeof rawTmdbId === "string" && /^[1-9][0-9]{0,11}$/.test(rawTmdbId)
+        ? rawTmdbId
+        : null;
+    if (parsedTmdbId) streamlyTmdbId = parsedTmdbId;
+
+    if (!streamlyTmdbId && tmdbConfigured()) {
+      const found = await tmdbRequest<TmdbFindResponse>("/find/" + encodeURIComponent(imdbId), {
+        external_source: "imdb_id",
+        language: "en-US"
+      });
+      const match = mediaType === "tv"
+        ? found?.tv_results?.[0]
+        : found?.movie_results?.[0];
+      if (match?.id) streamlyTmdbId = String(match.id);
+    }
+
+    if (streamlyTmdbId && tmdbConfigured()) {
       const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
       availability = await tmdbRequest<AvailabilityResponse>(
-        endpoint + item.moviedb_id + "/watch/providers"
+        endpoint + streamlyTmdbId + "/watch/providers"
       );
     }
   } else if (anilistMatch) {
@@ -191,8 +237,43 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
   }
 
+  // Prefer the dedicated multi-audio HLS library when this exact title or
+  // episode has been imported into the FFmpeg media service. A miss falls
+  // through to the existing provider adapters and external-source handling.
+  if (streamlyTmdbId) {
+    const audioMedia = await resolveAudioMediaPlayback(
+      mediaType,
+      streamlyTmdbId,
+      requestedSeason,
+      requestedEpisode
+    );
+    if (audioMedia) {
+      const resolvedTitle = audioMedia.title || title;
+      const resolvedYear = audioMedia.year || mediaYear;
+      const resolvedOverview = audioMedia.overview || "";
+      return NextResponse.json({
+        kind: "hls",
+        film: {
+          title: resolvedTitle,
+          year: resolvedYear,
+          overview: resolvedOverview,
+          videoUrl: audioMedia.playlistUrl,
+          pageUrl: audioMedia.playlistUrl,
+          licenseName: "ALFAMVIES Media Library",
+          licenseUrl: ""
+        },
+        playlistUrl: audioMedia.playlistUrl,
+        audioMediaService: true,
+        mediaType,
+        tmdbId: streamlyTmdbId,
+        season: mediaType === "tv" ? requestedSeason : undefined,
+        episode: mediaType === "tv" ? requestedEpisode : undefined
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
   // Catalogue metadata and availability are not a video stream. Ask only registered,
-  // authorised playback adapters for an exact title match; never infer a stream from TMDB.
+  // configured playback adapters for an exact title match; never infer a stream from TMDB.
   const sourceCandidates = await searchPlayableCatalogue(title, sourceCategory, 12);
   const expectedTitle = normalizeTitle(title);
   const matchingSource = sourceCandidates.find((candidate) => {
@@ -211,6 +292,7 @@ export async function GET(request: NextRequest) {
     if (resolved?.delivery === "file") {
       return NextResponse.json({
         kind: "direct",
+        audioVariants: publicAudioVariants(resolved.audioVariants),
         film: {
           title: resolved.title,
           year: resolved.year,
@@ -234,7 +316,7 @@ export async function GET(request: NextRequest) {
         licenseUrl: resolved.licenseUrl || "",
         attribution: resolved.attribution
       };
-      return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url }, {
+      return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url, audioVariants: publicAudioVariants(resolved.audioVariants) }, {
         headers: { "Cache-Control": "no-store" }
       });
     }
@@ -270,7 +352,7 @@ export async function GET(request: NextRequest) {
   })));
 
   if (streamlyTmdbId) {
-    const servers = buildStreamlyServers(mediaType, streamlyTmdbId);
+    const servers = buildStreamlyServers(mediaType, streamlyTmdbId, requestedSeason, requestedEpisode);
     if (servers.length) {
       return NextResponse.json({
         kind: "streamly",
@@ -278,6 +360,8 @@ export async function GET(request: NextRequest) {
         mediaType,
         region,
         tmdbId: streamlyTmdbId,
+        season: mediaType === "tv" ? requestedSeason : undefined,
+        episode: mediaType === "tv" ? requestedEpisode : undefined,
         servers,
         providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
         providers,

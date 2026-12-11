@@ -1,0 +1,20 @@
+name: Audio media service
+on:
+  pull_request:
+    paths:
+      - "services/audio-media/**"
+      - "scripts/test-audio-media-service.sh"
+      - ".github/workflows/audio-media-service.yml"
+
+jobs:
+  dual-audio-hls:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install FFmpeg for the synthetic test fixture
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg curl
+      - name: Test Dockerized audio service and real HLS output
+        run: bash scripts/test-audio-media-service.sh
