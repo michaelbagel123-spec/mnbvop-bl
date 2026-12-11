@@ -628,6 +628,46 @@ export default function Home() {
     }
   }
 
+  function selectSubtitleTrack(value: string) {
+    const player = videoRef.current;
+    if (value === "off") {
+      if (hlsRef.current) hlsRef.current.subtitleTrack = -1;
+      if (player) {
+        for (let index = 0; index < player.textTracks.length; index += 1) {
+          player.textTracks[index].mode = "disabled";
+        }
+      }
+      setActiveSubtitleTrack("off");
+      try {
+        window.localStorage.setItem("alfamvies:preferred-subtitle-language", "off");
+      } catch {
+        // Subtitle selection remains available for this session.
+      }
+      return;
+    }
+
+    const selected = subtitleTracks.find((track) => track.id === value);
+    if (!selected) return;
+    if (selected.source === "hls") {
+      if (!hlsRef.current) return;
+      hlsRef.current.subtitleTrack = selected.trackId;
+    } else {
+      if (!player || !player.textTracks[selected.trackId]) return;
+      for (let index = 0; index < player.textTracks.length; index += 1) {
+        player.textTracks[index].mode = index === selected.trackId ? "showing" : "disabled";
+      }
+    }
+    setActiveSubtitleTrack(selected.id);
+    try {
+      window.localStorage.setItem(
+        "alfamvies:preferred-subtitle-language",
+        selected.language || selected.name
+      );
+    } catch {
+      // Subtitle selection remains available for this session.
+    }
+  }
+
   useEffect(() => {
     const result = watchResult;
     const player = videoRef.current;
@@ -1174,11 +1214,11 @@ export default function Home() {
                               setStreamlyServerMenuOpen(false);
                             }} role="menuitemradio" aria-checked={selected}>
                               <span className="watch-server-option-name">{server.name}{selected && <i>SELECTED</i>}</span>
-                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Responding" : "Not responding"}</small>
+                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Host responded" : "No network response"}</small>
                             </button>
                           );
                         })}
-                        <p>Server response does not guarantee that a title is available or playable.</p>
+                        <p>A host response does not verify title access, playback, quality, audio tracks, or distribution rights.</p>
                       </div>
                     )}
                   </div>
@@ -1193,6 +1233,24 @@ export default function Home() {
                       onChange={(event) => selectAudioTrack(Number(event.target.value))}
                     >
                       {audioTracks.map((track) => (
+                        <option value={track.id} key={track.id}>
+                          {track.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {(watchResult?.kind === "hls" || watchResult?.kind === "direct") && subtitleTracks.length > 0 && (
+                  <label className="watch-subtitle-control">
+                    <span>CC</span>
+                    <select
+                      aria-label="Subtitle language"
+                      title="Choose subtitle language"
+                      value={activeSubtitleTrack}
+                      onChange={(event) => selectSubtitleTrack(event.target.value)}
+                    >
+                      <option value="off">Off</option>
+                      {subtitleTracks.map((track) => (
                         <option value={track.id} key={track.id}>
                           {track.name}
                         </option>
@@ -1225,8 +1283,23 @@ export default function Home() {
                   preload="auto"
                   autoPlay
                   muted={playerMuted}
+                  onLoadedMetadata={resumePlayback}
+                  onTimeUpdate={() => savePlaybackProgress(false)}
+                  onPause={() => savePlaybackProgress(true)}
+                  onSeeked={() => savePlaybackProgress(true)}
+                  onEnded={() => setContinueWatching((current) => current.filter((entry) => entry.item.id !== watching?.id))}
                   onError={() => setPlayerError(true)}
-                />
+                >
+                  {watchResult.kind === "direct" && watchResult.film.captions?.map((caption) => (
+                    <track
+                      key={caption.language + caption.url}
+                      kind="subtitles"
+                      src={caption.url}
+                      srcLang={caption.language}
+                      label={caption.label}
+                    />
+                  ))}
+                </video>
               )}
 
               {!watchLoading && watchResult?.kind === "vimeo" && (
