@@ -1704,21 +1704,19 @@ export default function Home() {
                   {playerNeedsInteraction ? "Play with sound" : "Enable sound"}
                 </button>
               )}
-              {(watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "vimeo" || watchResult?.kind === "streamly") && (
-                <button
-                  className="watch-icon-control watch-bottom-fullscreen"
-                  type="button"
-                  onClick={() => void togglePlayerFullscreen()}
-                  aria-label={playerFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-                  title={playerFullscreen ? "Exit fullscreen" : "Fullscreen (F)"}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    {playerFullscreen
-                      ? <path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6" />
-                      : <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3" />}
-                  </svg>
-                </button>
-              )}
+              <button
+                className="watch-icon-control watch-bottom-fullscreen"
+                type="button"
+                onClick={() => void togglePlayerFullscreen()}
+                aria-label={playerFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                title={playerFullscreen ? "Exit fullscreen" : "Fullscreen (F)"}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {playerFullscreen
+                    ? <path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6" />
+                    : <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3" />}
+                </svg>
+              </button>
             </div>
           </section>
         </div>
