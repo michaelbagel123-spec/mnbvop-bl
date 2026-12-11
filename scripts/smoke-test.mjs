@@ -230,11 +230,12 @@ try {
     pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
     "Multiple exact-match configured playback sources must be selectable and switchable in the player");
   assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
-    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control") &&
+    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-dub-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
-    pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Dub language"') &&
-    pageSource.includes("audioTracks.length > 1"),
-    "Direct and HLS playback must expose and switch real audio languages only when multiple tracks exist");
+    pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Open DUB audio language menu"') &&
+    pageSource.includes("No selectable audio tracks have been exposed") &&
+    pageSource.includes("This provider uses an embedded player"),
+    "The DUB button must always be visible and explain when a source does not expose selectable audio tracks");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
