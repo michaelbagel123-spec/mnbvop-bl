@@ -241,6 +241,7 @@ try {
     pageSource.includes('label: "German"') &&
     pageSource.includes('label: "French"') &&
     pageSource.includes('label: "Spanish"') &&
+    pageSource.includes('label: "Russian"') &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes('"Track available"') &&
     pageSource.includes('"Not available"') &&
