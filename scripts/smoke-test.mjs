@@ -418,6 +418,8 @@ try {
     cssSource.includes(".watch-player-shell.player-controls-hidden .watch-bottom-fullscreen") &&
     cssSource.includes(".watch-player-shell.player-controls-hidden .watch-back") &&
     cssSource.includes(".watch-player-shell.player-controls-hidden .watch-dub-control") &&
+    cssSource.includes(".watch-player-shell.player-controls-hidden .watch-episode-picker") &&
+    cssSource.includes(".watch-player-shell.player-controls-hidden .watch-server-control") &&
     cssSource.includes("visibility: visible;"),
     "Fullscreen must handle standard, prefixed, native mobile and CSS viewport paths, with the bottom action always reachable after controls auto-hide");
   assert.ok(pageSource.includes('setStreamlySeason(watchResult.season || 1)') &&
