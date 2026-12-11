@@ -157,6 +157,8 @@ try {
   assert.equal(invalidWatch.status, 400, "Malformed title IDs must be rejected");
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  assert.ok(!watchSource.includes('label: "With ads"') && !watchSource.includes("regionProviders?.ads"),
+    "ALFAMVIES must not list providers explicitly categorised as ad-supported");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
     "Homepage must render the Up next rail and featured carousel controls");
