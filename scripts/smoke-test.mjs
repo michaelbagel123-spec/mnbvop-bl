@@ -356,8 +356,8 @@ try {
     pageSource.includes("watch-dub-control") &&
     pageSource.includes("audioTracks.map((track) =>") &&
     !pageSource.includes("{audioTracks.length > 0 && (") &&
-    !pageSource.includes("No selectable alternate audio tracks"),
-    "The Dub button must stay visible and its menu must contain only actual language choices, without fallback text");
+    pageSource.includes("No alternate audio tracks are exposed by this playback source."),
+    "The Dub button must stay visible, list only actual language choices and explain clearly when the provider exposes no alternate audio");
   assert.ok(pageSource.includes("buildNativeAudioTrackOptions") &&
     pageSource.includes("selectNativeAudioTrack") &&
     pageSource.includes("audioVariantOptions(result.audioVariants)"),
@@ -401,7 +401,7 @@ try {
     !pageSource.includes('aria-label="Toggle fullscreen"'),
     "The F shortcut and the single bottom fullscreen button must be wired, with no duplicate top control");
   assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
-    pageSource.includes("shell.requestFullscreen?.bind(shell)") &&
+    pageSource.includes("shellWithStandard.requestFullscreen?.bind(shell)") &&
     pageSource.includes("webkitRequestFullscreen") &&
     pageSource.includes("webkitEnterFullscreen") &&
     pageSource.includes("webkitfullscreenchange") &&
@@ -413,8 +413,12 @@ try {
     cssSource.includes(".watch-player-shell.player-controls-hidden") &&
     cssSource.includes("object-fit: contain") &&
     pageSource.includes("onClick={goHome} aria-label=\"Go to home\"") &&
+    pageSource.includes('navigateToSection("anime")') &&
+    pageSource.includes('navigateToSection("trending")') &&
+    pageSource.includes('navigateToSection("my-list")') &&
+    pageSource.includes('onClick={(event) => { event.preventDefault(); goHome(); }}') &&
     pageSource.includes("setSearched(false)"),
-    "Player controls must auto-hide, fullscreen must preserve the full frame and Home must reset search/player state");
+    "Player controls must auto-hide, fullscreen must preserve the full frame and every desktop/mobile Home and section route must clear search/player state");
   assert.ok(cssSource.includes("backdrop-filter: blur(25px) saturate(185%)") &&
     cssSource.includes("linear-gradient(145deg, rgba(255,255,255,.16)"),
     "Player menus and controls must use stronger liquid-glass surfaces");
