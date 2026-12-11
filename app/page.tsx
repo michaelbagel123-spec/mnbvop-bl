@@ -110,7 +110,8 @@ const DUB_LANGUAGE_OPTIONS: DubLanguageOption[] = [
   { code: "en", label: "English", flag: "🇬🇧", aliases: ["eng", "english"] },
   { code: "de", label: "German", flag: "🇩🇪", aliases: ["deu", "ger", "german", "deutsch"] },
   { code: "fr", label: "French", flag: "🇫🇷", aliases: ["fra", "fre", "french", "français", "francais"] },
-  { code: "es", label: "Spanish", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol"] }
+  { code: "es", label: "Spanish", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol"] },
+  { code: "ru", label: "Russian", flag: "🇷🇺", aliases: ["rus", "russian", "русский"] }
 ];
 
 function matchesDubLanguage(track: AudioTrackOption, option: DubLanguageOption): boolean {
