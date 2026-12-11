@@ -1,5 +1,5 @@
 import { regionCode } from "@/lib/tmdb";
-import type { EntertainmentCategory, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
+import type { CaptionTrack, EntertainmentCategory, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
 
 type PartnerId = "sofast" | "fast-channels-tv";
 type PartnerEntry = {
@@ -12,6 +12,7 @@ type PartnerEntry = {
   poster: string | null;
   playback: { delivery: "file" | "hls"; url: string; mimeType: string };
   referenceUrl: string;
+  captions?: CaptionTrack[];
   rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
 };
 type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
@@ -80,6 +81,20 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
   if (!dateAllowed(rights.validFrom, now, true) || !dateAllowed(rights.validUntil, now, false)) return null;
   const category = raw.category as EntertainmentCategory;
   const mediaType = raw.mediaType as PartnerEntry["mediaType"];
+  if (raw.captions !== undefined && !Array.isArray(raw.captions)) return null;
+  const rawCaptions = Array.isArray(raw.captions) ? raw.captions : [];
+  if (rawCaptions.length > 12) return null;
+  const captions: CaptionTrack[] = [];
+  for (const value of rawCaptions) {
+    if (!value || typeof value !== "object") return null;
+    const caption = value as Record<string, unknown>;
+    const language = typeof caption.language === "string" ? caption.language.trim() : "";
+    const label = typeof caption.label === "string" ? caption.label.trim().slice(0, 80) : "";
+    const captionUrl = allowedUrl(caption.url, hosts);
+    if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language) ||
+        !label || caption.format !== "vtt" || !captionUrl) return null;
+    captions.push({ language, label, format: "vtt", url: captionUrl });
+  }
   if ((category === "live-tv" || category === "sports") && (mediaType !== "live" || delivery !== "hls")) return null;
   if (category !== "live-tv" && category !== "sports" && mediaType === "live") return null;
   return {
@@ -90,6 +105,7 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     poster: allowedUrl(raw.poster, hosts),
     playback: { delivery, url, mimeType },
     referenceUrl,
+    captions: captions.length ? captions : undefined,
     rights: {
       reference: rights.reference.trim(), territories, operatorApproved: true,
       validFrom: typeof rights.validFrom === "string" ? rights.validFrom : undefined,
@@ -162,7 +178,8 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
       providerId: "partner-feed", itemId: entry.id, delivery: entry.playback.delivery, url: entry.playback.url,
       mimeType: entry.playback.mimeType, title: entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
       rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
-      licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution
+      licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution,
+      captions: entry.captions
     };
   }
 };

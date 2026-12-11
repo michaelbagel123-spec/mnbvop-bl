@@ -158,6 +158,8 @@ try {
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
+  const discoverSource = await readFile(new URL("../app/api/discover/route.ts", import.meta.url), "utf8");
+  const anilistSource = await readFile(new URL("../lib/anilist.ts", import.meta.url), "utf8");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
     "Homepage must render the Up next rail and featured carousel controls");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
@@ -204,12 +206,36 @@ try {
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
     searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
     "Title alias provider requests must be deferred until the primary search has no strong match");
+  assert.ok(pageSource.includes('localStorage.getItem("alfamvies:continue-watching")') &&
+    pageSource.includes('localStorage.setItem("alfamvies:continue-watching"') &&
+    pageSource.includes("Continue Watching") && pageSource.includes("cl-watch-progress"),
+    "Playback progress must persist locally and appear in the Continue Watching shelf");
+  assert.ok(pageSource.includes("Events.SUBTITLE_TRACKS_UPDATED") &&
+    pageSource.includes("Events.SUBTITLE_TRACK_SWITCH") &&
+    pageSource.includes("watch-subtitle-control") &&
+    pageSource.includes("alfamvies:preferred-subtitle-language") &&
+    pageSource.includes('kind="subtitles"') &&
+    partnerAdapter.includes('caption.format !== "vtt"') &&
+    partnerAdapter.includes("captions: entry.captions"),
+    "The player must expose HLS and authorised WebVTT captions with a saved subtitle preference");
+  assert.ok(discoverSource.includes("getAniListSeasonalAnime") &&
+    anilistSource.includes("MediaSeason") &&
+    anilistSource.includes("status: RELEASING"),
+    "Anime discovery must include a separate current-season AniList shelf");
+  assert.ok(pageSource.includes("Host responded") &&
+    pageSource.includes("A host response does not verify title access"),
+    "Third-party iframe status must not claim title availability or playback");
+  assert.ok(watchSource.includes('kind: "source-options"') &&
+    watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
+    pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
+    "Multiple exact-match configured playback sources must be selectable and switchable in the player");
   assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
-    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control") &&
+    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-dub-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
-    pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Dub language"') &&
-    pageSource.includes("audioTracks.length > 1"),
-    "Direct and HLS playback must expose and switch real audio languages only when multiple tracks exist");
+    pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Open DUB audio language menu"') &&
+    pageSource.includes("No selectable audio tracks have been exposed") &&
+    pageSource.includes("This provider uses an embedded player"),
+    "The DUB button must always be visible and explain when a source does not expose selectable audio tracks");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");

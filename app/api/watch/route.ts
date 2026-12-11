@@ -17,6 +17,12 @@ type TmdbContent = {
   media_type?: "movie" | "tv" | "person";
 };
 type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
+type AuthorizedSourceOption = {
+  id: string;
+  providerId: string;
+  name: string;
+  delivery: "file" | "hls" | "embed";
+};
 
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
@@ -46,7 +52,8 @@ export async function GET(request: NextRequest) {
       pageUrl: playback.referenceUrl || playback.url,
       licenseName: playback.licenseName || "Partner entitlement",
       licenseUrl: playback.licenseUrl || "",
-      attribution: playback.attribution
+      attribution: playback.attribution,
+      captions: playback.captions || []
     };
     return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url }, {
       headers: { "Cache-Control": "no-store" }
@@ -63,7 +70,8 @@ export async function GET(request: NextRequest) {
         pageUrl: playback.referenceUrl || playback.url,
         licenseName: playback.licenseName || "Declared open licence",
         licenseUrl: playback.licenseUrl || "",
-        attribution: playback.attribution
+        attribution: playback.attribution,
+        captions: playback.captions || []
       }
     }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -195,7 +203,7 @@ export async function GET(request: NextRequest) {
   // authorised playback adapters for an exact title match; never infer a stream from TMDB.
   const sourceCandidates = await searchPlayableCatalogue(title, sourceCategory, 12);
   const expectedTitle = normalizeTitle(title);
-  const matchingSource = sourceCandidates.find((candidate) => {
+  const matchingSources = sourceCandidates.filter((candidate) => {
     const candidateTitle = normalizeTitle(candidate.title);
     const titleMatch = candidateTitle === expectedTitle ||
       candidateTitle.startsWith(expectedTitle + " ") ||
@@ -206,9 +214,43 @@ export async function GET(request: NextRequest) {
     const b = Number(candidate.year);
     return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1;
   });
-  if (matchingSource) {
-    const resolved = await resolveProviderPlayback(matchingSource.id);
-    if (resolved?.delivery === "file") {
+
+  const resolvedSources = (await Promise.all(matchingSources.map(async (candidate) => ({
+    candidate,
+    playback: await resolveProviderPlayback(candidate.id)
+  })))).filter((entry): entry is typeof entry & { playback: NonNullable<typeof entry.playback> } =>
+    Boolean(entry.playback)
+  );
+
+  const sourceNames: Record<string, string> = {
+    "wikimedia-commons": "Wikimedia Commons",
+    "vimeo-ott": "Vimeo OTT",
+    "partner-feed": "Authorised content partner"
+  };
+  const sourceOptions: AuthorizedSourceOption[] = resolvedSources.flatMap(({ candidate, playback }) =>
+    playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "embed"
+      ? [{
+          id: candidate.id,
+          providerId: candidate.providerId,
+          name: sourceNames[candidate.providerId] || "Authorised provider",
+          delivery: playback.delivery
+        }]
+      : []
+  );
+
+  if (sourceOptions.length > 1) {
+    return NextResponse.json({
+      kind: "source-options",
+      title,
+      mediaType,
+      sources: sourceOptions,
+      message: "More than one configured and rights-reviewed ALFAMVIES source matched this title. Choose the source you want to play."
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (resolvedSources.length === 1) {
+    const resolved = resolvedSources[0].playback;
+    if (resolved.delivery === "file") {
       return NextResponse.json({
         kind: "direct",
         film: {
@@ -219,11 +261,12 @@ export async function GET(request: NextRequest) {
           pageUrl: resolved.referenceUrl || resolved.url,
           licenseName: resolved.licenseName || "Declared open licence",
           licenseUrl: resolved.licenseUrl || "",
-          attribution: resolved.attribution
+          attribution: resolved.attribution,
+          captions: resolved.captions || []
         }
       }, { headers: { "Cache-Control": "no-store" } });
     }
-    if (resolved?.delivery === "hls") {
+    if (resolved.delivery === "hls") {
       const film = {
         title: resolved.title,
         year: resolved.year,
@@ -232,13 +275,14 @@ export async function GET(request: NextRequest) {
         pageUrl: resolved.referenceUrl || resolved.url,
         licenseName: resolved.licenseName || "Partner entitlement",
         licenseUrl: resolved.licenseUrl || "",
-        attribution: resolved.attribution
+        attribution: resolved.attribution,
+        captions: resolved.captions || []
       };
       return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url }, {
         headers: { "Cache-Control": "no-store" }
       });
     }
-    if (resolved?.delivery === "embed" && resolved.providerId === "vimeo-ott") {
+    if (resolved.delivery === "embed" && resolved.providerId === "vimeo-ott") {
       return NextResponse.json({
         kind: "vimeo",
         film: {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { CinemetaMovie, CinemetaType, getCinemetaTop } from "@/lib/cinemeta";
-import { getAniListTrendingAnime, type AniListAnimeItem } from "@/lib/anilist";
+import { getAniListSeasonalAnime, getAniListTrendingAnime, type AniListAnimeItem } from "@/lib/anilist";
 
 export const revalidate = 1800;
 
@@ -100,10 +100,11 @@ export async function GET() {
   // Cinemeta is a public no-key metadata fallback, so the homepage is not blank
   // when an operator has not configured a TMDB credential yet.
   if (!tmdbConfigured()) {
-    const [cinemetaMovies, cinemetaSeries, trendingAnime] = await Promise.all([
+    const [cinemetaMovies, cinemetaSeries, trendingAnime, seasonalAnime] = await Promise.all([
       getCinemetaTop("movie", 20),
       getCinemetaTop("series", 20),
-      getAniListTrendingAnime(20)
+      getAniListTrendingAnime(20),
+      getAniListSeasonalAnime(20)
     ]);
     const movies = cinemetaMovies
       .map((item) => mapCinemetaItem(item, "movie"))
@@ -121,6 +122,7 @@ export async function GET() {
       .map((item) => mapCinemetaItem(item, "series"))
       .filter((item): item is ShelfItem => Boolean(item));
     const anime = trendingAnime.map(mapAniListItem);
+    const currentSeasonAnime = seasonalAnime.map(mapAniListItem);
     const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
     const topTen = [...movies.slice(0, 5), ...series.slice(0, 5)];
     const topRated = [...topRatedMovies, ...topRatedSeries].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20);
@@ -138,7 +140,8 @@ export async function GET() {
       { id: "top-rated", title: "Top Rated Masterpieces", eyebrow: "Critically acclaimed cinema and all-time favorites", description: "Critically acclaimed cinema and all-time favorites", items: topRated },
       { id: "sci-fi", title: "Sci-Fi & Future Universes", eyebrow: "Space odysseys, dystopian futures, and reality bends", description: "Space odysseys, dystopian futures, and reality bends", items: sciFi },
       { id: "action", title: "High-Octane Action", eyebrow: "Big set pieces, high stakes, and relentless momentum", description: "Big set pieces, high stakes, and relentless momentum", items: action },
-      { id: "anime", title: "Animated Worlds", eyebrow: "Anime discovery, new seasons and fan favorites", description: "Anime discovery, new seasons and fan favorites", items: anime }
+      { id: "anime", title: "Popular Anime", eyebrow: "Trending anime and fan favorites", description: "Trending anime and fan favorites", items: anime },
+      { id: "anime-season", title: "Airing This Season", eyebrow: "Currently releasing anime", description: "Anime currently marked as releasing on AniList", items: currentSeasonAnime }
     ].filter((shelf) => shelf.items.length > 0);
 
     return NextResponse.json({
@@ -167,7 +170,8 @@ export async function GET() {
     animeSeries,
     cartoons,
     documentaries,
-    trendingAnime
+    trendingAnime,
+    seasonalAnime
   ] = await Promise.all([
     tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/week", { language: "en-US" }),
     tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/day", { language: "en-US" }),
@@ -194,12 +198,14 @@ export async function GET() {
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
       language: "en-US", sort_by: "popularity.desc", with_genres: "99", page: "1"
     }),
-    getAniListTrendingAnime(20)
+    getAniListTrendingAnime(20),
+    getAniListSeasonalAnime(20)
   ]);
 
   const trendingItems = mapList(trending?.results, undefined, 20);
   const trendingTodayItems = mapList(trendingToday?.results, undefined, 20);
   const anilistAnimeItems = trendingAnime.map(mapAniListItem);
+  const currentSeasonAnimeItems = seasonalAnime.map(mapAniListItem);
   const tmdbAnimeItems = mapList([
     ...(animeSeries?.results || []).map((item) => ({ ...item, media_type: "tv" as const })),
     ...(animeMovies?.results || []).map((item) => ({ ...item, media_type: "movie" as const }))
@@ -222,7 +228,8 @@ export async function GET() {
     { id: "top-rated", title: "Top Rated Masterpieces", eyebrow: "Critically acclaimed cinema and all-time favorites", description: "Critically acclaimed cinema and all-time favorites", items: topRated },
     { id: "sci-fi", title: "Sci-Fi & Future Universes", eyebrow: "Space odysseys, dystopian futures, and reality bends", description: "Space odysseys, dystopian futures, and reality bends", items: sciFi },
     { id: "action", title: "High-Octane Action", eyebrow: "Big set pieces, high stakes, and relentless momentum", description: "Big set pieces, high stakes, and relentless momentum", items: action },
-    { id: "anime", title: "Animated Worlds", eyebrow: "Anime discovery, new seasons and fan favorites", description: "Anime discovery, new seasons and fan favorites", items: anilistAnimeItems.length ? anilistAnimeItems : tmdbAnimeItems }
+    { id: "anime", title: "Popular Anime", eyebrow: "Trending anime and fan favorites", description: "Trending anime and fan favorites", items: anilistAnimeItems.length ? anilistAnimeItems : tmdbAnimeItems },
+    { id: "anime-season", title: "Airing This Season", eyebrow: "Currently releasing anime", description: "Anime currently marked as releasing on AniList", items: currentSeasonAnimeItems }
   ].filter((shelf) => shelf.items.length > 0);
   const featuredItems = trendingItems.length ? trendingItems.slice(0, 8) : [...inTheaters.slice(0, 5), ...topSeriesItems.slice(0, 3)];
   return NextResponse.json({

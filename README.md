@@ -48,6 +48,14 @@ Configure `ALFAMVIES_PARTNER_PROVIDER_ID`, `ALFAMVIES_PARTNER_FEED_URL`, `ALFAMV
 
 Vidy publishes iframe routes for movies, TV and anime using TMDB/AniList identifiers. ALFAMVIES lists it as **review-required**, not enabled. The public embed documentation does not establish that its streams are rights-cleared for ALFAMVIES, that commercial third-party use is permitted, or that the service supplies live TV, sports, music or games. It must not be promoted to an active playback source until these items are verified in writing.
 
+## Viewer features
+
+- **Audio languages:** the in-player DUB selector reads real HLS or browser-native audio tracks and remembers the selected language in the visitor's browser. It cannot add languages that the source does not provide.
+- **Subtitles:** the player exposes subtitle tracks declared by an HLS manifest and WebVTT (.vtt) tracks supplied in an authorised partner-feed entry. Subtitle URLs must use HTTPS and a host explicitly listed in ALFAMVIES_PARTNER_ALLOWED_HOSTS. SRT/TTML subtitle files must be converted to WebVTT before they are supplied through this feed.
+- **Continue Watching:** playback position is saved in browser local storage and shown in a dedicated homepage shelf. It resumes on the same browser profile; it is not account-based or cross-device synchronised.
+- **Anime discovery:** AniList powers anime search and trending discovery, with a separate current-season shelf limited to anime AniList marks as currently releasing. AniList is metadata only and does not supply playable video.
+- **Source selection and status:** when more than one configured playback adapter resolves an exact title match, the player offers a source picker and lets the viewer switch between those configured sources. Third-party iframe checks can only report whether a host answered a network request; they cannot verify the selected title, playback, stream quality, audio/subtitle availability or distribution rights. Such legacy external embeds remain explicitly unverified and are not treated as authorised partner feeds.
+
 ## Playback truthfulness
 
 A metadata result is not a playable stream. A TMDB regional watch-provider listing is not permission or a video URL for ALFAMVIES. Cards are marked in-player only when a registered adapter returns a resolvable media item. Unsupported categories return an explicit provider-status message rather than fake Play buttons.

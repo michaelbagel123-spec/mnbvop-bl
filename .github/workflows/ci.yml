@@ -1,4 +1,4 @@
-name: Build, typecheck and verify supplier-readiness smoke tests
+name: Build, typecheck and verify ALFAMVIES playback and discovery
 
 on:
   push:

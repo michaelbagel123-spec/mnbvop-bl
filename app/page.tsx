@@ -19,6 +19,7 @@ type CatalogueItem = {
   backdrop?: string | null;
   rating: number | null;
   directAvailable?: boolean;
+  progressPercent?: number;
 };
 
 type Shelf = {
@@ -37,6 +38,8 @@ type DiscoveryResponse = {
   featuredItems?: CatalogueItem[];
 };
 
+type CaptionTrack = { language: string; label: string; format: "vtt"; url: string };
+
 type OpenFilm = {
   title: string;
   year?: string;
@@ -46,6 +49,7 @@ type OpenFilm = {
   licenseName: string;
   licenseUrl: string;
   attribution?: string;
+  captions?: CaptionTrack[];
 };
 
 type VimeoFilm = {
@@ -60,6 +64,14 @@ type VimeoFilm = {
 
 type Provider = { id: number; name: string; logo: string | null; type: string };
 type AudioTrackOption = { id: number; name: string; language?: string; source: "hls" | "native" };
+type SubtitleTrackOption = { id: string; name: string; language?: string; source: "hls" | "native"; trackId: number };
+type WatchProgress = { item: CatalogueItem; position: number; duration: number; updatedAt: number };
+type AuthorizedSourceOption = {
+  id: string;
+  providerId: string;
+  name: string;
+  delivery: "file" | "hls" | "embed";
+};
 type NativeAudioTrack = { label?: string; language?: string; enabled: boolean };
 type NativeAudioTrackList = {
   length: number;
@@ -74,14 +86,24 @@ function audioTrackLabel(label: string | undefined, language: string | undefined
   if (cleanLabel && !/^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})?$/i.test(cleanLabel)) return cleanLabel;
 
   const code = language?.trim() || cleanLabel;
-  if (!code) return `Audio ${index + 1}`;
+  if (!code) return `Track ${index + 1}`;
   try {
     return new Intl.DisplayNames(["en"], { type: "language" }).of(code.replace(/_/g, "-")) || code;
   } catch {
     return code;
   }
 }
+
+function matchesPreferredLanguage(values: Array<string | undefined>, preferred: string): boolean {
+  const wanted = preferred.trim().toLocaleLowerCase().replace(/_/g, "-");
+  if (!wanted) return false;
+  return values.some((value) => {
+    const candidate = value?.trim().toLocaleLowerCase().replace(/_/g, "-");
+    return Boolean(candidate && (candidate === wanted || candidate.split("-")[0] === wanted.split("-")[0]));
+  });
+}
 type WatchResult =
+  | { kind: "source-options"; title: string; mediaType: "movie" | "tv"; sources: AuthorizedSourceOption[]; message: string }
   | { kind: "direct"; film: OpenFilm }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string }
   | { kind: "vimeo"; film: VimeoFilm }
@@ -216,6 +238,11 @@ function BrowseShelf({
                 <span className="cl-poster-art">
                   {item.poster ? <img src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
+                  {typeof item.progressPercent === "number" && (
+                    <span className="cl-watch-progress" role="progressbar" aria-label={item.progressPercent + "% watched"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progressPercent}>
+                      <i style={{ width: item.progressPercent + "%" }} />
+                    </span>
+                  )}
                   {item.directAvailable && <span className="cl-source-pill">IN-PLAYER</span>}
                 </span>
                 <span className="cl-poster-copy">
@@ -250,11 +277,19 @@ export default function Home() {
   const [playerMuted, setPlayerMuted] = useState(true);
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
   const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
+  const [dubMenuOpen, setDubMenuOpen] = useState(false);
+  const [subtitleTracks, setSubtitleTracks] = useState<SubtitleTrackOption[]>([]);
+  const [activeSubtitleTrack, setActiveSubtitleTrack] = useState("off");
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [myList, setMyList] = useState<CatalogueItem[]>([]);
   const [myListReady, setMyListReady] = useState(false);
+  const [continueWatching, setContinueWatching] = useState<WatchProgress[]>([]);
+  const [progressReady, setProgressReady] = useState(false);
+  const [authorizedSources, setAuthorizedSources] = useState<AuthorizedSourceOption[]>([]);
+  const [activeAuthorizedSourceId, setActiveAuthorizedSourceId] = useState("");
+  const [authorizedSourceMenuOpen, setAuthorizedSourceMenuOpen] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(1);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
@@ -269,6 +304,8 @@ export default function Home() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+  const lastProgressWriteRef = useRef(0);
+  const resumeAppliedRef = useRef("");
 
   useEffect(() => {
     try {
@@ -297,6 +334,39 @@ export default function Home() {
       // The list remains usable for the current session when storage is unavailable.
     }
   }, [myList, myListReady]);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem("alfamvies:continue-watching");
+      const parsed = stored ? JSON.parse(stored) as unknown : [];
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((value): value is WatchProgress => {
+          if (!value || typeof value !== "object") return false;
+          const entry = value as Partial<WatchProgress>;
+          const item = entry.item as Partial<CatalogueItem> | undefined;
+          return Boolean(item && typeof item.id === "string" && typeof item.title === "string" &&
+            (item.mediaType === "movie" || item.mediaType === "tv" || item.mediaType === "live") &&
+            typeof entry.position === "number" && Number.isFinite(entry.position) && entry.position > 0 &&
+            typeof entry.duration === "number" && Number.isFinite(entry.duration) && entry.duration > 0 &&
+            typeof entry.updatedAt === "number" && Number.isFinite(entry.updatedAt));
+        });
+        setContinueWatching(valid.slice(0, 20));
+      }
+    } catch {
+      setContinueWatching([]);
+    } finally {
+      setProgressReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!progressReady) return;
+    try {
+      window.localStorage.setItem("alfamvies:continue-watching", JSON.stringify(continueWatching.slice(0, 20)));
+    } catch {
+      // Playback remains usable when browser storage is unavailable or full.
+    }
+  }, [continueWatching, progressReady]);
 
   useEffect(() => {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
@@ -348,17 +418,51 @@ export default function Home() {
     return () => controller.abort();
   }, []);
 
+  const savePlaybackProgress = useCallback((force = false) => {
+    const item = watching;
+    const player = videoRef.current;
+    if (!item || !player || !Number.isFinite(player.duration) || player.duration <= 0 ||
+        !Number.isFinite(player.currentTime)) return;
+    const position = Math.max(0, player.currentTime);
+    const duration = player.duration;
+    if (!force && position - lastProgressWriteRef.current < 8) return;
+    lastProgressWriteRef.current = position;
+    if (position < 5) return;
+    if (duration - position <= 15) {
+      setContinueWatching((current) => current.filter((entry) => entry.item.id !== item.id));
+      return;
+    }
+    const record: WatchProgress = { item, position, duration, updatedAt: Date.now() };
+    setContinueWatching((current) => [record, ...current.filter((entry) => entry.item.id !== item.id)]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 20));
+  }, [watching]);
+
+  const resumePlayback = useCallback(() => {
+    const player = videoRef.current;
+    if (!progressReady || !watching || !player || !Number.isFinite(player.duration) ||
+        player.duration <= 0 || resumeAppliedRef.current === watching.id) return;
+    resumeAppliedRef.current = watching.id;
+    const saved = continueWatching.find((entry) => entry.item.id === watching.id);
+    if (!saved || saved.position < 10 || saved.duration - saved.position <= 15) return;
+    player.currentTime = Math.min(saved.position, Math.max(0, player.duration - 5));
+  }, [continueWatching, progressReady, watching]);
+
   const closeWatch = useCallback(() => {
+    savePlaybackProgress(true);
     requestRef.current?.abort();
     requestRef.current = null;
     setWatching(null);
+    setDubMenuOpen(false);
     setStreamlyServerMenuOpen(false);
     setWatchResult(null);
     setWatchLoading(false);
     setPlayerError(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
-  }, []);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
+  }, [savePlaybackProgress]);
 
   function toggleMyList(item: CatalogueItem) {
     setMyList((current) => current.some((saved) => saved.id === item.id)
@@ -421,6 +525,9 @@ export default function Home() {
   }
 
   async function openTitle(item: CatalogueItem) {
+    savePlaybackProgress(true);
+    lastProgressWriteRef.current = 0;
+    resumeAppliedRef.current = "";
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -431,7 +538,13 @@ export default function Home() {
     setPlayerMuted(true);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
+    setDubMenuOpen(false);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
     setStreamlyServerMenuOpen(false);
+    setAuthorizedSources([]);
+    setActiveAuthorizedSourceId("");
+    setAuthorizedSourceMenuOpen(false);
 
     try {
       const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id), {
@@ -440,13 +553,59 @@ export default function Home() {
       });
       const result = await response.json() as WatchResult;
       if (!response.ok) throw new Error("Playback lookup failed.");
-      if (!controller.signal.aborted) setWatchResult(result);
+      if (!controller.signal.aborted) {
+        if (result.kind === "source-options") {
+          setAuthorizedSources(result.sources);
+          setActiveAuthorizedSourceId("");
+        } else {
+          setAuthorizedSources([]);
+          setActiveAuthorizedSourceId("");
+        }
+        setWatchResult(result);
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setWatchResult({
         kind: "alternative",
         message: "ALFAMVIES could not verify an authorised playable source for this title."
       });
+    } finally {
+      if (!controller.signal.aborted) setWatchLoading(false);
+    }
+  }
+
+  async function selectAuthorizedSource(source: AuthorizedSourceOption) {
+    savePlaybackProgress(true);
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setAuthorizedSourceMenuOpen(false);
+    setActiveAuthorizedSourceId(source.id);
+    setWatchLoading(true);
+    setPlayerError(false);
+    setAudioTracks([]);
+    setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
+    resumeAppliedRef.current = "";
+
+    try {
+      const response = await fetch("/api/watch?id=" + encodeURIComponent(source.id), {
+        cache: "no-store",
+        signal: controller.signal
+      });
+      const result = await response.json() as WatchResult;
+      if (!response.ok || result.kind === "source-options") throw new Error("Source resolution failed.");
+      if (!controller.signal.aborted) setWatchResult(result);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (!controller.signal.aborted) {
+        setPlayerError(true);
+        setWatchResult({
+          kind: "alternative",
+          message: "That authorised source could not be resolved. Choose another configured source."
+        });
+      }
     } finally {
       if (!controller.signal.aborted) setWatchLoading(false);
     }
@@ -526,6 +685,7 @@ export default function Home() {
     }
 
     setActiveAudioTrack(trackId);
+    setDubMenuOpen(false);
     try {
       window.localStorage.setItem(
         "alfamvies:preferred-audio-language",
@@ -533,6 +693,46 @@ export default function Home() {
       );
     } catch {
       // Audio selection still works for this playback session when storage is unavailable.
+    }
+  }
+
+  function selectSubtitleTrack(value: string) {
+    const player = videoRef.current;
+    if (value === "off") {
+      if (hlsRef.current) hlsRef.current.subtitleTrack = -1;
+      if (player) {
+        for (let index = 0; index < player.textTracks.length; index += 1) {
+          player.textTracks[index].mode = "disabled";
+        }
+      }
+      setActiveSubtitleTrack("off");
+      try {
+        window.localStorage.setItem("alfamvies:preferred-subtitle-language", "off");
+      } catch {
+        // Subtitle selection remains available for this session.
+      }
+      return;
+    }
+
+    const selected = subtitleTracks.find((track) => track.id === value);
+    if (!selected) return;
+    if (selected.source === "hls") {
+      if (!hlsRef.current) return;
+      hlsRef.current.subtitleTrack = selected.trackId;
+    } else {
+      if (!player || !player.textTracks[selected.trackId]) return;
+      for (let index = 0; index < player.textTracks.length; index += 1) {
+        player.textTracks[index].mode = index === selected.trackId ? "showing" : "disabled";
+      }
+    }
+    setActiveSubtitleTrack(selected.id);
+    try {
+      window.localStorage.setItem(
+        "alfamvies:preferred-subtitle-language",
+        selected.language || selected.name
+      );
+    } catch {
+      // Subtitle selection remains available for this session.
     }
   }
 
@@ -544,11 +744,22 @@ export default function Home() {
     let active = true;
     let hls: Hls | null = null;
     let detachNativeAudioTrackListeners: () => void = () => {};
+    let detachNativeSubtitleTrackListeners: () => void = () => {};
     setAudioTracks([]);
     setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
     player.muted = true;
     setPlayerMuted(true);
     setPlayerError(false);
+
+    const readPreference = (key: string): string => {
+      try {
+        return window.localStorage.getItem(key) || "";
+      } catch {
+        return "";
+      }
+    };
 
     const destroyHls = () => {
       if (hls) {
@@ -576,17 +787,10 @@ export default function Home() {
         }
         setAudioTracks(options);
 
-        let preferredLanguage = "";
-        try {
-          preferredLanguage = window.localStorage.getItem("alfamvies:preferred-audio-language") || "";
-        } catch {
-          // A saved language is optional; the stream default remains available.
-        }
+        const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
-            [track.language, track.name].some((value) =>
-              typeof value === "string" && value.toLocaleLowerCase() === preferredLanguage.toLocaleLowerCase()
-            )
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
           );
           if (preferredTrack) {
             for (let index = 0; index < nativeTracks.length; index += 1) {
@@ -602,7 +806,7 @@ export default function Home() {
             break;
           }
         }
-        setActiveAudioTrack(enabledTrack >= 0 ? enabledTrack : options[0]?.id ?? -1);
+        setActiveAudioTrack(enabledTrack);
       };
 
       const onTrackListChange: EventListener = () => syncNativeAudioTracks();
@@ -620,8 +824,55 @@ export default function Home() {
       };
     };
 
+    const observeNativeSubtitleTracks = (): (() => void) => {
+      const nativeTracks = player.textTracks;
+      const syncNativeSubtitleTracks = () => {
+        if (!active) return;
+        const options: SubtitleTrackOption[] = [];
+        for (let index = 0; index < nativeTracks.length; index += 1) {
+          const track = nativeTracks[index];
+          if (track.kind !== "subtitles" && track.kind !== "captions") continue;
+          options.push({
+            id: "native:" + index,
+            trackId: index,
+            name: audioTrackLabel(track.label, track.language, options.length),
+            language: track.language || undefined,
+            source: "native"
+          });
+        }
+        setSubtitleTracks(options);
+
+        const preferredLanguage = readPreference("alfamvies:preferred-subtitle-language");
+        const preferredTrack = preferredLanguage
+          ? options.find((track) => matchesPreferredLanguage([track.language, track.name], preferredLanguage))
+          : undefined;
+        if (preferredTrack) {
+          for (let index = 0; index < nativeTracks.length; index += 1) {
+            nativeTracks[index].mode = index === preferredTrack.trackId ? "showing" : "disabled";
+          }
+        }
+        const showing = options.find((track) => nativeTracks[track.trackId]?.mode === "showing");
+        setActiveSubtitleTrack(showing?.id || "off");
+      };
+
+      const onTrackListChange: EventListener = () => syncNativeSubtitleTracks();
+      nativeTracks.addEventListener("addtrack", onTrackListChange);
+      nativeTracks.addEventListener("removetrack", onTrackListChange);
+      nativeTracks.addEventListener("change", onTrackListChange);
+      player.addEventListener("loadedmetadata", onTrackListChange);
+      syncNativeSubtitleTracks();
+
+      return () => {
+        nativeTracks.removeEventListener("addtrack", onTrackListChange);
+        nativeTracks.removeEventListener("removetrack", onTrackListChange);
+        nativeTracks.removeEventListener("change", onTrackListChange);
+        player.removeEventListener("loadedmetadata", onTrackListChange);
+      };
+    };
+
     if (result.kind === "direct") {
       detachNativeAudioTrackListeners = observeNativeAudioTracks();
+      detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
       player.load();
       void player.play().catch(() => {
         if (active) setPlayerError(true);
@@ -629,6 +880,7 @@ export default function Home() {
       return () => {
         active = false;
         detachNativeAudioTrackListeners();
+        detachNativeSubtitleTrackListeners();
         destroyHls();
       };
     }
@@ -644,6 +896,7 @@ export default function Home() {
       if (!HlsModule.isSupported()) {
         if (player.canPlayType("application/vnd.apple.mpegurl")) {
           detachNativeAudioTrackListeners = observeNativeAudioTracks();
+          detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
           player.src = result.playlistUrl;
           player.load();
           void player.play().catch(() => {
@@ -674,17 +927,10 @@ export default function Home() {
         }));
         setAudioTracks(options);
 
-        let preferredLanguage = "";
-        try {
-          preferredLanguage = window.localStorage.getItem("alfamvies:preferred-audio-language") || "";
-        } catch {
-          // A saved language is optional; the stream default remains available.
-        }
+        const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = availableTracks.find((track) =>
-            [track.lang, track.name].some((value) =>
-              typeof value === "string" && value.toLocaleLowerCase() === preferredLanguage.toLocaleLowerCase()
-            )
+            matchesPreferredLanguage([track.lang, track.name], preferredLanguage)
           );
           if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
             hls.audioTrack = preferredTrack.id;
@@ -693,14 +939,48 @@ export default function Home() {
         setActiveAudioTrack(hls.audioTrack);
       };
 
+      const syncSubtitleTracks = () => {
+        if (!active || !hls) return;
+        const availableTracks = hls.subtitleTracks || [];
+        const options: SubtitleTrackOption[] = availableTracks.map((track, index) => ({
+          id: "hls:" + track.id,
+          trackId: track.id,
+          name: audioTrackLabel(track.name, track.lang, index),
+          language: track.lang || undefined,
+          source: "hls"
+        }));
+        setSubtitleTracks(options);
+
+        const preferredLanguage = readPreference("alfamvies:preferred-subtitle-language");
+        if (preferredLanguage && hls.subtitleTrack < 0) {
+          const preferredTrack = options.find((track) =>
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
+          );
+          if (preferredTrack) hls.subtitleTrack = preferredTrack.trackId;
+        }
+        const activeTrack = options.find((track) => track.trackId === hls?.subtitleTrack);
+        setActiveSubtitleTrack(activeTrack?.id || "off");
+      };
+
       hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
       hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
       hls.on(HlsModule.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
         if (active) setActiveAudioTrack(data.id);
       });
+      hls.on(HlsModule.Events.SUBTITLE_TRACKS_UPDATED, syncSubtitleTracks);
+      hls.on(HlsModule.Events.SUBTITLE_TRACK_SWITCH, (_event, data) => {
+        if (!active) return;
+        setActiveSubtitleTrack(data.id < 0 ? "off" : "hls:" + data.id);
+      });
+      hls.on(HlsModule.Events.SUBTITLE_TRACKS_CLEARED, () => {
+        if (!active) return;
+        setSubtitleTracks([]);
+        setActiveSubtitleTrack("off");
+      });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
         if (active) {
           syncAudioTracks();
+          syncSubtitleTracks();
           void player.play().catch(() => setPlayerError(true));
         }
       });
@@ -715,9 +995,16 @@ export default function Home() {
     return () => {
       active = false;
       detachNativeAudioTrackListeners();
+      detachNativeSubtitleTrackListeners();
       destroyHls();
     };
   }, [watchResult]);
+  useEffect(() => {
+    const persist = () => savePlaybackProgress(true);
+    window.addEventListener("pagehide", persist);
+    return () => window.removeEventListener("pagehide", persist);
+  }, [savePlaybackProgress]);
+
   useEffect(() => {
     if (!watching) return;
     const previousOverflow = document.body.style.overflow;
@@ -787,6 +1074,10 @@ export default function Home() {
   const featuredItems = discovery?.featuredItems?.length ? discovery.featuredItems : featured ? [featured] : [];
   const activeFeatured = featuredItems[Math.min(featuredIndex, Math.max(0, featuredItems.length - 1))] || featured;
   const shelves = discovery?.shelves || [];
+  const continueWatchingItems = continueWatching.map((entry) => ({
+    ...entry.item,
+    progressPercent: Math.min(100, Math.max(1, Math.round((entry.position / entry.duration) * 100)))
+  }));
 
   return (
      <main className="streaming-app cl-home" data-search-categories={categoryLabels.map((item) => item.label).join(" ")}>
@@ -924,9 +1215,10 @@ export default function Home() {
         )}
         {!searched && discoveryLoading && <div className="cl-gutter cl-loading-rows"><div className="loading-shelf"><span /><span /><span /><span /><span /></div><div className="loading-shelf"><span /><span /><span /><span /><span /></div></div>}
         {!searched && !discoveryLoading && discoveryError && <div className="cl-gutter"><div className="catalogue-error" role="alert"><strong>Catalogue temporarily unavailable</strong><p>{discoveryError}</p></div></div>}
-        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={1} openTitle={openTitle} />}
+        {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continue Watching", eyebrow: "PICK UP WHERE YOU LEFT OFF", description: "Your playback progress saved in this browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
+        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
-        {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
+        {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>No discovery shelves are available right now.</strong><span>Try a search above.</span></div>}
         <GenreBrowser openTitle={openTitle} />
       </div>
@@ -976,6 +1268,31 @@ export default function Home() {
                     </button>
                   </div>
                 )}
+                {authorizedSources.length > 1 && watchResult?.kind !== "source-options" && (
+                  <div className="watch-server-control">
+                    <button className="watch-icon-control watch-server-trigger" type="button" onClick={() => setAuthorizedSourceMenuOpen((open) => !open)} aria-expanded={authorizedSourceMenuOpen}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
+                      <span>{authorizedSources.find((source) => source.id === activeAuthorizedSourceId)?.name || "Choose source"}</span>
+                      <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+                    </button>
+                    {authorizedSourceMenuOpen && (
+                      <div className="watch-server-menu" role="menu" aria-label="Choose an authorised playback source">
+                        <div className="watch-menu-heading">CONFIGURED PLAYBACK SOURCES</div>
+                        {authorizedSources.map((source) => {
+                          const selected = source.id === activeAuthorizedSourceId;
+                          const delivery = source.delivery === "hls" ? "HLS stream" : source.delivery === "file" ? "Direct video" : "Authorised embed";
+                          return (
+                            <button className={selected ? "watch-server-option is-active" : "watch-server-option"} type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)} role="menuitemradio" aria-checked={selected}>
+                              <span className="watch-server-option-name">{source.name}{selected && <i>SELECTED</i>}</span>
+                              <small>{delivery}</small>
+                            </button>
+                          );
+                        })}
+                        <p>These sources matched the title through ALFAMVIES&apos; configured playback providers.</p>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {watchResult?.kind === "streamly" && (
                   <div className="watch-server-control">
                     <button className="watch-icon-control watch-server-trigger" type="button" onClick={() => setStreamlyServerMenuOpen((open) => !open)} aria-expanded={streamlyServerMenuOpen}>
@@ -995,25 +1312,78 @@ export default function Home() {
                               setStreamlyServerMenuOpen(false);
                             }} role="menuitemradio" aria-checked={selected}>
                               <span className="watch-server-option-name">{server.name}{selected && <i>SELECTED</i>}</span>
-                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Responding" : "Not responding"}</small>
+                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Host responded" : "No network response"}</small>
                             </button>
                           );
                         })}
-                        <p>Server response does not guarantee that a title is available or playable.</p>
+                        <p>A host response does not verify title access, playback, quality, audio tracks, or distribution rights.</p>
                       </div>
                     )}
                   </div>
                 )}
-                {(watchResult?.kind === "hls" || watchResult?.kind === "direct") && audioTracks.length > 1 && (
-                  <label className="watch-audio-control">
+                <div className="watch-dub-control">
+                  <button
+                    className="watch-icon-control watch-dub-trigger"
+                    type="button"
+                    onClick={() => setDubMenuOpen((open) => !open)}
+                    aria-expanded={dubMenuOpen}
+                    aria-haspopup="true"
+                    aria-label="Open DUB audio language menu"
+                    title="Dub / audio language"
+                  >
                     <span>DUB</span>
+                    <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+                  </button>
+                  {dubMenuOpen && (
+                    <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Available audio languages">
+                      <div className="watch-menu-heading">DUB / AUDIO LANGUAGE</div>
+                      {audioTracks.length > 0 ? (
+                        <>
+                          {audioTracks.map((track) => {
+                            const selected = track.id === activeAudioTrack;
+                            return (
+                              <button
+                                className={selected ? "watch-server-option is-active" : "watch-server-option"}
+                                type="button"
+                                key={track.source + ":" + track.id}
+                                onClick={() => selectAudioTrack(track.id)}
+                                role="menuitemradio"
+                                aria-checked={selected}
+                              >
+                                <span className="watch-server-option-name">{track.name}{selected && <i>SELECTED</i>}</span>
+                                <small>{track.language || (track.source === "hls" ? "HLS audio" : "Audio track")}</small>
+                              </button>
+                            );
+                          })}
+                          {audioTracks.length === 1 && (
+                            <p className="watch-dub-note">This source exposes one audio track only. ALFAMVIES cannot add other dubs that the source does not provide.</p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="watch-dub-note">
+                          {watchLoading
+                            ? "Checking this source for audio languages…"
+                            : watchResult?.kind === "direct" || watchResult?.kind === "hls"
+                              ? "No selectable audio tracks have been exposed by this stream. It may contain only its default audio."
+                              : watchResult?.kind === "streamly" || watchResult?.kind === "vimeo"
+                                ? "This provider uses an embedded player that does not expose its audio-track list to ALFAMVIES. The provider may have its own language controls inside the video."
+                                : "No playable source is connected for this title yet. Audio languages will appear here when the selected provider exposes them."}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {(watchResult?.kind === "hls" || watchResult?.kind === "direct") && subtitleTracks.length > 0 && (
+                  <label className="watch-subtitle-control">
+                    <span>CC</span>
                     <select
-                      aria-label="Dub language"
-                      title="Choose audio language"
-                      value={audioTracks.some((track) => track.id === activeAudioTrack) ? activeAudioTrack : audioTracks[0].id}
-                      onChange={(event) => selectAudioTrack(Number(event.target.value))}
+                      aria-label="Subtitle language"
+                      title="Choose subtitle language"
+                      value={activeSubtitleTrack}
+                      onChange={(event) => selectSubtitleTrack(event.target.value)}
                     >
-                      {audioTracks.map((track) => (
+                      <option value="off">Off</option>
+                      {subtitleTracks.map((track) => (
                         <option value={track.id} key={track.id}>
                           {track.name}
                         </option>
@@ -1046,8 +1416,23 @@ export default function Home() {
                   preload="auto"
                   autoPlay
                   muted={playerMuted}
+                  onLoadedMetadata={resumePlayback}
+                  onTimeUpdate={() => savePlaybackProgress(false)}
+                  onPause={() => savePlaybackProgress(true)}
+                  onSeeked={() => savePlaybackProgress(true)}
+                  onEnded={() => setContinueWatching((current) => current.filter((entry) => entry.item.id !== watching?.id))}
                   onError={() => setPlayerError(true)}
-                />
+                >
+                  {watchResult.kind === "direct" && watchResult.film.captions?.map((caption) => (
+                    <track
+                      key={caption.language + caption.url}
+                      kind="subtitles"
+                      src={caption.url}
+                      srcLang={caption.language}
+                      label={caption.label}
+                    />
+                  ))}
+                </video>
               )}
 
               {!watchLoading && watchResult?.kind === "vimeo" && (
@@ -1067,6 +1452,22 @@ export default function Home() {
                   onLoad={() => { setStreamlyIframeError(false); }}
                   onError={handleStreamlyFrameError}
                 />
+              )}
+
+              {!watchLoading && watchResult?.kind === "source-options" && (
+                <div className="watch-unavailable">
+                  <div className="watch-unavailable-mark">A</div>
+                  <h2>Choose a playback source</h2>
+                  <p>{watchResult.message}</p>
+                  <div className="watch-source-choices">
+                    {authorizedSources.map((source) => (
+                      <button className="watch-server-option" type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)}>
+                        <span className="watch-server-option-name">{source.name}</span>
+                        <small>{source.delivery === "hls" ? "HLS stream" : source.delivery === "file" ? "Direct video" : "Authorised embed"}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
 
               {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
