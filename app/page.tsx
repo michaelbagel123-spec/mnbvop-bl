@@ -19,6 +19,7 @@ type CatalogueItem = {
   backdrop?: string | null;
   rating: number | null;
   directAvailable?: boolean;
+  progressPercent?: number;
 };
 
 type Shelf = {
@@ -37,6 +38,8 @@ type DiscoveryResponse = {
   featuredItems?: CatalogueItem[];
 };
 
+type CaptionTrack = { language: string; label: string; format: "vtt"; url: string };
+
 type OpenFilm = {
   title: string;
   year?: string;
@@ -46,6 +49,7 @@ type OpenFilm = {
   licenseName: string;
   licenseUrl: string;
   attribution?: string;
+  captions?: CaptionTrack[];
 };
 
 type VimeoFilm = {
@@ -60,6 +64,8 @@ type VimeoFilm = {
 
 type Provider = { id: number; name: string; logo: string | null; type: string };
 type AudioTrackOption = { id: number; name: string; language?: string; source: "hls" | "native" };
+type SubtitleTrackOption = { id: string; name: string; language?: string; source: "hls" | "native"; trackId: number };
+type WatchProgress = { item: CatalogueItem; position: number; duration: number; updatedAt: number };
 type NativeAudioTrack = { label?: string; language?: string; enabled: boolean };
 type NativeAudioTrackList = {
   length: number;
@@ -74,12 +80,21 @@ function audioTrackLabel(label: string | undefined, language: string | undefined
   if (cleanLabel && !/^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})?$/i.test(cleanLabel)) return cleanLabel;
 
   const code = language?.trim() || cleanLabel;
-  if (!code) return `Audio ${index + 1}`;
+  if (!code) return `Track ${index + 1}`;
   try {
     return new Intl.DisplayNames(["en"], { type: "language" }).of(code.replace(/_/g, "-")) || code;
   } catch {
     return code;
   }
+}
+
+function matchesPreferredLanguage(values: Array<string | undefined>, preferred: string): boolean {
+  const wanted = preferred.trim().toLocaleLowerCase().replace(/_/g, "-");
+  if (!wanted) return false;
+  return values.some((value) => {
+    const candidate = value?.trim().toLocaleLowerCase().replace(/_/g, "-");
+    return Boolean(candidate && (candidate === wanted || candidate.split("-")[0] === wanted.split("-")[0]));
+  });
 }
 type WatchResult =
   | { kind: "direct"; film: OpenFilm }
@@ -250,11 +265,15 @@ export default function Home() {
   const [playerMuted, setPlayerMuted] = useState(true);
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
   const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
+  const [subtitleTracks, setSubtitleTracks] = useState<SubtitleTrackOption[]>([]);
+  const [activeSubtitleTrack, setActiveSubtitleTrack] = useState("off");
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [myList, setMyList] = useState<CatalogueItem[]>([]);
   const [myListReady, setMyListReady] = useState(false);
+  const [continueWatching, setContinueWatching] = useState<WatchProgress[]>([]);
+  const [progressReady, setProgressReady] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(1);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
@@ -269,6 +288,8 @@ export default function Home() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+  const lastProgressWriteRef = useRef(0);
+  const resumeAppliedRef = useRef("");
 
   useEffect(() => {
     try {
@@ -297,6 +318,39 @@ export default function Home() {
       // The list remains usable for the current session when storage is unavailable.
     }
   }, [myList, myListReady]);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem("alfamvies:continue-watching");
+      const parsed = stored ? JSON.parse(stored) as unknown : [];
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((value): value is WatchProgress => {
+          if (!value || typeof value !== "object") return false;
+          const entry = value as Partial<WatchProgress>;
+          const item = entry.item as Partial<CatalogueItem> | undefined;
+          return Boolean(item && typeof item.id === "string" && typeof item.title === "string" &&
+            (item.mediaType === "movie" || item.mediaType === "tv" || item.mediaType === "live") &&
+            typeof entry.position === "number" && Number.isFinite(entry.position) && entry.position > 0 &&
+            typeof entry.duration === "number" && Number.isFinite(entry.duration) && entry.duration > 0 &&
+            typeof entry.updatedAt === "number" && Number.isFinite(entry.updatedAt));
+        });
+        setContinueWatching(valid.slice(0, 20));
+      }
+    } catch {
+      setContinueWatching([]);
+    } finally {
+      setProgressReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!progressReady) return;
+    try {
+      window.localStorage.setItem("alfamvies:continue-watching", JSON.stringify(continueWatching.slice(0, 20)));
+    } catch {
+      // Playback remains usable when browser storage is unavailable or full.
+    }
+  }, [continueWatching, progressReady]);
 
   useEffect(() => {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
@@ -348,7 +402,38 @@ export default function Home() {
     return () => controller.abort();
   }, []);
 
+  const savePlaybackProgress = useCallback((force = false) => {
+    const item = watching;
+    const player = videoRef.current;
+    if (!item || !player || !Number.isFinite(player.duration) || player.duration <= 0 ||
+        !Number.isFinite(player.currentTime)) return;
+    const position = Math.max(0, player.currentTime);
+    const duration = player.duration;
+    if (!force && position - lastProgressWriteRef.current < 8) return;
+    lastProgressWriteRef.current = position;
+    if (position < 5) return;
+    if (duration - position <= 15) {
+      setContinueWatching((current) => current.filter((entry) => entry.item.id !== item.id));
+      return;
+    }
+    const record: WatchProgress = { item, position, duration, updatedAt: Date.now() };
+    setContinueWatching((current) => [record, ...current.filter((entry) => entry.item.id !== item.id)]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 20));
+  }, [watching]);
+
+  const resumePlayback = useCallback(() => {
+    const player = videoRef.current;
+    if (!progressReady || !watching || !player || !Number.isFinite(player.duration) ||
+        player.duration <= 0 || resumeAppliedRef.current === watching.id) return;
+    resumeAppliedRef.current = watching.id;
+    const saved = continueWatching.find((entry) => entry.item.id === watching.id);
+    if (!saved || saved.position < 10 || saved.duration - saved.position <= 15) return;
+    player.currentTime = Math.min(saved.position, Math.max(0, player.duration - 5));
+  }, [continueWatching, progressReady, watching]);
+
   const closeWatch = useCallback(() => {
+    savePlaybackProgress(true);
     requestRef.current?.abort();
     requestRef.current = null;
     setWatching(null);
@@ -358,7 +443,9 @@ export default function Home() {
     setPlayerError(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
-  }, []);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
+  }, [savePlaybackProgress]);
 
   function toggleMyList(item: CatalogueItem) {
     setMyList((current) => current.some((saved) => saved.id === item.id)
@@ -421,6 +508,9 @@ export default function Home() {
   }
 
   async function openTitle(item: CatalogueItem) {
+    savePlaybackProgress(true);
+    lastProgressWriteRef.current = 0;
+    resumeAppliedRef.current = "";
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -431,6 +521,8 @@ export default function Home() {
     setPlayerMuted(true);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
     setStreamlyServerMenuOpen(false);
 
     try {
@@ -718,6 +810,12 @@ export default function Home() {
       destroyHls();
     };
   }, [watchResult]);
+  useEffect(() => {
+    const persist = () => savePlaybackProgress(true);
+    window.addEventListener("pagehide", persist);
+    return () => window.removeEventListener("pagehide", persist);
+  }, [savePlaybackProgress]);
+
   useEffect(() => {
     if (!watching) return;
     const previousOverflow = document.body.style.overflow;
