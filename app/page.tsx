@@ -102,6 +102,30 @@ function matchesPreferredLanguage(values: Array<string | undefined>, preferred: 
     return Boolean(candidate && (candidate === wanted || candidate.split("-")[0] === wanted.split("-")[0]));
   });
 }
+
+type DubLanguageOption = { code: string; label: string; flag: string; aliases: string[] };
+
+const DUB_LANGUAGE_OPTIONS: DubLanguageOption[] = [
+  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] },
+  { code: "en", label: "English", flag: "🇬🇧", aliases: ["eng", "english"] },
+  { code: "de", label: "German", flag: "🇩🇪", aliases: ["deu", "ger", "german", "deutsch"] },
+  { code: "fr", label: "French", flag: "🇫🇷", aliases: ["fra", "fre", "french", "français", "francais"] },
+  { code: "es", label: "Spanish", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol"] },
+  { code: "ru", label: "Russian", flag: "🇷🇺", aliases: ["rus", "russian", "русский"] }
+];
+
+function matchesDubLanguage(track: AudioTrackOption, option: DubLanguageOption): boolean {
+  const accepted = [option.code, ...option.aliases].map((value) => value.toLocaleLowerCase());
+  return [track.language, track.name].some((value) => {
+    const raw = value?.trim().toLocaleLowerCase().replace(/_/g, "-");
+    if (!raw) return false;
+    const primaryCode = raw.split("-")[0];
+    if (accepted.includes(raw) || accepted.includes(primaryCode)) return true;
+    const normalized = normalizeSearchTerm(raw);
+    return accepted.some((alias) => alias.length > 3 && normalized.startsWith(normalizeSearchTerm(alias)));
+  });
+}
+
 type WatchResult =
   | { kind: "source-options"; title: string; mediaType: "movie" | "tv"; sources: AuthorizedSourceOption[]; message: string }
   | { kind: "direct"; film: OpenFilm }
@@ -1337,38 +1361,81 @@ export default function Home() {
                   {dubMenuOpen && (
                     <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Available audio languages">
                       <div className="watch-menu-heading">DUB / AUDIO LANGUAGE</div>
-                      {audioTracks.length > 0 ? (
+                      <div className="watch-dub-language-list">
+                        {DUB_LANGUAGE_OPTIONS.map((language) => {
+                          const track = audioTracks.find((candidate) => matchesDubLanguage(candidate, language));
+                          const selected = Boolean(track && track.id === activeAudioTrack);
+                          const embeddedProvider = watchResult?.kind === "streamly" || watchResult?.kind === "vimeo";
+                          const status = track
+                            ? "Track available"
+                            : watchLoading
+                              ? "Checking…"
+                              : embeddedProvider
+                                ? "Cannot verify"
+                                : audioTracks.length > 0
+                                  ? "Not available"
+                                  : watchResult?.kind === "direct" || watchResult?.kind === "hls"
+                                    ? "Not detected"
+                                    : "No source";
+
+                          return (
+                            <button
+                              className={selected ? "watch-server-option watch-dub-option is-active" : "watch-server-option watch-dub-option"}
+                              type="button"
+                              key={language.code}
+                              onClick={() => track && selectAudioTrack(track.id)}
+                              role="menuitemradio"
+                              aria-checked={selected}
+                              disabled={!track}
+                            >
+                              <span className="watch-server-option-name">
+                                <span className="watch-dub-flag" aria-hidden="true">{language.flag}</span>
+                                {language.label}
+                                {selected && <i>SELECTED</i>}
+                              </span>
+                              <small className={track ? "watch-dub-status is-available" : "watch-dub-status"}>{status}</small>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {audioTracks.some((track) => !DUB_LANGUAGE_OPTIONS.some((language) => matchesDubLanguage(track, language))) && (
                         <>
-                          {audioTracks.map((track) => {
-                            const selected = track.id === activeAudioTrack;
-                            return (
-                              <button
-                                className={selected ? "watch-server-option is-active" : "watch-server-option"}
-                                type="button"
-                                key={track.source + ":" + track.id}
-                                onClick={() => selectAudioTrack(track.id)}
-                                role="menuitemradio"
-                                aria-checked={selected}
-                              >
-                                <span className="watch-server-option-name">{track.name}{selected && <i>SELECTED</i>}</span>
-                                <small>{track.language || (track.source === "hls" ? "HLS audio" : "Audio track")}</small>
-                              </button>
-                            );
-                          })}
-                          {audioTracks.length === 1 && (
-                            <p className="watch-dub-note">This source exposes one audio track only. ALFAMVIES cannot add other dubs that the source does not provide.</p>
-                          )}
+                          <div className="watch-menu-heading">OTHER DETECTED TRACKS</div>
+                          {audioTracks
+                            .filter((track) => !DUB_LANGUAGE_OPTIONS.some((language) => matchesDubLanguage(track, language)))
+                            .map((track) => {
+                              const selected = track.id === activeAudioTrack;
+                              return (
+                                <button
+                                  className={selected ? "watch-server-option watch-dub-option is-active" : "watch-server-option watch-dub-option"}
+                                  type="button"
+                                  key={track.source + ":" + track.id}
+                                  onClick={() => selectAudioTrack(track.id)}
+                                  role="menuitemradio"
+                                  aria-checked={selected}
+                                >
+                                  <span className="watch-server-option-name">
+                                    {track.name}
+                                    {selected && <i>SELECTED</i>}
+                                  </span>
+                                  <small className="watch-dub-status is-available">Track available</small>
+                                </button>
+                              );
+                            })}
                         </>
-                      ) : (
+                      )}
+                      {audioTracks.length === 0 ? (
                         <p className="watch-dub-note">
                           {watchLoading
                             ? "Checking this source for audio languages…"
-                            : watchResult?.kind === "direct" || watchResult?.kind === "hls"
-                              ? "No selectable audio tracks have been exposed by this stream. It may contain only its default audio."
-                              : watchResult?.kind === "streamly" || watchResult?.kind === "vimeo"
-                                ? "This provider uses an embedded player that does not expose its audio-track list to ALFAMVIES. The provider may have its own language controls inside the video."
-                                : "No playable source is connected for this title yet. Audio languages will appear here when the selected provider exposes them."}
+                            : watchResult?.kind === "streamly" || watchResult?.kind === "vimeo"
+                              ? "This embedded provider does not expose its audio-track list to ALFAMVIES. Its own player may provide language controls."
+                              : watchResult?.kind === "direct" || watchResult?.kind === "hls"
+                                ? "No selectable audio tracks have been detected yet. This does not prove that other dubs exist; ALFAMVIES can only switch tracks exposed by the source."
+                                : "No playable source is connected for this title yet."}
                         </p>
+                      ) : (
+                        <p className="watch-dub-note">Availability is based on the actual audio tracks exposed by this source. ALFAMVIES cannot create missing dubs.</p>
                       )}
                     </div>
                   )}

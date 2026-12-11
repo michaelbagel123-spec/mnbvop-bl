@@ -233,9 +233,21 @@ try {
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-dub-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
     pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Open DUB audio language menu"') &&
-    pageSource.includes("No selectable audio tracks have been exposed") &&
-    pageSource.includes("This provider uses an embedded player"),
-    "The DUB button must always be visible and explain when a source does not expose selectable audio tracks");
+    pageSource.includes("No selectable audio tracks have been detected yet") &&
+    pageSource.includes("This embedded provider does not expose its audio-track list") &&
+    pageSource.includes("const DUB_LANGUAGE_OPTIONS") &&
+    pageSource.includes('label: "Italian"') &&
+    pageSource.includes('label: "English"') &&
+    pageSource.includes('label: "German"') &&
+    pageSource.includes('label: "French"') &&
+    pageSource.includes('label: "Spanish"') &&
+    pageSource.includes('label: "Russian"') &&
+    pageSource.includes("matchesDubLanguage") &&
+    pageSource.includes('"Track available"') &&
+    pageSource.includes('"Not available"') &&
+    pageSource.includes('"Cannot verify"') &&
+    pageSource.includes("disabled={!track}"),
+    "The DUB menu must list languages with availability derived from actual exposed tracks and prevent selecting missing tracks");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
