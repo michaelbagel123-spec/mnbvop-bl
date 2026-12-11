@@ -277,6 +277,7 @@ export default function Home() {
   const [playerMuted, setPlayerMuted] = useState(true);
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
   const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
+  const [dubMenuOpen, setDubMenuOpen] = useState(false);
   const [subtitleTracks, setSubtitleTracks] = useState<SubtitleTrackOption[]>([]);
   const [activeSubtitleTrack, setActiveSubtitleTrack] = useState("off");
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -452,6 +453,7 @@ export default function Home() {
     requestRef.current?.abort();
     requestRef.current = null;
     setWatching(null);
+    setDubMenuOpen(false);
     setStreamlyServerMenuOpen(false);
     setWatchResult(null);
     setWatchLoading(false);
@@ -536,6 +538,7 @@ export default function Home() {
     setPlayerMuted(true);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
+    setDubMenuOpen(false);
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
     setStreamlyServerMenuOpen(false);
@@ -682,6 +685,7 @@ export default function Home() {
     }
 
     setActiveAudioTrack(trackId);
+    setDubMenuOpen(false);
     try {
       window.localStorage.setItem(
         "alfamvies:preferred-audio-language",
@@ -1317,23 +1321,58 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                {(watchResult?.kind === "hls" || watchResult?.kind === "direct") && audioTracks.length > 1 && (
-                  <label className="watch-audio-control">
+                <div className="watch-dub-control">
+                  <button
+                    className="watch-icon-control watch-dub-trigger"
+                    type="button"
+                    onClick={() => setDubMenuOpen((open) => !open)}
+                    aria-expanded={dubMenuOpen}
+                    aria-haspopup="true"
+                    aria-label="Open DUB audio language menu"
+                    title="Dub / audio language"
+                  >
                     <span>DUB</span>
-                    <select
-                      aria-label="Dub language"
-                      title="Choose audio language"
-                      value={audioTracks.some((track) => track.id === activeAudioTrack) ? activeAudioTrack : audioTracks[0].id}
-                      onChange={(event) => selectAudioTrack(Number(event.target.value))}
-                    >
-                      {audioTracks.map((track) => (
-                        <option value={track.id} key={track.id}>
-                          {track.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                    <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+                  </button>
+                  {dubMenuOpen && (
+                    <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Available audio languages">
+                      <div className="watch-menu-heading">DUB / AUDIO LANGUAGE</div>
+                      {audioTracks.length > 0 ? (
+                        <>
+                          {audioTracks.map((track) => {
+                            const selected = track.id === activeAudioTrack;
+                            return (
+                              <button
+                                className={selected ? "watch-server-option is-active" : "watch-server-option"}
+                                type="button"
+                                key={track.source + ":" + track.id}
+                                onClick={() => selectAudioTrack(track.id)}
+                                role="menuitemradio"
+                                aria-checked={selected}
+                              >
+                                <span className="watch-server-option-name">{track.name}{selected && <i>SELECTED</i>}</span>
+                                <small>{track.language || (track.source === "hls" ? "HLS audio" : "Audio track")}</small>
+                              </button>
+                            );
+                          })}
+                          {audioTracks.length === 1 && (
+                            <p className="watch-dub-note">This source exposes one audio track only. ALFAMVIES cannot add other dubs that the source does not provide.</p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="watch-dub-note">
+                          {watchLoading
+                            ? "Checking this source for audio languages…"
+                            : watchResult?.kind === "direct" || watchResult?.kind === "hls"
+                              ? "No selectable audio tracks have been exposed by this stream. It may contain only its default audio."
+                              : watchResult?.kind === "streamly" || watchResult?.kind === "vimeo"
+                                ? "This provider uses an embedded player that does not expose its audio-track list to ALFAMVIES. The provider may have its own language controls inside the video."
+                                : "No playable source is connected for this title yet. Audio languages will appear here when the selected provider exposes them."}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
                 {(watchResult?.kind === "hls" || watchResult?.kind === "direct") && subtitleTracks.length > 0 && (
                   <label className="watch-subtitle-control">
                     <span>CC</span>
