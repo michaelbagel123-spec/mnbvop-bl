@@ -159,6 +159,13 @@ try {
     assert.ok(quickBody.results.some((item) => /spider[- ]?man/i.test(item.title)),
       "Fast title suggestions must find Spider-Man titles");
 
+    const exactSimpsonsSearch = await request("/api/search?q=The%20Simpsons&type=all", 25000);
+    assert.equal(exactSimpsonsSearch.status, 200, "The Simpsons search must return HTTP 200");
+    const exactSimpsonsBody = await exactSimpsonsSearch.json();
+    assert.ok(exactSimpsonsBody.results.some((item) =>
+      item.mediaType === "tv" && /^the simpsons$/i.test(item.title)
+    ), "Searching the full title must include the animated TV series, not only The Simpsons Movie");
+
     const simpsonsSearch = await request("/api/search?q=Simpson&type=all", 25000);
     assert.equal(simpsonsSearch.status, 200, "Simpson alias search must return HTTP 200");
     const simpsonsBody = await simpsonsSearch.json();
@@ -387,20 +394,27 @@ try {
     pageSource.includes("matchesAudioTrackPreference(track, preferredLanguage)") &&
     pageSource.includes("PREFERRED_AUDIO_LANGUAGE_KEY"),
     "HLS playback must restore the latest saved language during initial selection and later audio-group updates");
-  assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
-    pageSource.includes('title="Toggle fullscreen (F)"'),
-    "The full-screen player must support the F keyboard shortcut");
+  assert.ok(pageSource.includes('event.code === "KeyF"') &&
+    pageSource.includes('window.addEventListener("keydown", handleKey, true)') &&
+    pageSource.includes("watch-bottom-fullscreen") &&
+    pageSource.includes('aria-label={playerFullscreen ? "Exit fullscreen" : "Enter fullscreen"}') &&
+    !pageSource.includes('aria-label="Toggle fullscreen"'),
+    "The F shortcut and the single bottom fullscreen button must be wired, with no duplicate top control");
   assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
-    pageSource.includes("shell?.requestFullscreen?.bind(shell)") &&
+    pageSource.includes("shell.requestFullscreen?.bind(shell)") &&
+    pageSource.includes("webkitRequestFullscreen") &&
     pageSource.includes("webkitEnterFullscreen") &&
-    pageSource.includes('orientation?.lock?.("landscape")') &&
-    !pageSource.includes("const target = mediaElement || shell"),
-    "Fullscreen must target the player shell, use native mobile-video fallbacks and request landscape when supported");
+    pageSource.includes("webkitfullscreenchange") &&
+    pageSource.includes("playerCssFullscreen") &&
+    cssSource.includes(".watch-player-shell.player-css-fullscreen"),
+    "Fullscreen must handle standard, prefixed, native mobile and CSS viewport paths");
   assert.ok(pageSource.includes("player-controls-hidden") &&
     pageSource.includes("}, 5000)") &&
     cssSource.includes(".watch-player-shell.player-controls-hidden") &&
-    cssSource.includes("object-fit: contain"),
-    "Player controls must hide after five seconds and fullscreen video must preserve the complete frame");
+    cssSource.includes("object-fit: contain") &&
+    pageSource.includes("onClick={goHome} aria-label=\"Go to home\"") &&
+    pageSource.includes("setSearched(false)"),
+    "Player controls must auto-hide, fullscreen must preserve the full frame and Home must reset search/player state");
   assert.ok(cssSource.includes("backdrop-filter: blur(25px) saturate(185%)") &&
     cssSource.includes("linear-gradient(145deg, rgba(255,255,255,.16)"),
     "Player menus and controls must use stronger liquid-glass surfaces");
