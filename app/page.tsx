@@ -1264,6 +1264,31 @@ export default function Home() {
                     </button>
                   </div>
                 )}
+                {authorizedSources.length > 1 && watchResult?.kind !== "source-options" && (
+                  <div className="watch-server-control">
+                    <button className="watch-icon-control watch-server-trigger" type="button" onClick={() => setAuthorizedSourceMenuOpen((open) => !open)} aria-expanded={authorizedSourceMenuOpen}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
+                      <span>{authorizedSources.find((source) => source.id === activeAuthorizedSourceId)?.name || "Choose source"}</span>
+                      <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+                    </button>
+                    {authorizedSourceMenuOpen && (
+                      <div className="watch-server-menu" role="menu" aria-label="Choose an authorised playback source">
+                        <div className="watch-menu-heading">CONFIGURED PLAYBACK SOURCES</div>
+                        {authorizedSources.map((source) => {
+                          const selected = source.id === activeAuthorizedSourceId;
+                          const delivery = source.delivery === "hls" ? "HLS stream" : source.delivery === "file" ? "Direct video" : "Authorised embed";
+                          return (
+                            <button className={selected ? "watch-server-option is-active" : "watch-server-option"} type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)} role="menuitemradio" aria-checked={selected}>
+                              <span className="watch-server-option-name">{source.name}{selected && <i>SELECTED</i>}</span>
+                              <small>{delivery}</small>
+                            </button>
+                          );
+                        })}
+                        <p>These sources matched the title through ALFAMVIES&apos; configured playback providers.</p>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {watchResult?.kind === "streamly" && (
                   <div className="watch-server-control">
                     <button className="watch-icon-control watch-server-trigger" type="button" onClick={() => setStreamlyServerMenuOpen((open) => !open)} aria-expanded={streamlyServerMenuOpen}>
@@ -1388,6 +1413,22 @@ export default function Home() {
                   onLoad={() => { setStreamlyIframeError(false); }}
                   onError={handleStreamlyFrameError}
                 />
+              )}
+
+              {!watchLoading && watchResult?.kind === "source-options" && (
+                <div className="watch-unavailable">
+                  <div className="watch-unavailable-mark">A</div>
+                  <h2>Choose a playback source</h2>
+                  <p>{watchResult.message}</p>
+                  <div className="watch-source-choices">
+                    {authorizedSources.map((source) => (
+                      <button className="watch-server-option" type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)}>
+                        <span className="watch-server-option-name">{source.name}</span>
+                        <small>{source.delivery === "hls" ? "HLS stream" : source.delivery === "file" ? "Direct video" : "Authorised embed"}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
 
               {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
