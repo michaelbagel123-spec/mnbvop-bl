@@ -1436,18 +1436,6 @@ export default function Home() {
                       ) : (
                         <p className="watch-dub-note">Availability is based on the actual audio tracks exposed by this source. ALFAMVIES cannot create missing dubs.</p>
                       )}
-                        </>
-                      ) : (
-                        <p className="watch-dub-note">
-                          {watchLoading
-                            ? "Checking this source for audio languages…"
-                            : watchResult?.kind === "direct" || watchResult?.kind === "hls"
-                              ? "No selectable audio tracks have been exposed by this stream. It may contain only its default audio."
-                              : watchResult?.kind === "streamly" || watchResult?.kind === "vimeo"
-                                ? "This provider uses an embedded player that does not expose its audio-track list to ALFAMVIES. The provider may have its own language controls inside the video."
-                                : "No playable source is connected for this title yet. Audio languages will appear here when the selected provider exposes them."}
-                        </p>
-                      )}
                     </div>
                   )}
                 </div>
