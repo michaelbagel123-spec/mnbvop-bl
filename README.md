@@ -54,7 +54,7 @@ Vidy publishes iframe routes for movies, TV and anime using TMDB/AniList identif
 - **Subtitles:** the player exposes subtitle tracks declared by an HLS manifest and WebVTT (.vtt) tracks supplied in an authorised partner-feed entry. Subtitle URLs must use HTTPS and a host explicitly listed in ALFAMVIES_PARTNER_ALLOWED_HOSTS. SRT/TTML subtitle files must be converted to WebVTT before they are supplied through this feed.
 - **Continue Watching:** playback position is saved in browser local storage and shown in a dedicated homepage shelf. It resumes on the same browser profile; it is not account-based or cross-device synchronised.
 - **Anime discovery:** AniList powers anime search and trending discovery, with a separate current-season shelf limited to anime AniList marks as currently releasing. AniList is metadata only and does not supply playable video.
-- **Source status:** third-party iframe checks can only report whether a host answered a network request. They cannot verify the selected title, playback, stream quality, audio/subtitle availability or distribution rights. A source is labelled in-player only when an enabled ALFAMVIES playback adapter resolves it.
+- **Source selection and status:** when more than one configured playback adapter resolves an exact title match, the player offers a source picker and lets the viewer switch between those configured sources. Third-party iframe checks can only report whether a host answered a network request; they cannot verify the selected title, playback, stream quality, audio/subtitle availability or distribution rights. Such legacy external embeds remain explicitly unverified and are not treated as authorised partner feeds.
 
 ## Playback truthfulness
 
