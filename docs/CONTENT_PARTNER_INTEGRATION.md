@@ -54,12 +54,14 @@ type TerritoryRights = {
 type CaptionTrack = {
   language: string;           // BCP-47, e.g. "it", "en", "ja"
   label: string;
-  format: "vtt" | "ttml" | "srt";
-  url: string;                // server-side protected or short-lived signed URL
+  format: "vtt";
+  url: string;                // HTTPS URL on an explicitly allowed partner host
   forced?: boolean;
   closedCaptions?: boolean;
 };
 
+// The generic partner-feed adapter accepts WebVTT only. SRT/TTML must be
+// converted before onboarding, and caption rights must match the programme.
 type AudioTrack = {
   language: string;           // BCP-47
   label: string;
