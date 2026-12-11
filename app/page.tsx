@@ -291,6 +291,7 @@ export default function Home() {
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [pendingSection, setPendingSection] = useState<"anime" | "trending" | "my-list" | null>(null);
   const [myList, setMyList] = useState<CatalogueItem[]>([]);
   const [myListReady, setMyListReady] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(1);
@@ -508,6 +509,33 @@ export default function Home() {
     window.history.replaceState(null, "", "/");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [closeWatch]);
+
+  const navigateToSection = useCallback((section: "anime" | "trending" | "my-list") => {
+    closeWatch();
+    setSearchOpen(false);
+    setSearchSuggestions([]);
+    setMobileNavOpen(false);
+    if (searched) {
+      setSearched(false);
+      setSearchItems([]);
+      setSearchError("");
+      setSearchMessage("");
+      setQuery("");
+      setCategory("all");
+      setPendingSection(section);
+      return;
+    }
+    document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [closeWatch, searched]);
+
+  useEffect(() => {
+    if (searched || !pendingSection) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(pendingSection)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setPendingSection(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [searched, pendingSection, discovery?.shelves, myList.length]);
 
   function toggleMyList(item: CatalogueItem) {
     setMyList((current) => current.some((saved) => saved.id === item.id)
@@ -1184,7 +1212,7 @@ export default function Home() {
       ) {
         const target = event.target;
         const editing = target instanceof HTMLElement &&
-          target.closest("input, textarea, select, button, [contenteditable='true']");
+          target.closest("input, textarea, select, [contenteditable='true']");
         if (!editing) {
           event.preventDefault();
           void togglePlayerFullscreen();
@@ -1257,8 +1285,12 @@ export default function Home() {
       return;
     }
 
+    type StandardElement = Omit<HTMLElement, "requestFullscreen"> & {
+      requestFullscreen?: (options?: FullscreenOptions) => Promise<void>;
+    };
+    const shellWithStandard = shell as StandardElement;
     const shellWithWebkit = shell as WebkitElement;
-    const standardRequest = shell.requestFullscreen?.bind(shell);
+    const standardRequest = shellWithStandard.requestFullscreen?.bind(shell);
     const prefixedRequest = shellWithWebkit.webkitRequestFullscreen?.bind(shell);
     const request = standardRequest || prefixedRequest;
 
@@ -1348,16 +1380,16 @@ export default function Home() {
           </a>
           <nav className="cl-primary-nav" aria-label="Primary">
             <a className="is-active" href="#home" onClick={(event) => { event.preventDefault(); goHome(); }}>Home</a>
-            <a href="#anime">Anime</a>
-            <a href="#trending">Discover</a>
-            <a href="#my-list">Library</a>
+            <a href="#anime" onClick={(event) => { event.preventDefault(); navigateToSection("anime"); }}>Anime</a>
+            <a href="#trending" onClick={(event) => { event.preventDefault(); navigateToSection("trending"); }}>Discover</a>
+            <a href="#my-list" onClick={(event) => { event.preventDefault(); navigateToSection("my-list"); }}>Library</a>
           </nav>
           <div className="cl-header-actions">
             <button className="cl-header-search" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Search catalogue">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
               <span>Search</span><kbd>Ctrl K</kbd>
             </button>
-            <a className="cl-header-library" href="#my-list" aria-label="Open library" title="Library">
+            <a className="cl-header-library" href="#my-list" onClick={(event) => { event.preventDefault(); navigateToSection("my-list"); }} aria-label="Open library" title="Library">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.5L6 21z" /></svg>
               {myList.length > 0 && <span>{myList.length}</span>}
             </a>
@@ -1368,10 +1400,10 @@ export default function Home() {
         </div>
         {mobileNavOpen && (
           <nav className="cl-mobile-nav" aria-label="Mobile primary">
-            <a href="#home" onClick={() => setMobileNavOpen(false)}>Home</a>
-            <a href="#anime" onClick={() => setMobileNavOpen(false)}>Anime</a>
-            <a href="#trending" onClick={() => setMobileNavOpen(false)}>Discover</a>
-            <a href="#my-list" onClick={() => setMobileNavOpen(false)}>Library</a>
+            <a href="#home" onClick={(event) => { event.preventDefault(); goHome(); }}>Home</a>
+            <a href="#anime" onClick={(event) => { event.preventDefault(); navigateToSection("anime"); }}>Anime</a>
+            <a href="#trending" onClick={(event) => { event.preventDefault(); navigateToSection("trending"); }}>Discover</a>
+            <a href="#my-list" onClick={(event) => { event.preventDefault(); navigateToSection("my-list"); }}>Library</a>
           </nav>
         )}
       </header>
@@ -1487,7 +1519,7 @@ export default function Home() {
       </div>
 
       <footer className="cl-footer cl-gutter">
-        <a className="cl-brand" href="#home"><AlfaBrandLockup /></a>
+        <a className="cl-brand" href="#home" onClick={(event) => { event.preventDefault(); goHome(); }}><AlfaBrandLockup /></a>
         <span>DISCOVER YOUR NEXT WATCH.</span>
         <div><a href="/credits">Credits &amp; sources</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
       </footer>
