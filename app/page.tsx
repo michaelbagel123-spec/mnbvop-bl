@@ -656,25 +656,69 @@ export default function Home() {
     void searchTitles(query);
   }
 
-  function togglePlayerFullscreen() {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
+  async function togglePlayerFullscreen() {
+    const shell = playerShellRef.current;
+    if (!shell) return;
+
+    type WebkitDocument = Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    type WebkitElement = HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    type WebkitVideo = HTMLVideoElement & {
+      webkitEnterFullscreen?: () => void;
+      webkitEnterFullScreen?: () => void;
+      webkitExitFullscreen?: () => void;
+      webkitDisplayingFullscreen?: boolean;
+    };
+
+    const doc = document as WebkitDocument;
+    const fullscreenElement = document.fullscreenElement || doc.webkitFullscreenElement || null;
+    const video = videoRef.current as WebkitVideo | null;
+
+    if (fullscreenElement) {
+      const exit = document.exitFullscreen?.bind(document) || doc.webkitExitFullscreen?.bind(doc);
+      try {
+        await exit?.();
+      } catch {
+        // Keep the player open if this browser refuses a scripted fullscreen exit.
+      }
       return;
     }
 
-    const shell = playerShellRef.current;
-    const mediaElement = (watchResult?.kind === "direct" || watchResult?.kind === "hls")
-      ? videoRef.current
-      : (watchResult?.kind === "vimeo" || watchResult?.kind === "streamly")
-        ? iframeRef.current
-        : null;
-    const target = mediaElement || shell;
-    if (!target) return;
+    if (video?.webkitDisplayingFullscreen) {
+      try {
+        (video.webkitExitFullscreen || doc.webkitExitFullscreen)?.call(video.webkitExitFullscreen ? video : doc);
+      } catch {
+        // Native iOS video fullscreen can also be dismissed with Safari's own control.
+      }
+      return;
+    }
 
-    void target.requestFullscreen().catch(() => {
-      // Some browsers restrict fullscreen on embedded media. Fall back to the full player shell.
-      if (target !== shell && shell) void shell.requestFullscreen().catch(() => undefined);
-    });
+    // Fullscreen the existing player shell, not the video/iframe inside it.
+    // This keeps the original ALFAMVIES controls in the fullscreen document.
+    const shellWithWebkit = shell as WebkitElement;
+    const request = shell.requestFullscreen?.bind(shell) || shellWithWebkit.webkitRequestFullscreen?.bind(shell);
+
+    if (request) {
+      try {
+        await request();
+        return;
+      } catch {
+        // Continue to the native iOS video path where arbitrary-element fullscreen is unavailable.
+      }
+    }
+
+    const enterVideoFullscreen = video?.webkitEnterFullscreen || video?.webkitEnterFullScreen;
+    if (video && enterVideoFullscreen) {
+      try {
+        enterVideoFullscreen.call(video);
+      } catch {
+        // This browser does not expose a native video fullscreen entry point.
+      }
+    }
   }
 
   function enableSound() {
