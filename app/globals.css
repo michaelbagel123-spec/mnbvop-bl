@@ -2839,3 +2839,11 @@ body{background:#080808;color:#f5f5f1}
     min-height: 100vh;
   }
 }
+
+
+/* Keep the primary fullscreen action reachable even when iframe controls auto-hide. */
+.watch-player-shell.player-controls-hidden .watch-bottom-fullscreen {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
