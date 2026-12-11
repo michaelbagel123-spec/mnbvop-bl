@@ -414,8 +414,10 @@ try {
     pageSource.includes("webkitEnterFullscreen") &&
     pageSource.includes("webkitfullscreenchange") &&
     pageSource.includes("playerCssFullscreen") &&
-    cssSource.includes(".watch-player-shell.player-css-fullscreen"),
-    "Fullscreen must handle standard, prefixed, native mobile and CSS viewport paths");
+    cssSource.includes(".watch-player-shell.player-css-fullscreen") &&
+    cssSource.includes(".watch-player-shell.player-controls-hidden .watch-bottom-fullscreen") &&
+    cssSource.includes("visibility: visible;"),
+    "Fullscreen must handle standard, prefixed, native mobile and CSS viewport paths, with the bottom action always reachable after controls auto-hide");
   assert.ok(pageSource.includes('setStreamlySeason(watchResult.season || 1)') &&
     watchSource.includes('readEpisodeNumber(request.nextUrl.searchParams.get("season"))') &&
     watchSource.includes("buildStreamlyServers(mediaType, streamlyTmdbId, requestedSeason, requestedEpisode)") &&
