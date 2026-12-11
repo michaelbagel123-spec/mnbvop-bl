@@ -2888,3 +2888,29 @@ body{background:#080808;color:#f5f5f1}
   visibility: visible;
   pointer-events: auto;
 }
+
+
+/* Keep essential app controls reachable when a cross-origin iframe owns pointer input. */
+.watch-player-shell.player-controls-hidden .watch-back {
+  position: absolute;
+  top: 14px;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: auto;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar-actions {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-hidden .watch-topbar-actions > .watch-close {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-hidden .watch-episode-picker,
+.watch-player-shell.player-controls-hidden .watch-server-control,
+.watch-player-shell.player-controls-hidden .watch-server-trigger {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
