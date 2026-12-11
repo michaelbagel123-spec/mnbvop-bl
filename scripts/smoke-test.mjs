@@ -41,6 +41,7 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
   assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
   assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
@@ -48,6 +49,16 @@ try {
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
   assert.ok(pageSource.includes("cl-topten-card") && pageSource.includes("cl-slider-controls"), "Homepage must include the ranked poster treatment and horizontal shelf controls");
   assert.ok(html.includes("ALFAMVIES"), "Homepage must use ALFAMVIES branding");
+  assert.ok(pageSource.includes('<a className="wordmark" href="#home" aria-label="ALFAMVIES home">') &&
+    pageSource.includes('<span className="wordmark-symbol">A</span>') &&
+    !pageSource.includes('className="cl-brand"'),
+    "The exact previous ALFAMVIES glass wordmark must remain restored");
+  assert.ok(pageSource.includes('fetchPriority="high"') && pageSource.includes('decoding="async"') &&
+    pageSource.includes('loading="lazy"'),
+    "Hero art must be prioritized and catalogue images must decode asynchronously and load lazily");
+  assert.ok(cssSource.includes("@media(max-width:560px){" + String.fromCharCode(10) + "  .watch-topbar") &&
+    cssSource.includes("flex-wrap:wrap") && cssSource.includes(".cl-footer>.wordmark"),
+    "Player controls and the restored logo must remain responsive on narrow phones");
   assert.ok(!html.includes("CineLite"), "Homepage must not reuse the CineLite brand");
   for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
@@ -190,9 +201,15 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
     "The full-screen player must preserve series episode and playback server selection");
+  assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
+    searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
+    "Title alias provider requests must be deferred until the primary search has no strong match");
   assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
-    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control"),
-    "HLS playback must expose actual alternate audio tracks and let viewers switch languages");
+    pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control") &&
+    pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
+    pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Dub language"') &&
+    pageSource.includes("audioTracks.length > 1"),
+    "Direct and HLS playback must expose and switch real audio languages only when multiple tracks exist");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");

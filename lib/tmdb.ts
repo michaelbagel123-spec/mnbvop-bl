@@ -59,7 +59,7 @@ export async function tmdbRequest<T>(
   }
 }
 
-export function posterUrl(path?: string | null, width = "w500"): string | null {
+export function posterUrl(path?: string | null, width = "w342"): string | null {
   return path ? "https://image.tmdb.org/t/p/" + width + path : null;
 }
 
