@@ -2735,3 +2735,107 @@ body{background:#080808;color:#f5f5f1}
     transition: none;
   }
 }
+
+
+/* Reliable ALFAMVIES fullscreen: one app-owned control at the bottom of the player. */
+.watch-player-shell:fullscreen,
+.watch-player-shell:-webkit-full-screen,
+.watch-player-shell.player-css-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-width: 100vw;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+}
+.watch-player-shell:fullscreen .watch-canvas,
+.watch-player-shell:-webkit-full-screen .watch-canvas,
+.watch-player-shell.player-css-fullscreen .watch-canvas {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+.watch-player-shell:fullscreen .watch-video,
+.watch-player-shell:-webkit-full-screen .watch-video,
+.watch-player-shell.player-css-fullscreen .watch-video {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  background: #000;
+}
+.watch-player-shell:fullscreen .watch-iframe,
+.watch-player-shell:-webkit-full-screen .watch-iframe,
+.watch-player-shell.player-css-fullscreen .watch-iframe {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 100vw;
+  min-height: 100vh;
+  min-height: 100dvh;
+  border: 0;
+  background: #000;
+}
+.watch-bottom-fullscreen {
+  position: absolute;
+  z-index: 20;
+  right: clamp(14px, 3vw, 42px);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: rgba(255,255,255,.28);
+  border-radius: 13px;
+  background: rgba(9,12,18,.78);
+  box-shadow: 0 8px 28px rgba(0,0,0,.4), inset 0 1px rgba(255,255,255,.16);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+.watch-bottom-fullscreen svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.watch-player-shell.player-controls-hidden .watch-bottom-fullscreen {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.watch-player-shell.player-controls-visible .watch-bottom-fullscreen {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+@media (max-width: 760px) {
+  .watch-bottom-fullscreen {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: 42px;
+    height: 42px;
+  }
+}
+@supports not (height: 100dvh) {
+  .watch-player-shell:fullscreen,
+  .watch-player-shell:-webkit-full-screen,
+  .watch-player-shell.player-css-fullscreen {
+    height: 100vh !important;
+    min-height: 100vh;
+  }
+}
