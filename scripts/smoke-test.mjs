@@ -158,6 +158,8 @@ try {
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
+  const discoverSource = await readFile(new URL("../app/api/discover/route.ts", import.meta.url), "utf8");
+  const anilistSource = await readFile(new URL("../lib/anilist.ts", import.meta.url), "utf8");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
     "Homepage must render the Up next rail and featured carousel controls");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
@@ -204,6 +206,25 @@ try {
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
     searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
     "Title alias provider requests must be deferred until the primary search has no strong match");
+  assert.ok(pageSource.includes('localStorage.getItem("alfamvies:continue-watching")') &&
+    pageSource.includes('localStorage.setItem("alfamvies:continue-watching"') &&
+    pageSource.includes("Continue Watching") && pageSource.includes("cl-watch-progress"),
+    "Playback progress must persist locally and appear in the Continue Watching shelf");
+  assert.ok(pageSource.includes("Events.SUBTITLE_TRACKS_UPDATED") &&
+    pageSource.includes("Events.SUBTITLE_TRACK_SWITCH") &&
+    pageSource.includes("watch-subtitle-control") &&
+    pageSource.includes("alfamvies:preferred-subtitle-language") &&
+    pageSource.includes('kind="subtitles"') &&
+    partnerAdapter.includes('caption.format !== "vtt"') &&
+    partnerAdapter.includes("captions: entry.captions"),
+    "The player must expose HLS and authorised WebVTT captions with a saved subtitle preference");
+  assert.ok(discoverSource.includes("getAniListSeasonalAnime") &&
+    anilistSource.includes("MediaSeason") &&
+    anilistSource.includes("status: RELEASING"),
+    "Anime discovery must include a separate current-season AniList shelf");
+  assert.ok(pageSource.includes("Host responded") &&
+    pageSource.includes("A host response does not verify title access"),
+    "Third-party iframe status must not claim title availability or playback");
   assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-audio-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
