@@ -231,6 +231,11 @@ function BrowseShelf({
                 <span className="cl-poster-art">
                   {item.poster ? <img src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
+                  {typeof item.progressPercent === "number" && (
+                    <span className="cl-watch-progress" role="progressbar" aria-label={item.progressPercent + "% watched"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progressPercent}>
+                      <i style={{ width: item.progressPercent + "%" }} />
+                    </span>
+                  )}
                   {item.directAvailable && <span className="cl-source-pill">IN-PLAYER</span>}
                 </span>
                 <span className="cl-poster-copy">
@@ -1006,6 +1011,10 @@ export default function Home() {
   const featuredItems = discovery?.featuredItems?.length ? discovery.featuredItems : featured ? [featured] : [];
   const activeFeatured = featuredItems[Math.min(featuredIndex, Math.max(0, featuredItems.length - 1))] || featured;
   const shelves = discovery?.shelves || [];
+  const continueWatchingItems = continueWatching.map((entry) => ({
+    ...entry.item,
+    progressPercent: Math.min(100, Math.max(1, Math.round((entry.position / entry.duration) * 100)))
+  }));
 
   return (
      <main className="streaming-app cl-home" data-search-categories={categoryLabels.map((item) => item.label).join(" ")}>
@@ -1143,9 +1152,10 @@ export default function Home() {
         )}
         {!searched && discoveryLoading && <div className="cl-gutter cl-loading-rows"><div className="loading-shelf"><span /><span /><span /><span /><span /></div><div className="loading-shelf"><span /><span /><span /><span /><span /></div></div>}
         {!searched && !discoveryLoading && discoveryError && <div className="cl-gutter"><div className="catalogue-error" role="alert"><strong>Catalogue temporarily unavailable</strong><p>{discoveryError}</p></div></div>}
-        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={1} openTitle={openTitle} />}
+        {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continue Watching", eyebrow: "PICK UP WHERE YOU LEFT OFF", description: "Your playback progress saved in this browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
+        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
-        {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
+        {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>No discovery shelves are available right now.</strong><span>Try a search above.</span></div>}
         <GenreBrowser openTitle={openTitle} />
       </div>
