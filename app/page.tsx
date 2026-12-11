@@ -636,11 +636,22 @@ export default function Home() {
     let active = true;
     let hls: Hls | null = null;
     let detachNativeAudioTrackListeners: () => void = () => {};
+    let detachNativeSubtitleTrackListeners: () => void = () => {};
     setAudioTracks([]);
     setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
     player.muted = true;
     setPlayerMuted(true);
     setPlayerError(false);
+
+    const readPreference = (key: string): string => {
+      try {
+        return window.localStorage.getItem(key) || "";
+      } catch {
+        return "";
+      }
+    };
 
     const destroyHls = () => {
       if (hls) {
@@ -668,17 +679,10 @@ export default function Home() {
         }
         setAudioTracks(options);
 
-        let preferredLanguage = "";
-        try {
-          preferredLanguage = window.localStorage.getItem("alfamvies:preferred-audio-language") || "";
-        } catch {
-          // A saved language is optional; the stream default remains available.
-        }
+        const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
-            [track.language, track.name].some((value) =>
-              typeof value === "string" && value.toLocaleLowerCase() === preferredLanguage.toLocaleLowerCase()
-            )
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
           );
           if (preferredTrack) {
             for (let index = 0; index < nativeTracks.length; index += 1) {
@@ -694,7 +698,7 @@ export default function Home() {
             break;
           }
         }
-        setActiveAudioTrack(enabledTrack >= 0 ? enabledTrack : options[0]?.id ?? -1);
+        setActiveAudioTrack(enabledTrack);
       };
 
       const onTrackListChange: EventListener = () => syncNativeAudioTracks();
@@ -712,8 +716,55 @@ export default function Home() {
       };
     };
 
+    const observeNativeSubtitleTracks = (): (() => void) => {
+      const nativeTracks = player.textTracks;
+      const syncNativeSubtitleTracks = () => {
+        if (!active) return;
+        const options: SubtitleTrackOption[] = [];
+        for (let index = 0; index < nativeTracks.length; index += 1) {
+          const track = nativeTracks[index];
+          if (track.kind !== "subtitles" && track.kind !== "captions") continue;
+          options.push({
+            id: "native:" + index,
+            trackId: index,
+            name: audioTrackLabel(track.label, track.language, options.length),
+            language: track.language || undefined,
+            source: "native"
+          });
+        }
+        setSubtitleTracks(options);
+
+        const preferredLanguage = readPreference("alfamvies:preferred-subtitle-language");
+        const preferredTrack = preferredLanguage
+          ? options.find((track) => matchesPreferredLanguage([track.language, track.name], preferredLanguage))
+          : undefined;
+        if (preferredTrack) {
+          for (let index = 0; index < nativeTracks.length; index += 1) {
+            nativeTracks[index].mode = index === preferredTrack.trackId ? "showing" : "disabled";
+          }
+        }
+        const showing = options.find((track) => nativeTracks[track.trackId]?.mode === "showing");
+        setActiveSubtitleTrack(showing?.id || "off");
+      };
+
+      const onTrackListChange: EventListener = () => syncNativeSubtitleTracks();
+      nativeTracks.addEventListener("addtrack", onTrackListChange);
+      nativeTracks.addEventListener("removetrack", onTrackListChange);
+      nativeTracks.addEventListener("change", onTrackListChange);
+      player.addEventListener("loadedmetadata", onTrackListChange);
+      syncNativeSubtitleTracks();
+
+      return () => {
+        nativeTracks.removeEventListener("addtrack", onTrackListChange);
+        nativeTracks.removeEventListener("removetrack", onTrackListChange);
+        nativeTracks.removeEventListener("change", onTrackListChange);
+        player.removeEventListener("loadedmetadata", onTrackListChange);
+      };
+    };
+
     if (result.kind === "direct") {
       detachNativeAudioTrackListeners = observeNativeAudioTracks();
+      detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
       player.load();
       void player.play().catch(() => {
         if (active) setPlayerError(true);
@@ -721,6 +772,7 @@ export default function Home() {
       return () => {
         active = false;
         detachNativeAudioTrackListeners();
+        detachNativeSubtitleTrackListeners();
         destroyHls();
       };
     }
@@ -736,6 +788,7 @@ export default function Home() {
       if (!HlsModule.isSupported()) {
         if (player.canPlayType("application/vnd.apple.mpegurl")) {
           detachNativeAudioTrackListeners = observeNativeAudioTracks();
+          detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
           player.src = result.playlistUrl;
           player.load();
           void player.play().catch(() => {
@@ -766,17 +819,10 @@ export default function Home() {
         }));
         setAudioTracks(options);
 
-        let preferredLanguage = "";
-        try {
-          preferredLanguage = window.localStorage.getItem("alfamvies:preferred-audio-language") || "";
-        } catch {
-          // A saved language is optional; the stream default remains available.
-        }
+        const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = availableTracks.find((track) =>
-            [track.lang, track.name].some((value) =>
-              typeof value === "string" && value.toLocaleLowerCase() === preferredLanguage.toLocaleLowerCase()
-            )
+            matchesPreferredLanguage([track.lang, track.name], preferredLanguage)
           );
           if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
             hls.audioTrack = preferredTrack.id;
@@ -785,14 +831,48 @@ export default function Home() {
         setActiveAudioTrack(hls.audioTrack);
       };
 
+      const syncSubtitleTracks = () => {
+        if (!active || !hls) return;
+        const availableTracks = hls.subtitleTracks || [];
+        const options: SubtitleTrackOption[] = availableTracks.map((track, index) => ({
+          id: "hls:" + track.id,
+          trackId: track.id,
+          name: audioTrackLabel(track.name, track.lang, index),
+          language: track.lang || undefined,
+          source: "hls"
+        }));
+        setSubtitleTracks(options);
+
+        const preferredLanguage = readPreference("alfamvies:preferred-subtitle-language");
+        if (preferredLanguage && hls.subtitleTrack < 0) {
+          const preferredTrack = options.find((track) =>
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
+          );
+          if (preferredTrack) hls.subtitleTrack = preferredTrack.trackId;
+        }
+        const activeTrack = options.find((track) => track.trackId === hls?.subtitleTrack);
+        setActiveSubtitleTrack(activeTrack?.id || "off");
+      };
+
       hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
       hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
       hls.on(HlsModule.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
         if (active) setActiveAudioTrack(data.id);
       });
+      hls.on(HlsModule.Events.SUBTITLE_TRACKS_UPDATED, syncSubtitleTracks);
+      hls.on(HlsModule.Events.SUBTITLE_TRACK_SWITCH, (_event, data) => {
+        if (!active) return;
+        setActiveSubtitleTrack(data.id < 0 ? "off" : "hls:" + data.id);
+      });
+      hls.on(HlsModule.Events.SUBTITLE_TRACKS_CLEARED, () => {
+        if (!active) return;
+        setSubtitleTracks([]);
+        setActiveSubtitleTrack("off");
+      });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
         if (active) {
           syncAudioTracks();
+          syncSubtitleTracks();
           void player.play().catch(() => setPlayerError(true));
         }
       });
@@ -807,6 +887,7 @@ export default function Home() {
     return () => {
       active = false;
       detachNativeAudioTrackListeners();
+      detachNativeSubtitleTrackListeners();
       destroyHls();
     };
   }, [watchResult]);
