@@ -26,6 +26,13 @@ export type StreamingCatalogueItem = {
   rightsBasis: RightsBasis;
 };
 
+export type CaptionTrack = {
+  language: string;
+  label: string;
+  format: "vtt";
+  url: string;
+};
+
 export type ResolvedPlayback = {
   providerId: string;
   itemId: string;
@@ -41,6 +48,7 @@ export type ResolvedPlayback = {
   licenseName?: string;
   licenseUrl?: string;
   attribution?: string;
+  captions?: CaptionTrack[];
 };
 
 export interface StreamingProviderAdapter {
