@@ -1526,7 +1526,7 @@ export default function Home() {
 
       {watching && (
         <div className="watch-player-overlay">
-          <section ref={playerShellRef} className={"watch-player-shell " + (playerCssFullscreen ? "player-css-fullscreen " : "") + (playerControlsVisible ? "player-controls-visible" : "player-controls-hidden")} onPointerMove={revealPlayerControls} onPointerDown={revealPlayerControls} onPointerDown={revealPlayerControls} onTouchStart={revealPlayerControls} onFocusCapture={revealPlayerControls} role="dialog" aria-modal="true" aria-labelledby="watch-title">
+          <section ref={playerShellRef} className={"watch-player-shell " + (playerCssFullscreen ? "player-css-fullscreen " : "") + (playerControlsVisible ? "player-controls-visible" : "player-controls-hidden")} onPointerMove={revealPlayerControls} onPointerDown={revealPlayerControls} onTouchStart={revealPlayerControls} onFocusCapture={revealPlayerControls} role="dialog" aria-modal="true" aria-labelledby="watch-title">
             <header className="watch-topbar">
               <div className="watch-topbar-left">
                 <button className="watch-back" type="button" onClick={goHome} aria-label="Go to home">
