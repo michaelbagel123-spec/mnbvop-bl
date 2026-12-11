@@ -2525,3 +2525,7 @@ body{background:#080808;color:#f5f5f1}
 .cl-watch-progress{position:absolute;z-index:2;left:8px;right:8px;bottom:8px;height:4px;display:block;overflow:hidden;border-radius:999px;background:rgba(0,0,0,.72);box-shadow:0 1px 5px rgba(0,0,0,.55)}
 .cl-watch-progress i{height:100%;display:block;border-radius:inherit;background:var(--cl-accent);box-shadow:0 0 10px rgba(97,217,255,.55);transition:width .2s ease}
 @media(max-width:720px){.watch-subtitle-control{max-width:132px;padding:0 7px;gap:5px}.watch-subtitle-control select{max-width:88px}}
+
+.watch-source-choices{width:min(440px,calc(100vw - 44px));display:grid;gap:8px;margin-top:18px}
+.watch-source-choices .watch-server-option{min-height:52px;padding:12px 14px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:rgba(255,255,255,.045)}
+.watch-source-choices .watch-server-option:hover{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.085)}
