@@ -40,7 +40,7 @@ type DiscoveryResponse = {
 
 type CaptionTrack = { language: string; label: string; format: "vtt"; url: string };
 type HumanDubOption = { language: string; label: string; renditionName: string };
-type MyDubListConfidence = "multiple-sources" | "single-source" | "partial" | "not-listed";
+type MyDubListConfidence = "very-high" | "high" | "normal" | "low" | "partial" | "not-listed";
 type MyDubListLanguageStatus = {
   code: string;
   language: string;
@@ -1439,13 +1439,17 @@ export default function Home() {
                           const selected = Boolean(track && track.id === activeAudioTrack);
                           const embeddedProvider = watchResult?.kind === "streamly" || watchResult?.kind === "vimeo";
                           const listedDub = dubAvailability?.languages.find((candidate) => candidate.code === language.code);
-                          const listedStatus = listedDub?.confidence === "multiple-sources"
-                            ? "MyDubList: reported by multiple sources"
-                            : listedDub?.confidence === "single-source"
-                              ? "MyDubList: reported by one source"
-                              : listedDub?.confidence === "partial"
-                                ? "MyDubList: partial listing"
-                                : null;
+                          const listedStatus = listedDub?.confidence === "very-high"
+                            ? "MyDubList: very-high confidence report"
+                            : listedDub?.confidence === "high"
+                              ? "MyDubList: high confidence report"
+                              : listedDub?.confidence === "normal"
+                                ? "MyDubList: multiple-source report"
+                                : listedDub?.confidence === "low"
+                                  ? "MyDubList: single-source report"
+                                  : listedDub?.confidence === "partial"
+                                    ? "MyDubList: partial listing"
+                                    : null;
                           const status = track
                             ? "Supplier-attested human dub"
                             : declaredDub
