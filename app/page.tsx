@@ -40,6 +40,23 @@ type DiscoveryResponse = {
 
 type CaptionTrack = { language: string; label: string; format: "vtt"; url: string };
 type HumanDubOption = { language: string; label: string; renditionName: string };
+type MyDubListConfidence = "multiple-sources" | "single-source" | "partial" | "not-listed";
+type MyDubListLanguageStatus = {
+  code: string;
+  language: string;
+  confidence: MyDubListConfidence;
+  listed: boolean;
+};
+type MyDubListAvailability = {
+  source: "MyDubList";
+  sourceUrl: string;
+  datasetUrl: string;
+  attribution: string;
+  anilistId: number;
+  malIds: number[];
+  languages: MyDubListLanguageStatus[];
+  note: string;
+};
 
 type OpenFilm = {
   title: string;
@@ -311,6 +328,8 @@ export default function Home() {
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
   const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
   const [dubMenuOpen, setDubMenuOpen] = useState(false);
+  const [dubAvailability, setDubAvailability] = useState<MyDubListAvailability | null>(null);
+  const [dubAvailabilityLoading, setDubAvailabilityLoading] = useState(false);
   const [subtitleTracks, setSubtitleTracks] = useState<SubtitleTrackOption[]>([]);
   const [activeSubtitleTrack, setActiveSubtitleTrack] = useState("off");
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -487,6 +506,8 @@ export default function Home() {
     requestRef.current = null;
     setWatching(null);
     setDubMenuOpen(false);
+    setDubAvailability(null);
+    setDubAvailabilityLoading(false);
     setStreamlyServerMenuOpen(false);
     setWatchResult(null);
     setWatchLoading(false);
@@ -572,12 +593,38 @@ export default function Home() {
     setAudioTracks([]);
     setActiveAudioTrack(-1);
     setDubMenuOpen(false);
+    setDubAvailability(null);
+    setDubAvailabilityLoading(false);
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
     setStreamlyServerMenuOpen(false);
     setAuthorizedSources([]);
     setActiveAuthorizedSourceId("");
     setAuthorizedSourceMenuOpen(false);
+
+    const anilistMatch = /^anilist:(\d+)$/.exec(item.id);
+    if (anilistMatch) {
+      setDubAvailabilityLoading(true);
+      void fetch("/api/dubs?anilistId=" + encodeURIComponent(anilistMatch[1]), {
+        cache: "no-store",
+        signal: controller.signal
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Dub availability lookup failed.");
+          return await response.json() as MyDubListAvailability;
+        })
+        .then((availability) => {
+          if (!controller.signal.aborted) setDubAvailability(availability);
+        })
+        .catch((error) => {
+          if (!(error instanceof DOMException && error.name === "AbortError") && !controller.signal.aborted) {
+            setDubAvailability(null);
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setDubAvailabilityLoading(false);
+        });
+    }
 
     try {
       const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id), {
@@ -1391,17 +1438,29 @@ export default function Home() {
                             : undefined;
                           const selected = Boolean(track && track.id === activeAudioTrack);
                           const embeddedProvider = watchResult?.kind === "streamly" || watchResult?.kind === "vimeo";
+                          const listedDub = dubAvailability?.languages.find((candidate) => candidate.code === language.code);
+                          const listedStatus = listedDub?.confidence === "multiple-sources"
+                            ? "MyDubList: reported by multiple sources"
+                            : listedDub?.confidence === "single-source"
+                              ? "MyDubList: reported by one source"
+                              : listedDub?.confidence === "partial"
+                                ? "MyDubList: partial listing"
+                                : null;
                           const status = track
                             ? "Supplier-attested human dub"
                             : declaredDub
                               ? "Declared, media track missing"
                               : detectedTrack
                                 ? "Not verified as human dub"
-                                : watchLoading
-                                  ? "Checking…"
-                                  : embeddedProvider
-                                    ? "Cannot verify"
-                                    : "No verified human dub";
+                                : listedStatus
+                                  ? listedStatus + " — audio not connected"
+                                  : dubAvailabilityLoading
+                                    ? "Checking dub listings…"
+                                    : watchLoading
+                                      ? "Checking…"
+                                      : embeddedProvider
+                                        ? "Cannot verify"
+                                        : "No verified human dub";
 
                           return (
                             <button
@@ -1423,6 +1482,17 @@ export default function Home() {
                           );
                         })}
                       </div>
+                      {dubAvailability && (
+                        <p className="watch-dub-note">
+                          {dubAvailability.note}{" "}
+                          <a href={dubAvailability.sourceUrl} target="_blank" rel="noreferrer">
+                            {dubAvailability.attribution}
+                          </a>
+                        </p>
+                      )}
+                      {dubAvailabilityLoading && (
+                        <p className="watch-dub-note">Checking MyDubList's anime dub-availability database…</p>
+                      )}
                       {additionalHumanDubs.length > 0 && (
                         <>
                           <div className="watch-menu-heading">MORE HUMAN DUB LANGUAGES</div>
