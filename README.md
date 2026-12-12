@@ -64,6 +64,9 @@ Configure `ALFAMVIES_PARTNER_PROVIDER_ID`, `ALFAMVIES_PARTNER_FEED_URL`, `ALFAMV
 - **Games** needs a game publisher/distribution or cloud-gaming integration.
 - **Live TV** needs authorised channel feeds, territory rights and schedule/EPG data.
 
+
+Additional dubbing-studio partners for authorized human voice recording can include ZOO Digital, VSI Group, Iyuno and Deluxe. These services can create actual actor-recorded dubs, but they do not automatically grant streaming rights to the film or series. The title's rights holder must authorize a new dub and the resulting recording must be separately licensed to ALFAMVIES. All MANGO orders must exclude synthetic voice generation and voice cloning.
+
 ### Vidy / 1Flow review status
 
 Vidy publishes iframe routes for movies, TV and anime using TMDB/AniList identifiers. ALFAMVIES lists it as **review-required**, not enabled. The public embed documentation does not establish that its streams are rights-cleared for ALFAMVIES, that commercial third-party use is permitted, or that the service supplies live TV, sports, music or games. It must not be promoted to an active playback source until these items are verified in writing.
