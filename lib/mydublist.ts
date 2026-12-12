@@ -21,7 +21,7 @@ export const MYDUBLIST_LANGUAGES = [
 ] as const;
 
 export type MyDubListLanguageCode = (typeof MYDUBLIST_LANGUAGES)[number]["code"];
-export type MyDubListConfidence = "multiple-sources" | "single-source" | "partial" | "not-listed";
+export type MyDubListConfidence = "very-high" | "high" | "normal" | "low" | "partial" | "not-listed";
 
 export type MyDubListLanguageStatus = {
   code: MyDubListLanguageCode;
@@ -105,19 +105,30 @@ async function findMalIdsForAniListId(anilistId: number): Promise<number[]> {
 
 function statusForIds(
   malIds: number[],
-  normal: DatasetFile | null,
-  low: DatasetFile | null
+  tiers: {
+    veryHigh: DatasetFile | null;
+    high: DatasetFile | null;
+    normal: DatasetFile | null;
+    low: DatasetFile | null;
+  }
 ): MyDubListConfidence {
-  const normalDubbed = asIdSet(normal?.dubbed);
-  const lowDubbed = asIdSet(low?.dubbed);
+  const veryHighDubbed = asIdSet(tiers.veryHigh?.dubbed);
+  const highDubbed = asIdSet(tiers.high?.dubbed);
+  const normalDubbed = asIdSet(tiers.normal?.dubbed);
+  const lowDubbed = asIdSet(tiers.low?.dubbed);
   const partial = new Set([
-    ...asIdSet(normal?.partial),
-    ...asIdSet(low?.partial)
+    ...asIdSet(tiers.veryHigh?.partial),
+    ...asIdSet(tiers.high?.partial),
+    ...asIdSet(tiers.normal?.partial),
+    ...asIdSet(tiers.low?.partial)
   ]);
 
-  if (malIds.some((id) => normalDubbed.has(id))) return "multiple-sources";
-  if (malIds.some((id) => lowDubbed.has(id))) return "single-source";
+  // MyDubList explicitly excludes partial entries from all confidence tiers.
   if (malIds.some((id) => partial.has(id))) return "partial";
+  if (malIds.some((id) => veryHighDubbed.has(id))) return "very-high";
+  if (malIds.some((id) => highDubbed.has(id))) return "high";
+  if (malIds.some((id) => normalDubbed.has(id))) return "normal";
+  if (malIds.some((id) => lowDubbed.has(id))) return "low";
   return "not-listed";
 }
 
@@ -127,16 +138,25 @@ export async function getMyDubListAvailability(
   const malIds = await findMalIdsForAniListId(anilistId);
 
   const datasets = await Promise.all(MYDUBLIST_LANGUAGES.map(async (language) => {
-    const [normal, low] = await Promise.all([
+    const [veryHigh, high, normal, low] = await Promise.all([
+      readJson<DatasetFile>(`confidence/very-high/dubbed_${language.slug}.json`),
+      readJson<DatasetFile>(`confidence/high/dubbed_${language.slug}.json`),
       readJson<DatasetFile>(`confidence/normal/dubbed_${language.slug}.json`),
       readJson<DatasetFile>(`confidence/low/dubbed_${language.slug}.json`)
     ]);
 
     // Do not rely on an unexpected source file or an altered licence header.
+    const validVeryHigh = veryHigh?._license?.includes("CC BY 4.0") ? veryHigh : null;
+    const validHigh = high?._license?.includes("CC BY 4.0") ? high : null;
     const validNormal = normal?._license?.includes("CC BY 4.0") ? normal : null;
     const validLow = low?._license?.includes("CC BY 4.0") ? low : null;
     const confidence = malIds.length
-      ? statusForIds(malIds, validNormal, validLow)
+      ? statusForIds(malIds, {
+          veryHigh: validVeryHigh,
+          high: validHigh,
+          normal: validNormal,
+          low: validLow
+        })
       : "not-listed";
 
     return {
