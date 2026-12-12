@@ -1,7 +1,7 @@
 import { regionCode } from "@/lib/tmdb";
 import type { CaptionTrack, EntertainmentCategory, HumanDubTrack, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
 
-type PartnerId = "sofast" | "fast-channels-tv";
+type PartnerId = "sofast" | "fast-channels-tv" | "vubiquity";
 type PartnerEntry = {
   id: string;
   category: EntertainmentCategory;
@@ -17,7 +17,7 @@ type PartnerEntry = {
   rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
 };
 type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
-const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv"]);
+const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity"]);
 const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports"]);
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
@@ -196,7 +196,7 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
       }));
   },
   async resolve(id): Promise<ResolvedPlayback | null> {
-    const match = /^partner:(sofast|fast-channels-tv):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
+    const match = /^partner:(sofast|fast-channels-tv|vubiquity):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
     if (!match || !partnerFeedConfigured() || match[1] !== partnerFeedProviderId()) return null;
     const entry = (await loadFeed()).find((candidate) => candidate.id === match[2]);
     if (!entry) return null;
