@@ -244,7 +244,7 @@ try {
     pageSource.includes('label: "Russian"') &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
-    pageSource.includes('"Verified human dub"') &&
+    pageSource.includes('"Supplier-attested human dub"') &&
     pageSource.includes('"No verified human dub"') &&
     pageSource.includes('"Not verified as human dub"') &&
     pageSource.includes('"Cannot verify"') &&
