@@ -33,6 +33,18 @@ export type CaptionTrack = {
   url: string;
 };
 
+/**
+ * A supplier-attested, rights-cleared human-recorded dub.
+ * renditionName must identify the corresponding audio track in the media.
+ */
+export type HumanDubTrack = {
+  language: string;
+  label: string;
+  renditionName: string;
+  recordingType: "human-recorded";
+  rightsReference: string;
+};
+
 export type ResolvedPlayback = {
   providerId: string;
   itemId: string;
@@ -49,6 +61,7 @@ export type ResolvedPlayback = {
   licenseUrl?: string;
   attribution?: string;
   captions?: CaptionTrack[];
+  humanDubs?: HumanDubTrack[];
 };
 
 export interface StreamingProviderAdapter {
