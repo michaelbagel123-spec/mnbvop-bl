@@ -34,6 +34,24 @@ The optional `partner-feed` adapter is ready for a supplier-provided JSON feed a
 
 The feed must use schema version `1` and identify its supplier as `sofast` or `fast-channels-tv`. Each item supplies an ID, category, media type, title, playback URL and MIME type, a supplier reference URL, and rights evidence (an entitlement reference, territories, `operatorApproved: true`, and optional start/end dates). The operator must set `operatorApproved` only after independently reviewing the underlying agreement and title/event entitlement. Items without current rights for `STREAMING_REGION` are filtered out. Feed, media, poster and reference URLs must use HTTPS and an exact host listed in `ALFAMVIES_PARTNER_ALLOWED_HOSTS`. The feed requires a server-side bearer token. HLS delivery also requires supplier CORS permission for manifests and media segments. Encrypted HLS/DRM licence-server flows, DASH and arbitrary iframe embeds are intentionally not enabled by this generic adapter.
 
+For MANGO, a feed may additionally include a `humanDubs` array. Every entry must identify `language`, a viewer-facing `label`, the exact `renditionName` exposed by the media audio track, `recordingType: "human-recorded"`, and a per-dub `rightsReference`. The HLS master playlist must contain the corresponding alternate-audio rendition (or a compatible media file must expose that native audio track). ALFAMVIES only enables a language when both the supplier attestation and the exact track are present. An ordinary detected audio track is not automatically treated as a dub. AI-generated tracks are not accepted by this MANGO contract. Supplier attestations and rights references must be checked against the signed agreement and title/territory avails; the field is not independent proof by itself.
+
+Example feed fragment (illustrative only; the rendition name must match the actual HLS/native track):
+
+```json
+{
+  "humanDubs": [
+    {
+      "language": "en",
+      "label": "English — studio dub",
+      "renditionName": "English",
+      "recordingType": "human-recorded",
+      "rightsReference": "contract-avails-reference"
+    }
+  ]
+}
+```
+
 Configure `ALFAMVIES_PARTNER_PROVIDER_ID`, `ALFAMVIES_PARTNER_FEED_URL`, `ALFAMVIES_PARTNER_FEED_TOKEN` and `ALFAMVIES_PARTNER_ALLOWED_HOSTS` only after a supplier provides them. The adapter also requires `ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED=true`, which the operator must set only after reviewing the contract and item/event entitlement schedule. Each feed entry must also include `rights.operatorApproved: true`. A populated environment is labelled **feed set — verify**, not fully integrated. Returned titles still need rights review and an actual in-player test before public launch. No supplier credential or agreement is included in this repository.
 
 ### Supplier integrations prepared, but not connected
@@ -50,7 +68,7 @@ Vidy publishes iframe routes for movies, TV and anime using TMDB/AniList identif
 
 ## Viewer features
 
-- **Audio languages:** the in-player DUB selector reads real HLS or browser-native audio tracks and remembers the selected language in the visitor's browser. It cannot add languages that the source does not provide.
+- **MANGO human dubbing:** the DUB selector only enables supplier-attested, rights-cleared human-recorded dubs when the exact language and rendition are present in the HLS/native media. Detected but unverified audio tracks are not offered as real dubs. MANGO does not generate AI replacement voices.
 - **Subtitles:** the player exposes subtitle tracks declared by an HLS manifest and WebVTT (.vtt) tracks supplied in an authorised partner-feed entry. Subtitle URLs must use HTTPS and a host explicitly listed in ALFAMVIES_PARTNER_ALLOWED_HOSTS. SRT/TTML subtitle files must be converted to WebVTT before they are supplied through this feed.
 - **Continue Watching:** playback position is saved in browser local storage and shown in a dedicated homepage shelf. It resumes on the same browser profile; it is not account-based or cross-device synchronised.
 - **Anime discovery:** AniList powers anime search and trending discovery, with a separate current-season shelf limited to anime AniList marks as currently releasing. AniList is metadata only and does not supply playable video.
