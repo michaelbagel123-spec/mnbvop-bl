@@ -11,7 +11,7 @@ A language is selectable only when all three are true:
 
 ## Anime dub-availability index integrated into MANGO
 
-ALFAMVIES now reads the public **MyDubList** dataset for anime using AniList-to-MyAnimeList ID mappings. The dataset is published under CC BY 4.0 and includes English, Spanish, German, French, Italian, Russian and additional language coverage. It reports availability, not audio files. Its normal confidence tier represents at least two automatic source reports (or manual curation); low represents at least one source report (or manual curation).
+ALFAMVIES now reads the public **MyDubList** dataset for anime using AniList-to-MyAnimeList ID mappings. The dataset is published under CC BY 4.0 and includes English, Spanish, German, French, Italian, Russian and additional language coverage. It reports availability, not audio files. Its confidence tiers are low (at least one automatic source or manual curation), normal (at least two), high (at least three), and very-high (at least four). Manually curated entries appear in every tier regardless of automatic source count. Partial entries are excluded from every confidence tier and shown separately.
 
 The player displays this as a discovery hint only. It does not enable a DUB button, create an audio URL, or claim that a human recording has been obtained. The MANGO player still requires an actual matching audio rendition and a supplier's human-recording and rights attestation.
 
