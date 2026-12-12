@@ -168,11 +168,15 @@ try {
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
     "Homepage must render the Up next rail and featured carousel controls");
   assert.ok(myDubListSource.includes("mappings_anilist.jsonl") &&
+    myDubListSource.includes("confidence/very-high/dubbed_") &&
+    myDubListSource.includes("confidence/high/dubbed_") &&
     myDubListSource.includes("confidence/normal/dubbed_") &&
+    myDubListSource.includes("confidence/low/dubbed_") &&
     myDubListSource.includes("CC BY 4.0") &&
     dubApiSource.includes("getMyDubListAvailability"),
     "MANGO must read licensed MyDubList availability metadata through its AniList-to-MAL mapping");
-  assert.ok(pageSource.includes("MyDubList: reported by multiple sources") &&
+  assert.ok(pageSource.includes("MyDubList: very-high confidence report") &&
+    pageSource.includes("MyDubList: high confidence report") &&
     pageSource.includes("audio not connected") &&
     pageSource.includes("dubAvailability.note") &&
     pageSource.includes("dubAvailability.attribution"),
