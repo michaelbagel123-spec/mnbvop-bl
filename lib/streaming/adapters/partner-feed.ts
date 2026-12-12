@@ -1,7 +1,7 @@
 import { regionCode } from "@/lib/tmdb";
-import type { CaptionTrack, EntertainmentCategory, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
+import type { CaptionTrack, EntertainmentCategory, HumanDubTrack, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
 
-type PartnerId = "sofast" | "fast-channels-tv";
+type PartnerId = "sofast" | "fast-channels-tv" | "vubiquity";
 type PartnerEntry = {
   id: string;
   category: EntertainmentCategory;
@@ -13,10 +13,11 @@ type PartnerEntry = {
   playback: { delivery: "file" | "hls"; url: string; mimeType: string };
   referenceUrl: string;
   captions?: CaptionTrack[];
+  humanDubs?: HumanDubTrack[];
   rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
 };
 type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
-const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv"]);
+const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity"]);
 const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports"]);
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
@@ -95,6 +96,30 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
         !label || caption.format !== "vtt" || !captionUrl) return null;
     captions.push({ language, label, format: "vtt", url: captionUrl });
   }
+
+  if (raw.humanDubs !== undefined && !Array.isArray(raw.humanDubs)) return null;
+  const rawHumanDubs = Array.isArray(raw.humanDubs) ? raw.humanDubs : [];
+  if (rawHumanDubs.length > 32) return null;
+  const humanDubs: HumanDubTrack[] = [];
+  const humanDubKeys = new Set<string>();
+  for (const value of rawHumanDubs) {
+    if (!value || typeof value !== "object") return null;
+    const dub = value as Record<string, unknown>;
+    const language = typeof dub.language === "string" ? dub.language.trim() : "";
+    const label = typeof dub.label === "string" ? dub.label.trim() : "";
+    const renditionName = typeof dub.renditionName === "string" ? dub.renditionName.trim() : "";
+    const rightsReference = typeof dub.rightsReference === "string" ? dub.rightsReference.trim() : "";
+    if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language) ||
+        !label || label.length > 80 ||
+        !renditionName || renditionName.length > 120 ||
+        dub.recordingType !== "human-recorded" ||
+        !rightsReference || rightsReference.length > 200) return null;
+    const key = language.toLowerCase();
+    if (humanDubKeys.has(key)) return null;
+    humanDubKeys.add(key);
+    humanDubs.push({ language, label, renditionName, recordingType: "human-recorded", rightsReference });
+  }
+
   if ((category === "live-tv" || category === "sports") && (mediaType !== "live" || delivery !== "hls")) return null;
   if (category !== "live-tv" && category !== "sports" && mediaType === "live") return null;
   return {
@@ -106,6 +131,7 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     playback: { delivery, url, mimeType },
     referenceUrl,
     captions: captions.length ? captions : undefined,
+    humanDubs: humanDubs.length ? humanDubs : undefined,
     rights: {
       reference: rights.reference.trim(), territories, operatorApproved: true,
       validFrom: typeof rights.validFrom === "string" ? rights.validFrom : undefined,
@@ -170,7 +196,7 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
       }));
   },
   async resolve(id): Promise<ResolvedPlayback | null> {
-    const match = /^partner:(sofast|fast-channels-tv):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
+    const match = /^partner:(sofast|fast-channels-tv|vubiquity):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
     if (!match || !partnerFeedConfigured() || match[1] !== partnerFeedProviderId()) return null;
     const entry = (await loadFeed()).find((candidate) => candidate.id === match[2]);
     if (!entry) return null;
@@ -179,7 +205,8 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
       mimeType: entry.playback.mimeType, title: entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
       rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
       licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution,
-      captions: entry.captions
+      captions: entry.captions,
+      humanDubs: entry.humanDubs
     };
   }
 };

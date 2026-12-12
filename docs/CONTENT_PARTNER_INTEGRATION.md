@@ -68,6 +68,14 @@ type AudioTrack = {
   channels?: string;
 };
 
+type HumanDubTrack = {
+  language: string;           // BCP-47, e.g. "en"
+  label: string;              // Viewer-facing language/studio label
+  renditionName: string;      // Exact HLS NAME or native audio-track label
+  recordingType: "human-recorded";
+  rightsReference: string;    // Per-language title/territory dub-rights evidence
+};
+
 type VideoRendition = {
   width: number;
   height: number;
@@ -91,6 +99,7 @@ type NormalizedTitle = {
   territories: TerritoryRights[];
   captions: CaptionTrack[];
   audioTracks: AudioTrack[];
+  humanDubs?: HumanDubTrack[];
   renditions: VideoRendition[];
   assetState: "metadata_only" | "ingesting" | "ready" | "failed";
 };
@@ -125,11 +134,20 @@ type LicensedPlayback = {
   };
   captions: CaptionTrack[];
   audioTracks: AudioTrack[];
+  humanDubs: HumanDubTrack[];
   renditions: VideoRendition[];
 };
 ```
 
 Never expose supplier API keys, permanent signing secrets, or DRM credentials in client-side JavaScript. Signed stream URLs should be scoped, short-lived, and checked by the server.
+
+## MANGO human-dub requirements
+
+MANGO is for real, human-performed dubs only; it is not an AI voice-generation pipeline. A supplier may declare a dub only when it is a genuine human-recorded performance and ALFAMVIES has explicit title-, language-, territory- and window-level rights to play that recording. Each language entry must carry a BCP-47 language code, a viewer label, the exact audio rendition name in the media, `recordingType: "human-recorded"`, and its own rights evidence reference.
+
+For HLS, the supplied master playlist must include the matching alternate-audio rendition and the `renditionName` must match its HLS `NAME` value. For a compatible MP4/WebM source, the named track must be exposed through the browser's native audio-track list. A declared dub without a matching, playable media track remains unavailable. An audio track detected in a stream without the human-recording and rights attestation is never labelled or selectable as a MANGO dub.
+
+Do not pass AI-generated dubbing, voice-cloned replacement speech, subtitles, commentary, or an unverified track as a genuine dub. MANGO cannot manufacture a recording or rights; the supplier must deliver the actual audio rendition.
 
 ## Two permitted delivery modes
 
