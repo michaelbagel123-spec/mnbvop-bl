@@ -31,7 +31,7 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 
 ### MANGO dub-availability discovery
 
-The GET /api/dubs?anilistId=<id> endpoint reads MyDubList's public CC BY 4.0 dataset. It first maps the AniList ID to its MyAnimeList ID, then checks the dataset's language lists. A result reported by the normal confidence tier means at least two automatic sources (or a manual curation) report the dub; the low tier means at least one source (or manual curation) reports it. Partial entries are identified separately.
+The GET /api/dubs?anilistId=<id> endpoint reads MyDubList's public CC BY 4.0 dataset. It first maps the AniList ID to its MyAnimeList ID, then checks the dataset's language lists. MyDubList confidence tiers mean: low (at least one automatic source or manual curation), normal (at least two), high (at least three), and very-high (at least four). Manually curated entries appear in every tier regardless of automatic source count. Partial entries are kept separate and are not complete dub reports.
 
 This is **availability metadata only**. It does not deliver or host the audio, identify a downloadable source, establish that a track is human-recorded, or grant ALFAMVIES playback rights. The DUB menu displays the report as a discovery hint, but keeps the language disabled unless an actual matching audio rendition is present and the existing MANGO supplier attestation confirms a human recording and the relevant rights. The UI includes the required dataset attribution: “Dub data © MyDubList — https://mydublist.com — CC BY 4.0”.
 
