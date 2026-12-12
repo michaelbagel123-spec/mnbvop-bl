@@ -252,8 +252,10 @@ try {
     watchSource.includes("humanDubs") &&
     partnerAdapter.includes('dub.recordingType !== "human-recorded"') &&
     partnerAdapter.includes("rightsReference") &&
-    partnerAdapter.includes("renditionName"),
-    "MANGO must only enable supplier-attested human-recorded dubs matching an actual, declared audio rendition");
+    partnerAdapter.includes("renditionName") &&
+    partnerAdapter.includes('"vubiquity"') &&
+    partnerAdapter.includes("fast-channels-tv|vubiquity"),
+    "MANGO must only enable supplier-attested human-recorded dubs from supported partner feeds when the exact audio rendition is present");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
