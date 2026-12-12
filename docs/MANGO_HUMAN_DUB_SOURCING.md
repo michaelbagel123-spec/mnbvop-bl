@@ -36,6 +36,38 @@ These are creator communities and fan-dub projects worth approaching for permiss
 
 For every creator lead, request a title/episode list, original recording files, a human-performer declaration, proof of rights-holder authorization for derivative dubbing, and a written licence allowing ALFAMVIES to distribute the resulting audio. A fan-created track may still infringe the underlying film/anime rights; the fact that it is free, non-profit or publicly posted does not give ALFAMVIES permission to reuse it.
 
+## More creator-side human-dub leads found
+
+These leads have public evidence of actual human voice work or a dubbing production workflow. They are not automatically ALFAMVIES audio suppliers. Each must confirm that it owns or can license the recording, that it can provide the separate master, and that the underlying title rights holder authorized the fan dub or commissioned dub.
+
+### Russian
+- **AniLibria Studio** — a Russian recording studio that explicitly advertises dubbing for films, cartoons, series and video games; its site lists a voice talent roster and recording/directing services. It gives a public studio contact, **anilibria@tripleastudio.online**. This is a strong human-production lead, not proof that its fan-anime catalogue can be relicensed to ALFAMVIES. https://anilibria.studio/
+- **SameBand** — its official anime catalogue lists dozens of recent Russian-dubbed anime series and films, with specific 2025–2026 releases. A third-party Telegram directory lists **reklama@sameband.studio** for cooperation inquiries. Ask whether tracks are human-recorded, which titles they control, and whether they can license separate audio masters and underlying streaming rights. https://sameband.studio/anime/
+- **VGA Stream dubbing directory** — lists 21 Russian-language dubbing groups, including CozySound (54 listed episodes), BebraDub (41), AniLibria (68), HarukaDub, AniDub, TapTapDub and others. This is a discovery index, not a verified legal audio host. https://vga-stream.ru/dubs/
+- **Voice Acting Team** — Russian fan-dub studio with a site describing dubbing for anime, series, films and cartoons, plus a member/voice-actor roster and a project proposal workflow. Contact through its [official Telegram link](https://voiceactingteam-dub.ru/). A public site says it accepts new actors and project suggestions. https://voiceactingteam-dub.ru/
+
+### Italian
+- **Doppiaggio Blue Amatoriale** — Italian amateur dubbing site explicitly covering anime, TV series and films, and inviting voice performers to take part. The creator publishes an Instagram contact, **@gavrielbattiatodub**. Its page describes non-professional dubbing practice, not a commercial distribution catalogue. https://doppiaggioblueamatoriale.yolasite.com/
+- **ReikaSole** — long-running Italian fandub creator with anime/film voice-performance examples and collaboration videos. Its published description frames the work as personal practice/entertainment; treat it as a creator outreach lead, not an audio library. https://www.youtube.com/@reikasole
+
+### German
+- **HaruHaruDubs / HHD German Dubs** — a current German fan-dubbing community for anime and Japanese games. Its YouTube channel lists 111 videos and recent uploads, including multi-episode *Diabolik Lovers* German dubs; individual productions are labelled non-commercial fan projects. Contact the creators through their [YouTube channel](https://www.youtube.com/@hhdgermandubs) or [Discord](https://discord.gg/3f9zzrqMVX).
+- **Over9000!Studio** — German hobby voice actors producing German dubs for fan-animation projects; its public channel also has a German fan-dub trailer for *Yu-Gi-Oh! GX* season 4. It expressly says this is a non-commercial, unofficial fan project. https://www.youtube.com/@Over9000StudioDE
+- **AmatoryStudio** — historic German anime fan-dub channel with a catalogue of short human-voiced fan-dub clips from 2010–2013. The activity is old, so it is a low-priority archive/contact lead rather than an active supplier. https://www.youtube.com/@AmatoryStudio
+
+### French
+- **La guilde doubleuse [Fandub Fr]** — French fan-dubbing group with playlists spanning *Demon Slayer*, *My Hero Academia*, *Pokémon*, *Neon Genesis Evangelion*, *Pandora Hearts* and other franchises. The creator now describes dubbing as a hobby and says activity has slowed, so ask about the status of existing recordings and whether any rights-holder-approved collaboration is possible. https://www.youtube.com/@GuildeDoubleuse
+- **RythmoClip** — a browser-based French fandub production/collaboration tool: performers can take roles, record against a timed rythmo band, collaborate with friends and export a dubbed scene/video. It is a production tool, not a finished dubbed-audio catalogue. https://www.rythmoclip.com/dub-anime
+
+### Spanish
+- **DUBVERSE — Fandoblaje** — directory of Spanish-language independent fandub teams and projects. Its studio page lists groups including Atsa Studios, Comunidad Doblaje Latino Internacional, Doblalovers Fandubs, Essential Fandubs, Resonancia Fandub, S. KOGARASHI TV, Shonen Project and others. This is a useful creator/contact map; its entries themselves state that many projects are unofficial or non-profit. https://dubversefandub.vercel.app/estudios
+- **Yashua Dub Studios** — a Latin American Spanish fan-dub channel with 37,000+ subscribers and 330 videos at the time of discovery. Public listings show episode-length material for titles such as *Chuunibyou*, *Nijiiro Days*, *Sora No Otoshimono* and *Okusama ga Seitokaichou*. These are human fan performances, not cleared audio masters. https://www.youtube.com/@YashuaDubStudios7
+- **Anime Films LA** — voice-actor group producing Spanish anime-related fan dubs, trailers, openings and promos. A potential actor/production contact, not a full-episode library. https://www.youtube.com/@AnimeFilmsLA
+
+### Cross-language actor recruitment
+- **Casting Call Club** — the fan-dub listing page showed more than 1,300 open roles at the time of discovery, including German/English fandubs and several anime projects. Useful for commissioning new voice performances, but many projects are volunteer/unpaid and commercial rights need to be negotiated directly. https://www.castingcall.club/jobs/fandub
+- **Voice Acting Club** — international voice-acting community that can help identify actors, directors and collaborators across target languages. It is a recruitment community, not a dub catalogue. https://voiceactingclub.com/
+
 ## Best supplier route found
 
 ### 1. Vubiquity — lead candidate for studio and independent film/TV
