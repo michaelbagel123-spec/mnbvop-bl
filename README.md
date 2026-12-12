@@ -74,7 +74,7 @@ Configure `ALFAMVIES_PARTNER_PROVIDER_ID`, `ALFAMVIES_PARTNER_FEED_URL`, `ALFAMV
 - **Live TV** needs authorised channel feeds, territory rights and schedule/EPG data.
 
 
-Additional dubbing-studio partners for authorized human voice recording can include ZOO Digital, VSI Group, Iyuno and Deluxe. These services can create actual actor-recorded dubs, but they do not automatically grant streaming rights to the film or series. The title's rights holder must authorize a new dub and the resulting recording must be separately licensed to ALFAMVIES. All MANGO orders must exclude synthetic voice generation and voice cloning.
+Additional dubbing-studio partners for authorized human voice recording can include ZOO Digital, VSI Group, Iyuno, Deluxe and **AniLibria Studio** (Russian studio with a public voice roster and dubbing services). Community discovery leads include **SameBand** and the VGA Stream directory (Russian), **Doppiaggio Blue Amatoriale** (Italian), **HaruHaruDubs** and **Over9000!Studio** (German), **La guilde doubleuse** and RythmoClip (French), and **DUBVERSE / Fandoblaje** and **Yashua Dub Studios** (Spanish). These are creator/studio contacts or indexes, not rights-cleared libraries; do not mirror public videos or extract audio without written permission from the recording owner and authorization from the underlying content rights holder. These services can create actual actor-recorded dubs, but they do not automatically grant streaming rights to the film or series. The title's rights holder must authorize a new dub and the resulting recording must be separately licensed to ALFAMVIES. All MANGO orders must exclude synthetic voice generation and voice cloning.
 
 ### Vidy / 1Flow review status
 
