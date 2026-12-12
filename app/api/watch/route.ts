@@ -53,7 +53,8 @@ export async function GET(request: NextRequest) {
       licenseName: playback.licenseName || "Partner entitlement",
       licenseUrl: playback.licenseUrl || "",
       attribution: playback.attribution,
-      captions: playback.captions || []
+      captions: playback.captions || [],
+      humanDubs: (playback.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
     };
     return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url }, {
       headers: { "Cache-Control": "no-store" }
@@ -71,7 +72,8 @@ export async function GET(request: NextRequest) {
         licenseName: playback.licenseName || "Declared open licence",
         licenseUrl: playback.licenseUrl || "",
         attribution: playback.attribution,
-        captions: playback.captions || []
+        captions: playback.captions || [],
+      humanDubs: (playback.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
       }
     }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -262,7 +264,8 @@ export async function GET(request: NextRequest) {
           licenseName: resolved.licenseName || "Declared open licence",
           licenseUrl: resolved.licenseUrl || "",
           attribution: resolved.attribution,
-          captions: resolved.captions || []
+          captions: resolved.captions || [],
+          humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
         }
       }, { headers: { "Cache-Control": "no-store" } });
     }
@@ -276,7 +279,8 @@ export async function GET(request: NextRequest) {
         licenseName: resolved.licenseName || "Partner entitlement",
         licenseUrl: resolved.licenseUrl || "",
         attribution: resolved.attribution,
-        captions: resolved.captions || []
+        captions: resolved.captions || [],
+          humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
       };
       return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url }, {
         headers: { "Cache-Control": "no-store" }
