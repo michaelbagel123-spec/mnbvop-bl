@@ -1392,7 +1392,7 @@ export default function Home() {
                           const selected = Boolean(track && track.id === activeAudioTrack);
                           const embeddedProvider = watchResult?.kind === "streamly" || watchResult?.kind === "vimeo";
                           const status = track
-                            ? "Verified human dub"
+                            ? "Supplier-attested human dub"
                             : declaredDub
                               ? "Declared, media track missing"
                               : detectedTrack
@@ -1444,7 +1444,7 @@ export default function Home() {
                                   {selected && <i>SELECTED</i>}
                                 </span>
                                 <small className={track ? "watch-dub-status is-available" : "watch-dub-status"}>
-                                  {track ? "Verified human dub" : "Declared, media track missing"}
+                                  {track ? "Supplier-attested human dub" : "Declared, media track missing"}
                                 </small>
                               </button>
                             );
