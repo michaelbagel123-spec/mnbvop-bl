@@ -243,11 +243,17 @@ try {
     pageSource.includes('label: "Spanish"') &&
     pageSource.includes('label: "Russian"') &&
     pageSource.includes("matchesDubLanguage") &&
-    pageSource.includes('"Track available"') &&
-    pageSource.includes('"Not available"') &&
+    pageSource.includes("matchesHumanDubRendition") &&
+    pageSource.includes('"Verified human dub"') &&
+    pageSource.includes('"No verified human dub"') &&
+    pageSource.includes('"Not verified as human dub"') &&
     pageSource.includes('"Cannot verify"') &&
-    pageSource.includes("disabled={!track}"),
-    "The DUB menu must list languages with availability derived from actual exposed tracks and prevent selecting missing tracks");
+    pageSource.includes("disabled={!track}") &&
+    watchSource.includes("humanDubs") &&
+    partnerAdapter.includes('dub.recordingType !== "human-recorded"') &&
+    partnerAdapter.includes("rightsReference") &&
+    partnerAdapter.includes("renditionName"),
+    "MANGO must only enable supplier-attested human-recorded dubs matching an actual, declared audio rendition");
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
