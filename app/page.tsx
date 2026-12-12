@@ -824,7 +824,8 @@ export default function Home() {
         const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
-            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage) &&
+            (result.film.humanDubs || []).some((dub) => matchesHumanDubRendition(track, dub))
           );
           if (preferredTrack) {
             for (let index = 0; index < nativeTracks.length; index += 1) {
@@ -964,8 +965,9 @@ export default function Home() {
 
         const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
-          const preferredTrack = availableTracks.find((track) =>
-            matchesPreferredLanguage([track.lang, track.name], preferredLanguage)
+          const preferredTrack = options.find((track) =>
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage) &&
+            (result.film.humanDubs || []).some((dub) => matchesHumanDubRendition(track, dub))
           );
           if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
             hls.audioTrack = preferredTrack.id;
