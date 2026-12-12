@@ -9,6 +9,33 @@ A language is selectable only when all three are true:
 2. The supplier confirms it was recorded by human voice performers, not AI/synthetic voices.
 3. The contract and title/episode avails grant ALFAMVIES playback rights for the relevant language, territory, business model and window.
 
+## Anime dub-availability index integrated into MANGO
+
+ALFAMVIES now reads the public **MyDubList** dataset for anime using AniList-to-MyAnimeList ID mappings. The dataset is published under CC BY 4.0 and includes English, Spanish, German, French, Italian, Russian and additional language coverage. It reports availability, not audio files. Its normal confidence tier represents at least two automatic source reports (or manual curation); low represents at least one source report (or manual curation).
+
+The player displays this as a discovery hint only. It does not enable a DUB button, create an audio URL, or claim that a human recording has been obtained. The MANGO player still requires an actual matching audio rendition and a supplier's human-recording and rights attestation.
+
+Required UI credit: “Dub data © MyDubList — https://mydublist.com — CC BY 4.0”.
+
+Official project and dataset:
+- https://github.com/Joelis57/MyDubList
+- https://mydublist.com
+
+## Additional human-dub discovery leads
+
+These are creator communities and fan-dub projects worth approaching for permission or a collaboration. They are **not** licensed audio libraries for ALFAMVIES by default:
+
+- **ProFAnime** — a fan-made anime audio platform with actual community-recorded tracks. Its current Spanish page lists a fan-made audio dub for *Umamusume: Pretty Derby* episode 2; current Russian, German and Italian pages say no fan dub has been uploaded. The service's terms restrict copying and redistribution, so request written permission and a distribution agreement before any integration. https://profanime.com/dubs
+- **HaruHaruDubs / HHD German Dubs** — German fan-dubbing team with a YouTube catalogue and a published *Diabolik Lovers* episode in German; the channel labels the work as a non-commercial fan project. Contact the creators; do not copy the videos or extract audio. https://www.youtube.com/@hhdgermandubs
+- **La guilde doubleuse (Fandub Fr)** — French dubbing community with playlists of anime/game fan-dub projects, including Demon Slayer, My Hero Academia, Pokémon and Evangelion. Its channel describes the work as a hobby; ask the creators about current activity and permissions. https://www.youtube.com/@GuildeDoubleuse
+- **DUBVERSE — Fandoblaje** — Spanish-language directory of fan-dub studios and projects, including independent collectives and anime titles. Its listing pages are discovery, not proof of audio rights or downloadable masters. https://dubversefandub.vercel.app/
+- **Anime Films LA** — self-described team of professional voice actors producing Latin American Spanish anime-related dubs, including trailers, openings and promos. This is a potential Spanish production/community contact, not a full-series library. https://www.youtube.com/@AnimeFilmsLA
+- **FumoDub** — listed by a fan-dub wiki as a Russian anime voice-over collective. Its stated domain redirected to an unrelated site when checked, so this lead needs identity verification before contact. https://fandub.wiki/index.php?title=FumoDub
+- **Casting Call Club** — active fan-dub audition marketplace; it lists ongoing German and English community projects and roles across multiple languages. Useful to recruit actors for new recordings; many roles are unpaid and any paid or commercial usage must be negotiated separately. https://www.castingcall.club/jobs/fandub
+- **Sync Hub DE** — active German fan-dubbing volunteer project listing on Casting Call Club; it says it sometimes works directly with creators and is seeking speakers, translators and singers. It is a volunteer production community, not a catalogue. https://www.castingcall.club/projects/german-fandubs-sync-hub-de
+
+For every creator lead, request a title/episode list, original recording files, a human-performer declaration, proof of rights-holder authorization for derivative dubbing, and a written licence allowing ALFAMVIES to distribute the resulting audio. A fan-created track may still infringe the underlying film/anime rights; the fact that it is free, non-profit or publicly posted does not give ALFAMVIES permission to reuse it.
+
 ## Best supplier route found
 
 ### 1. Vubiquity — lead candidate for studio and independent film/TV
