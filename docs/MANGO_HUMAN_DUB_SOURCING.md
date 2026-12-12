@@ -76,6 +76,17 @@ Official routes:
 - TMDB, AniList, JustWatch and watch-provider metadata do not supply media assets or grant playback rights.
 - Third-party embedded stream servers cannot be treated as a dub source because ALFAMVIES cannot inspect their cross-origin player audio and has no title-level distribution agreement.
 
+### 5. Professional human dubbing studios — fill language gaps
+
+These companies are not automatically content licensors. Use them as commissioned dubbing vendors only after the film/series owner authorizes localization and the relevant territory rights:
+
+- **ZOO Digital** — explicitly describes authentic dubbing with actors and directors, its own studios and more than 230 partner studios/vendors. It describes voice casting, auditions, script adaptation, recording, mix QC, and packaged delivery. Official routes: https://www.zoodigital.com/services/dubbing/ and https://www.zoodigital.com/dubbing-inquiries/; public business email: info@zoodigital.com.
+- **VSI Group** — says its dubbing process uses translators, dialogue authors, directors, dubbing actors and audio engineers, with studios across 25 countries. It covers live-action, animation, feature films, broadcast series and documentaries. Official route: https://www.vsi.tv/services/dubbing.
+- **Iyuno** — offers full-service dubbing from casting through final mix, performed by actors and creative teams in owned studios. Its public page says technology/AI tools support workflows while performances remain human-led. The agreement must separately prohibit synthetic voice generation and voice cloning for MANGO. Official route: https://iyuno.com/services/dubbing.
+- **Deluxe** — offers voice casting, star talent, translation/adaptation, lip-sync dubbing, mixing and remote recording, and advertises support for 120+ languages. Official route: https://www.bydeluxe.com/localization/.
+
+**Important:** These are production vendors, not a legal shortcut to a film library. They need the source video, dialogue/script materials, isolated music-and-effects audio where available, rights-holder approval, and a paid project order. A new dub made by professional actors is a genuine human dub, but it is not the original official theatrical/TV dub unless that studio or rights holder confirms it is the official version. MANGO must label the provenance accurately.
+
 ## Required answers from every supplier before onboarding
 
 1. Can you provide the original licensed video master and every existing human-recorded dubbed audio track for the exact title, season and episode?
