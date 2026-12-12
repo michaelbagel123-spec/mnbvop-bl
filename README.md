@@ -27,6 +27,15 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 - **Wikimedia Commons** — keyless discovery and direct MP4/WebM playback for files whose Commons metadata declares CC BY 3.0/4.0, CC BY-SA 3.0/4.0 or CC0 and supplies creator attribution. ALFAMVIES excludes items with YouTube or Internet Archive credit/source evidence. A Commons metadata declaration is not an independent legal opinion; review individual licences before commercial use.
 - **Vimeo OTT** — optional adapter for an operator-owned or explicitly authorised public catalogue. It requires the server-side `VIMEO_OTT_API_KEY`; it does not search arbitrary Vimeo accounts.
 - **TMDB and Cinemeta** — metadata and discovery only. They do not provide video files or grant playback rights.
+- **MyDubList** — read-only anime dub-availability metadata from a CC BY 4.0 dataset. ALFAMVIES maps AniList IDs to MyAnimeList IDs and checks the English, Spanish, German, French, Italian and Russian listings. It does not provide audio files or playback links.
+
+### MANGO dub-availability discovery
+
+The GET /api/dubs?anilistId=<id> endpoint reads MyDubList's public CC BY 4.0 dataset. It first maps the AniList ID to its MyAnimeList ID, then checks the dataset's language lists. A result reported by the normal confidence tier means at least two automatic sources (or a manual curation) report the dub; the low tier means at least one source (or manual curation) reports it. Partial entries are identified separately.
+
+This is **availability metadata only**. It does not deliver or host the audio, identify a downloadable source, establish that a track is human-recorded, or grant ALFAMVIES playback rights. The DUB menu displays the report as a discovery hint, but keeps the language disabled unless an actual matching audio rendition is present and the existing MANGO supplier attestation confirms a human recording and the relevant rights. The UI includes the required dataset attribution: “Dub data © MyDubList — https://mydublist.com — CC BY 4.0”.
+
+The current mapping and language data are fetched from the public MyDubList GitHub dataset and cached for six hours. If MyDubList is unavailable, the player continues to work and the metadata hint is omitted.
 
 ### Authorised commercial partner-feed adapter
 
@@ -77,6 +86,7 @@ Vidy publishes iframe routes for movies, TV and anime using TMDB/AniList identif
 - **Subtitles:** the player exposes subtitle tracks declared by an HLS manifest and WebVTT (.vtt) tracks supplied in an authorised partner-feed entry. Subtitle URLs must use HTTPS and a host explicitly listed in ALFAMVIES_PARTNER_ALLOWED_HOSTS. SRT/TTML subtitle files must be converted to WebVTT before they are supplied through this feed.
 - **Continue Watching:** playback position is saved in browser local storage and shown in a dedicated homepage shelf. It resumes on the same browser profile; it is not account-based or cross-device synchronised.
 - **Anime discovery:** AniList powers anime search and trending discovery, with a separate current-season shelf limited to anime AniList marks as currently releasing. AniList is metadata only and does not supply playable video.
+- **Anime dub discovery:** MANGO shows MyDubList availability reports for six target languages. These reports are never presented as playable audio or proof of human recording; the actual media track and supplier verification are still required.
 - **Source selection and status:** when more than one configured playback adapter resolves an exact title match, the player offers a source picker and lets the viewer switch between those configured sources. Third-party iframe checks can only report whether a host answered a network request; they cannot verify the selected title, playback, stream quality, audio/subtitle availability or distribution rights. Such legacy external embeds remain explicitly unverified and are not treated as authorised partner feeds.
 
 ## Playback truthfulness
