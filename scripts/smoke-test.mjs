@@ -156,12 +156,27 @@ try {
   const invalidWatch = await request("/api/watch?id=not-a-title");
   assert.equal(invalidWatch.status, 400, "Malformed title IDs must be rejected");
 
+  const invalidDubAvailability = await request("/api/dubs?anilistId=not-a-number");
+  assert.equal(invalidDubAvailability.status, 400, "MyDubList lookup must reject malformed AniList IDs");
+
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const myDubListSource = await readFile(new URL("../lib/mydublist.ts", import.meta.url), "utf8");
+  const dubApiSource = await readFile(new URL("../app/api/dubs/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   const discoverSource = await readFile(new URL("../app/api/discover/route.ts", import.meta.url), "utf8");
   const anilistSource = await readFile(new URL("../lib/anilist.ts", import.meta.url), "utf8");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
     "Homepage must render the Up next rail and featured carousel controls");
+  assert.ok(myDubListSource.includes("mappings_anilist.jsonl") &&
+    myDubListSource.includes("confidence/normal/dubbed_") &&
+    myDubListSource.includes("CC BY 4.0") &&
+    dubApiSource.includes("getMyDubListAvailability"),
+    "MANGO must read licensed MyDubList availability metadata through its AniList-to-MAL mapping");
+  assert.ok(pageSource.includes("MyDubList: reported by multiple sources") &&
+    pageSource.includes("audio not connected") &&
+    pageSource.includes("dubAvailability.note") &&
+    pageSource.includes("dubAvailability.attribution"),
+    "The DUB menu must display MyDubList as availability metadata, with attribution and no false playback claim");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");
