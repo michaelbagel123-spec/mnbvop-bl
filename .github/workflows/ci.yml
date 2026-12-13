@@ -20,6 +20,7 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run typecheck
+      - run: npm run test:aniflow
       - run: npm run build
       - name: Smoke-test routes and verify Archive has been removed
         run: npm run smoke
