@@ -52,7 +52,11 @@ function apiBaseUrl(): URL | null {
     if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) return null;
     url.pathname = url.pathname.replace(/\/+$/, "") + "/";
     return url;
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[MANGO/AniFlow] Resolver request failed:",
+      error instanceof Error ? error.name : "UnknownError"
+    );
     return null;
   }
 }
@@ -180,12 +184,18 @@ export async function resolveAniFlowPlayback(
       method: "GET",
       headers: { Accept: "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(4500)
+      signal: AbortSignal.timeout(7000)
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.info("[MANGO/AniFlow] Upstream returned HTTP", response.status);
+      return null;
+    }
 
     const payload = await response.json() as AniFlowResponse;
-    if (payload.success !== true) return null;
+    if (payload.success !== true) {
+      console.info("[MANGO/AniFlow] No upstream stream result for", mediaType);
+      return null;
+    }
 
     const rawSources = Array.isArray(payload.sources) ? payload.sources : [];
     const candidates = rawSources.slice(0, MAX_SOURCES).flatMap((value) => {
@@ -238,7 +248,10 @@ export async function resolveAniFlowPlayback(
       }, base);
       selectedUrl = fallback?.url || topLevelHlsUrl;
     }
-    if (!selectedUrl) return null;
+    if (!selectedUrl) {
+      console.info("[MANGO/AniFlow] No usable HLS URL in upstream response for", mediaType, "sources:", candidates.length);
+      return null;
+    }
 
     return {
       playlistUrl: selectedUrl,
