@@ -25,6 +25,12 @@ type AuthorizedSourceOption = {
   delivery: "file" | "hls" | "embed";
 };
 
+function readEpisodeNumber(value: string | null, fallback = 1): number {
+  if (!value || !/^\d{1,4}$/.test(value)) return fallback;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 9999 ? parsed : fallback;
+}
+
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -41,6 +47,8 @@ function justWatchSearchUrl(title: string, region: string): string {
 
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
+  const requestedSeason = readEpisodeNumber(request.nextUrl.searchParams.get("season"));
+  const requestedEpisode = readEpisodeNumber(request.nextUrl.searchParams.get("episode"));
   const region = regionCode();
 
   const playback = await resolveProviderPlayback(id);
@@ -359,7 +367,7 @@ export async function GET(request: NextRequest) {
   })));
 
   if (streamlyTmdbId) {
-    const servers = buildStreamlyServers(mediaType, streamlyTmdbId);
+    const servers = buildStreamlyServers(mediaType, streamlyTmdbId, requestedSeason, requestedEpisode);
     if (servers.length) {
       return NextResponse.json({
         kind: "streamly",
