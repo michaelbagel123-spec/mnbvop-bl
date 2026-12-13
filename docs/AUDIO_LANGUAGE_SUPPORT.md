@@ -10,6 +10,14 @@ A viewer's manual choice is stored in browser local storage under `alfamvies:pre
 
 The Dub button is positioned near the lower-right captions/settings area of the player. It lists selectable options only when an HLS manifest actually advertises alternate audio renditions. It does not create or download dubbed audio.
 
+## Additional resolver path: AniFlow (movies and TV)
+
+For a movie or an exact TV episode, the server can query the configurable AniFlow API after the ALFAMVIES-managed FFmpeg library and before metadata/provider fallbacks. The response is accepted only when it contains a usable HTTPS HLS manifest. The resolver prefers one manifest with multiple declared language renditions; otherwise, it can expose multiple explicitly language-labelled single-language HLS sources through the existing MANGO stream-switching UI.
+
+The player remains the authority for in-manifest audio availability: HLS.js must discover the actual alternate renditions before it offers an in-place track switch. Separate-stream choices are created only from source rows that expose an explicit language label and matching language code. AniFlow source rows without a valid HLS URL are ignored.
+
+Configure `ALFAMVIES_ANIFLOW_API_URL` to override the default `https://api.aniflow.cc`. A self-hosted instance is recommended for reliability; the upstream project documents datacenter/Cloudflare availability limits. A resolver result is not proof of a distribution licence, and this adapter does not verify source rights.
+
 ## Current source limits
 
 | ALFAMVIES source | Audio choice |
