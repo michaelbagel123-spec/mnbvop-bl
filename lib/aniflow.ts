@@ -84,9 +84,11 @@ function tracksFor(source: AniFlowSource): AniFlowTrack[] {
 }
 
 function validLanguageCode(track: AniFlowTrack): string | null {
-  const candidate = stringValue(track.lang) || stringValue(track.id);
-  if (!/^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/.test(candidate) || /^(und|unk|unknown)$/i.test(candidate)) return null;
-  return candidate.toLowerCase();
+  const candidates = [stringValue(track.lang), stringValue(track.id)].filter(Boolean);
+  const candidate = candidates.find((value) =>
+    /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/i.test(value) && !/^(und|unk|unknown)$/i.test(value)
+  );
+  return candidate ? candidate.toLowerCase() : null;
 }
 
 function withAudioPreference(value: string, language: string): string {
@@ -127,8 +129,7 @@ function sourceLanguageVariant(source: AniFlowSource, url: string): PlaybackAudi
   const code = validLanguageCode(tracks[0]);
   if (!code) return null;
 
-  const trackLabel = stringValue(tracks[0].label) || stringValue(tracks[0].name);
-  const label = trackLabel && !/^(unknown|und)$/i.test(trackLabel) ? trackLabel : explicitLabel;
+  const label = explicitLabel;
   return {
     language: code,
     label,
@@ -225,7 +226,9 @@ export async function resolveAniFlowPlayback(
     if (!selectedUrl) {
       const fallback = candidates.sort((a, b) => candidateScore(b.source) - candidateScore(a.source))[0];
       selectedUrl = fallback?.url ||
-        absoluteHttpsUrl(payload.m3u8 || payload.videoUrl || payload.streamUrl, base);
+        absoluteHttpsUrl(payload.m3u8, base) ||
+        absoluteHttpsUrl(payload.videoUrl, base) ||
+        absoluteHttpsUrl(payload.streamUrl, base);
     }
     if (!selectedUrl) return null;
 
