@@ -904,7 +904,7 @@ export default function Home() {
         const preferred = preferredLanguage
           ? options.find((track) => matchesPreferredLanguage([track.language, track.name], preferredLanguage))
           : undefined;
-        const selected = preferred || options.find((track) => track.url && track.url === result.playlistUrl) || options[0];
+        const selected = preferred || options.find((track) => track.url && track.url === result.playlistUrl) || options.find((track) => track.active) || options[0];
         setActiveAudioTrack(selected?.id ?? -1);
         if (selected?.url && result.kind === "hls" && selected.url !== result.playlistUrl) {
           setWatchResult((current) => current?.kind === "hls"
@@ -1091,7 +1091,7 @@ export default function Home() {
           const preferred = preferredLanguage
             ? options.find((track) => matchesPreferredLanguage([track.language, track.name], preferredLanguage))
             : undefined;
-          const selected = preferred || options.find((track) => track.url === result.playlistUrl) || options[0];
+          const selected = preferred || options.find((track) => track.url === result.playlistUrl) || options.find((track) => track.active) || options[0];
           setActiveAudioTrack(selected?.id ?? -1);
           if (selected?.url && selected.url !== result.playlistUrl) {
             setWatchResult((current) => current?.kind === "hls"
