@@ -869,7 +869,7 @@ export default function Home() {
     const result = watchResult;
     const player = videoRef.current;
     if (!player || (result?.kind !== "direct" && result?.kind !== "hls")) return;
-    const resultPlaylistUrl = result.kind === "hls" ? resultPlaylistUrl : "";
+    const resultPlaylistUrl: string = result.kind === "hls" ? result.playlistUrl : "";
     const resultAudioVariants = result.kind === "hls" ? result.audioVariants : undefined;
 
     let active = true;
