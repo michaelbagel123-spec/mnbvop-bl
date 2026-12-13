@@ -299,7 +299,11 @@ export async function GET(request: NextRequest) {
           licenseUrl: "https://github.com/realmichaelstetson/AniFlow-API"
         },
         playlistUrl: aniFlow.playlistUrl,
-        audioVariants: publicAudioVariants(aniFlow.audioVariants)
+        audioVariants: publicAudioVariants(aniFlow.audioVariants),
+        mediaType,
+        tmdbId: streamlyTmdbId,
+        season: mediaType === "tv" ? requestedSeason : undefined,
+        episode: mediaType === "tv" ? requestedEpisode : undefined
       }, { headers: { "Cache-Control": "no-store" } });
     }
   }
