@@ -8,6 +8,7 @@ import type {
 } from "@/lib/streaming/contracts";
 import { playbackAdapters } from "@/lib/streaming/adapters";
 import { partnerFeedConfigured, partnerFeedProviderId } from "@/lib/streaming/adapters/partner-feed";
+import { aniFlowConfigured } from "@/lib/aniflow";
 
 const allCategories: Array<{ id: EntertainmentCategory; title: string; summary: string }> = [
   {
@@ -76,6 +77,7 @@ export function getProviderDirectory(): ProviderDescriptor[] {
   const vimeoReady = vimeoOttConfigured();
   const tmdbReady = tmdbConfigured();
   const partnerReady = partnerFeedConfigured();
+  const aniFlowReady = aniFlowConfigured();
   const partnerId = partnerFeedProviderId();
 
   return [
@@ -133,6 +135,17 @@ export function getProviderDirectory(): ProviderDescriptor[] {
       "Public anime metadata, posters, summaries, formats and popularity. AniList does not provide video streams.",
       "Use it for anime discovery; connect a separately authorised anime playback catalogue for in-player viewing.",
       "https://anilist.co/"
+    ),
+    provider(
+      "aniflow-multiaudio",
+      "AniFlow multi-audio resolver",
+      aniFlowReady ? "connected-unverified" : "needs-configuration",
+      aniFlowReady,
+      ["movie", "series"],
+      ["playback", "on-demand"],
+      "External movie and TV stream resolver. ALFAMVIES can switch genuine alternate HLS audio renditions or separately labelled language streams; upstream availability and media rights are not verified by ALFAMVIES.",
+      "Test exact titles and episodes on the deployed host. For reliability, self-host the API and set ALFAMVIES_ANIFLOW_API_URL to its HTTPS address. Review media rights independently.",
+      "https://github.com/realmichaelstetson/AniFlow-API"
     ),
     provider(
       "vidy-embed",
