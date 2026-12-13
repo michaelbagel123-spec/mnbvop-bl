@@ -2,6 +2,17 @@
 
 ALFAMVIES is a multi-category entertainment discovery and playback application. It has one search experience, a common provider contract, a provider readiness directory and a single in-page player experience. Providers are enabled only when their catalogue access and playback path are actually configured.
 
+## MANGO multilingual movie and TV playback
+
+The watch resolver includes an AniFlow multi-audio fallback for exact TMDB movie IDs and exact TV season/episode IDs. It inspects source HLS renditions and uses one of two real playback paths:
+
+- **One HLS master with multiple audio renditions:** the existing ALFAMVIES HLS.js player reads the manifest and switches its actual audio track.
+- **Separate language-labelled HLS streams:** the resolver exposes them as MANGO audio variants, and selecting a language switches to that actual stream while preserving the playback position.
+
+The integration does not create audio, use subtitles as dubs, or turn MyDubList metadata into a playable track. If no usable HLS source is returned, the normal ALFAMVIES provider chain remains available.
+
+The default resolver URL is `https://api.aniflow.cc`; set `ALFAMVIES_ANIFLOW_API_URL` to an HTTPS URL to use a self-hosted instance. The upstream project's own documentation notes that some sources are blocked or rate-limited from datacenter hosting, so availability must be tested from the deployed ALFAMVIES environment. A working stream does not establish distribution rights; upstream media rights are not verified by this integration.
+
 ## Entertainment categories
 
 The product architecture covers:
