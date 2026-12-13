@@ -869,6 +869,8 @@ export default function Home() {
     const result = watchResult;
     const player = videoRef.current;
     if (!player || (result?.kind !== "direct" && result?.kind !== "hls")) return;
+    const resultPlaylistUrl = result.kind === "hls" ? resultPlaylistUrl : "";
+    const resultAudioVariants = result.kind === "hls" ? result.audioVariants : undefined;
 
     let active = true;
     let hls: Hls | null = null;
@@ -908,15 +910,15 @@ export default function Home() {
 
     const observeNativeAudioTracks = (): (() => void) => {
       const nativeTracks = (player as VideoWithNativeAudioTracks).audioTracks;
-      const variants = result.kind === "hls" ? audioVariantOptions(result.audioVariants) : [];
+      const variants = result.kind === "hls" ? audioVariantOptions(resultAudioVariants) : [];
       const chooseVariant = (options: AudioTrackOption[]) => {
         const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         const preferred = preferredLanguage
           ? options.find((track) => matchesPreferredLanguage([track.language, track.name], preferredLanguage))
           : undefined;
-        const selected = preferred || options.find((track) => track.url && track.url === result.playlistUrl) || options.find((track) => track.active) || options[0];
+        const selected = preferred || options.find((track) => track.url && track.url === resultPlaylistUrl) || options.find((track) => track.active) || options[0];
         setActiveAudioTrack(selected?.id ?? -1);
-        if (selected?.url && result.kind === "hls" && selected.url !== result.playlistUrl) {
+        if (selected?.url && result.kind === "hls" && selected.url !== resultPlaylistUrl) {
           setWatchResult((current) => current?.kind === "hls"
             ? { ...current, playlistUrl: selected.url!, film: { ...current.film, videoUrl: selected.url! } }
             : current);
@@ -1063,7 +1065,7 @@ export default function Home() {
         if (player.canPlayType("application/vnd.apple.mpegurl")) {
           detachNativeAudioTrackListeners = observeNativeAudioTracks();
           detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
-          player.src = result.playlistUrl;
+          player.src = resultPlaylistUrl;
           player.load();
           void player.play().catch(() => {
             if (active) setPlayerError(true);
@@ -1092,7 +1094,7 @@ export default function Home() {
           language: track.lang || undefined,
           source: "hls"
         }));
-        const variants = audioVariantOptions(result.audioVariants);
+        const variants = audioVariantOptions(resultAudioVariants);
         const options = hlsOptions.length > 1 || variants.length === 0 ? hlsOptions : variants;
         setAudioTracks(options);
 
@@ -1101,9 +1103,9 @@ export default function Home() {
           const preferred = preferredLanguage
             ? options.find((track) => matchesPreferredLanguage([track.language, track.name], preferredLanguage))
             : undefined;
-          const selected = preferred || options.find((track) => track.url === result.playlistUrl) || options.find((track) => track.active) || options[0];
+          const selected = preferred || options.find((track) => track.url === resultPlaylistUrl) || options.find((track) => track.active) || options[0];
           setActiveAudioTrack(selected?.id ?? -1);
-          if (selected?.url && selected.url !== result.playlistUrl) {
+          if (selected?.url && selected.url !== resultPlaylistUrl) {
             setWatchResult((current) => current?.kind === "hls"
               ? { ...current, playlistUrl: selected.url!, film: { ...current.film, videoUrl: selected.url! } }
               : current);
@@ -1147,7 +1149,7 @@ export default function Home() {
         setActiveSubtitleTrack(activeTrack?.id || "off");
       };
 
-      hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
+      hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(resultPlaylistUrl));
       hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
       hls.on(HlsModule.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
         if (active) setActiveAudioTrack(data.id);
