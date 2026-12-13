@@ -164,13 +164,23 @@ try {
   const simpsonsEpisode = await request("/api/watch?id=cinemeta%3Aseries%3Att0096697&season=2&episode=5", 25000);
   assert.equal(simpsonsEpisode.status, 200, "The Simpsons episode lookup must return HTTP 200");
   const simpsonsEpisodeBody = await simpsonsEpisode.json();
-  assert.equal(simpsonsEpisodeBody.kind, "streamly", "The Simpsons series must resolve to TV playback servers");
-  assert.equal(simpsonsEpisodeBody.mediaType, "tv", "The Simpsons playback must remain a TV series");
-  assert.equal(simpsonsEpisodeBody.season, 2, "The selected season must be preserved by the watch API");
-  assert.equal(simpsonsEpisodeBody.episode, 5, "The selected episode must be preserved by the watch API");
-  assert.ok(simpsonsEpisodeBody.servers.every((server) =>
-    server.url.includes("/2/5") || server.url.includes("season=2&episode=5") || server.url.includes("s=2&e=5")
-  ), "Every external TV server must target the requested season 2, episode 5");
+  assert.ok(
+    simpsonsEpisodeBody.kind === "streamly" || simpsonsEpisodeBody.kind === "hls",
+    "The Simpsons series must resolve to a real HLS source or the existing TV playback servers"
+  );
+  if (simpsonsEpisodeBody.kind === "streamly") {
+    assert.equal(simpsonsEpisodeBody.mediaType, "tv", "The Simpsons playback must remain a TV series");
+    assert.equal(simpsonsEpisodeBody.season, 2, "The selected season must be preserved by the watch API");
+    assert.equal(simpsonsEpisodeBody.episode, 5, "The selected episode must be preserved by the watch API");
+    assert.ok(simpsonsEpisodeBody.servers.every((server) =>
+      server.url.includes("/2/5") || server.url.includes("season=2&episode=5") || server.url.includes("s=2&e=5")
+    ), "Every external TV server must target the requested season 2, episode 5");
+  } else {
+    assert.equal(simpsonsEpisodeBody.mediaType, "tv", "The AniFlow HLS playback must remain a TV series");
+    assert.equal(simpsonsEpisodeBody.season, 2, "The AniFlow HLS resolver must preserve the selected season");
+    assert.equal(simpsonsEpisodeBody.episode, 5, "The AniFlow HLS resolver must preserve the selected episode");
+    assert.ok(/^https:\/\//.test(simpsonsEpisodeBody.playlistUrl), "AniFlow must return an HTTPS HLS playlist");
+  }
   if (discovery.configured) {
     const spiderMovies = allBody.results.filter((item) =>
       item.mediaType === "movie" && /spider[- ]?man/i.test(item.title)
