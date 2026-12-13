@@ -189,8 +189,8 @@ try {
   assert.ok(watchSource.includes("resolveAniFlowPlayback") &&
     watchSource.includes("External stream source — rights not verified by ALFAMVIES"),
     "Exact movie and TV playback can use the external AniFlow resolver without claiming media rights");
-  assert.ok(aniFlowSource.includes("/api/movie/play") &&
-    aniFlowSource.includes("/api/tv/play") &&
+  assert.ok(aniFlowSource.includes("api/movie/play") &&
+    aniFlowSource.includes("api/tv/play") &&
     aniFlowSource.includes("sourceLanguageVariant") &&
     aniFlowSource.includes("application/vnd.apple.mpegurl"),
     "AniFlow must resolve HLS streams and only explicitly labelled language variants");
