@@ -373,6 +373,7 @@ export default function Home() {
   const lastProgressWriteRef = useRef(0);
   const resumeAppliedRef = useRef("");
   const audioVariantResumeRef = useRef<number | null>(null);
+  const audioVariantPlaybackStateRef = useRef<{ muted: boolean; volume: number } | null>(null);
 
   useEffect(() => {
     try {
@@ -777,6 +778,7 @@ export default function Home() {
       if (!player || current?.kind !== "hls" || !selected.url) return;
 
       audioVariantResumeRef.current = Number.isFinite(player.currentTime) ? player.currentTime : 0;
+      audioVariantPlaybackStateRef.current = { muted: player.muted, volume: player.volume };
       setDubMenuOpen(false);
       try {
         window.localStorage.setItem(
@@ -876,8 +878,16 @@ export default function Home() {
     setActiveAudioTrack(-1);
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
-    player.muted = true;
-    setPlayerMuted(true);
+    const preservedVariantAudioState = audioVariantPlaybackStateRef.current;
+    audioVariantPlaybackStateRef.current = null;
+    if (preservedVariantAudioState) {
+      player.muted = preservedVariantAudioState.muted;
+      player.volume = preservedVariantAudioState.volume;
+      setPlayerMuted(preservedVariantAudioState.muted);
+    } else {
+      player.muted = true;
+      setPlayerMuted(true);
+    }
     setPlayerError(false);
 
     const readPreference = (key: string): string => {
