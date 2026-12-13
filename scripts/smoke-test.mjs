@@ -132,6 +132,10 @@ try {
   assert.ok(Array.isArray(providerDirectory.categories), "Provider coverage must return category records");
   assert.equal(providerDirectory.providers.find((item) => item.id === "anilist")?.status, "metadata-only",
     "AniList must be reported as a metadata-only provider, not a playback source");
+  assert.equal(providerDirectory.providers.find((item) => item.id === "aniflow-multiaudio")?.status, "connected-unverified",
+    "AniFlow must be shown as an unverified external resolver, not a rights-cleared source");
+  assert.equal(providerDirectory.providers.find((item) => item.id === "aniflow-multiaudio")?.status, "connected-unverified",
+    "The AniFlow resolver must be reported as an unverified external playback source, not a rights-cleared supplier");
   for (const category of ["live-tv", "sports", "music", "games"]) {
     assert.ok(providerDirectory.categories.some((item) => item.id === category),
       "Provider coverage must include " + category);
@@ -160,6 +164,7 @@ try {
   assert.equal(invalidDubAvailability.status, 400, "MyDubList lookup must reject malformed AniList IDs");
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const aniFlowSource = await readFile(new URL("../lib/aniflow.ts", import.meta.url), "utf8");
   const myDubListSource = await readFile(new URL("../lib/mydublist.ts", import.meta.url), "utf8");
   const dubApiSource = await readFile(new URL("../app/api/dubs/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
@@ -181,6 +186,31 @@ try {
     pageSource.includes("dubAvailability.note") &&
     pageSource.includes("dubAvailability.attribution"),
     "The DUB menu must display MyDubList as availability metadata, with attribution and no false playback claim");
+  assert.ok(watchSource.includes("resolveAniFlowPlayback") &&
+    watchSource.includes("External stream source — rights not verified by ALFAMVIES"),
+    "Exact movie and TV playback can use the external AniFlow resolver without claiming media rights");
+  assert.ok(aniFlowSource.includes("api/movie/play") &&
+    aniFlowSource.includes("api/tv/play") &&
+    aniFlowSource.includes("sourceLanguageVariant") &&
+    aniFlowSource.includes("application/vnd.apple.mpegurl"),
+    "AniFlow must resolve HLS streams and only explicitly labelled language variants");
+  assert.ok(pageSource.includes("Audio track found — human recording not verified") &&
+    pageSource.includes("otherAudioTracks") &&
+    pageSource.includes("audioVariantResumeRef"),
+    "MANGO must switch real detected audio, label unverified tracks and preserve playback position");
+  const aniFlowSource = await readFile(new URL("../lib/aniflow.ts", import.meta.url), "utf8");
+  assert.ok(watchSource.includes("resolveAniFlowPlayback") &&
+    watchSource.includes("External stream source — rights not verified by ALFAMVIES"),
+    "Movie and TV playback must use AniFlow only as an external, rights-unverified fallback");
+  assert.ok(aniFlowSource.includes("/api/movie/play") &&
+    aniFlowSource.includes("/api/tv/play") &&
+    aniFlowSource.includes("sourceLanguageVariant") &&
+    aniFlowSource.includes("application/vnd.apple.mpegurl"),
+    "AniFlow must resolve real HLS movie/episode streams and explicit language variants");
+  assert.ok(pageSource.includes("Audio track found — human recording not verified") &&
+    pageSource.includes("otherAudioTracks") &&
+    pageSource.includes("audioVariantResumeRef"),
+    "MANGO must switch real detected audio while distinguishing unverified tracks and preserving playback position");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");

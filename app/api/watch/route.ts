@@ -4,6 +4,7 @@ import { buildStreamlyServers } from "@/lib/streamly-servers";
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
+import { resolveAniFlowPlayback } from "@/lib/aniflow";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,12 @@ type AuthorizedSourceOption = {
   delivery: "file" | "hls" | "embed";
 };
 
+function readEpisodeNumber(value: string | null, fallback = 1): number {
+  if (!value || !/^\d{1,4}$/.test(value)) return fallback;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 9999 ? parsed : fallback;
+}
+
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -40,6 +47,8 @@ function justWatchSearchUrl(title: string, region: string): string {
 
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
+  const requestedSeason = readEpisodeNumber(request.nextUrl.searchParams.get("season"));
+  const requestedEpisode = readEpisodeNumber(request.nextUrl.searchParams.get("episode"));
   const region = regionCode();
 
   const playback = await resolveProviderPlayback(id);
@@ -201,6 +210,46 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
   }
 
+  // Try a multi-audio HLS resolver for exact movie / TV episode IDs before
+  // falling back to an authorised source picker or the legacy iframe servers.
+  // MANGO still relies on real HLS renditions or explicit language-specific media URLs.
+  if (streamlyTmdbId && (sourceCategory === "movie" || sourceCategory === "series")) {
+    const aniFlow = await resolveAniFlowPlayback(
+      mediaType,
+      streamlyTmdbId,
+      requestedSeason,
+      requestedEpisode
+    );
+    if (aniFlow) {
+      const resolvedTitle = aniFlow.title || title;
+      const resolvedYear = aniFlow.year || mediaYear;
+      return NextResponse.json({
+        kind: "hls",
+        film: {
+          title: resolvedTitle,
+          year: resolvedYear,
+          overview: aniFlow.overview || "",
+          videoUrl: aniFlow.playlistUrl,
+          pageUrl: "https://github.com/realmichaelstetson/AniFlow-API",
+          licenseName: "External stream source — rights not verified by ALFAMVIES",
+          licenseUrl: "https://github.com/realmichaelstetson/AniFlow-API"
+        },
+        playlistUrl: aniFlow.playlistUrl,
+        audioVariants: aniFlow.audioVariants?.map((variant) => ({
+          language: variant.language,
+          label: variant.label,
+          delivery: variant.delivery,
+          url: variant.url,
+          default: variant.default
+        })),
+        mediaType,
+        tmdbId: streamlyTmdbId,
+        season: mediaType === "tv" ? requestedSeason : undefined,
+        episode: mediaType === "tv" ? requestedEpisode : undefined
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
   // Catalogue metadata and availability are not a video stream. Ask only registered,
   // authorised playback adapters for an exact title match; never infer a stream from TMDB.
   const sourceCandidates = await searchPlayableCatalogue(title, sourceCategory, 12);
@@ -318,7 +367,7 @@ export async function GET(request: NextRequest) {
   })));
 
   if (streamlyTmdbId) {
-    const servers = buildStreamlyServers(mediaType, streamlyTmdbId);
+    const servers = buildStreamlyServers(mediaType, streamlyTmdbId, requestedSeason, requestedEpisode);
     if (servers.length) {
       return NextResponse.json({
         kind: "streamly",
