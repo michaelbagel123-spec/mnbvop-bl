@@ -225,10 +225,11 @@ export async function resolveAniFlowPlayback(
 
     if (!selectedUrl) {
       const fallback = candidates.sort((a, b) => candidateScore(b.source) - candidateScore(a.source))[0];
-      selectedUrl = fallback?.url ||
-        absoluteHttpsUrl(payload.m3u8, base) ||
-        absoluteHttpsUrl(payload.videoUrl, base) ||
-        absoluteHttpsUrl(payload.streamUrl, base);
+      const topLevelHlsUrl = sourceUrl({
+        videoUrl: payload.m3u8,
+        m3u8: payload.videoUrl || payload.streamUrl
+      }, base);
+      selectedUrl = fallback?.url || topLevelHlsUrl;
     }
     if (!selectedUrl) return null;
 
