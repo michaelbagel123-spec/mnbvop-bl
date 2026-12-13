@@ -99,7 +99,34 @@ function validLanguageCode(track: AniFlowTrack): string | null {
   const candidate = candidates.find((value) =>
     /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/i.test(value) && !/^(und|unk|unknown)$/i.test(value)
   );
-  return candidate ? candidate.toLowerCase() : null;
+  if (!candidate) return null;
+
+  const ISO_639_3_ALIASES: Record<string, string> = {
+    eng: "en", ita: "it", deu: "de", ger: "de", fra: "fr", fre: "fr",
+    spa: "es", rus: "ru", jpn: "ja", por: "pt", nld: "nl", dut: "nl",
+    zho: "zh", chi: "zh", kor: "ko", hin: "hi", tam: "ta", tel: "te",
+    ara: "ar", tur: "tr", pol: "pl", hun: "hu", swe: "sv", dan: "da",
+    nor: "no", fin: "fi", ces: "cs", cze: "cs", ukr: "uk", ell: "el",
+    gre: "el", tha: "th", vie: "vi", ind: "id"
+  };
+  const normalized = candidate.toLowerCase();
+  const primary = normalized.split("-")[0];
+  return (ISO_639_3_ALIASES[primary] || primary) +
+    (normalized.includes("-") ? "-" + normalized.split("-").slice(1).join("-") : "");
+}
+
+function languageLabelMatchesCode(label: string, language: string): boolean {
+  const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z]/g, "");
+  try {
+    const displayName = new Intl.DisplayNames(["en"], { type: "language" })
+      .of(language.split("-")[0]);
+    if (!displayName) return false;
+    const expected = normalize(displayName);
+    const actual = normalize(label);
+    return Boolean(expected && actual && (actual.includes(expected) || expected.includes(actual)));
+  } catch {
+    return false;
+  }
 }
 
 function withAudioPreference(value: string, language: string): string {
@@ -138,7 +165,7 @@ function sourceLanguageVariant(source: AniFlowSource, url: string): PlaybackAudi
   const tracks = tracksFor(source);
   if (tracks.length !== 1) return null;
   const code = validLanguageCode(tracks[0]);
-  if (!code) return null;
+  if (!code || !languageLabelMatchesCode(explicitLabel, code)) return null;
 
   const label = explicitLabel;
   return {
