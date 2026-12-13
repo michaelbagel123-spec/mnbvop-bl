@@ -125,6 +125,24 @@ test("does not invent language variants from generic source names", async () => 
   });
 });
 
+test("rejects a source language label that conflicts with its audio track metadata", async () => {
+  const payload = {
+    success: true,
+    sources: [{
+      serverName: "Prism (Italian)",
+      quality: "1080p",
+      videoUrl: "/api/proxy/m3u8?url=https%3A%2F%2Fcdn.example%2Fwrong-language.m3u8",
+      audioTracks: [{ id: "en", lang: "en", label: "English" }]
+    }]
+  };
+
+  await withApiResponse(payload, async () => {
+    const result = await resolver.resolveAniFlowPlayback("movie", "550");
+    assert.ok(result?.playlistUrl);
+    assert.equal(result.audioVariants, undefined);
+  });
+});
+
 test("rejects non-HTTPS stream URLs", async () => {
   const payload = {
     success: true,
