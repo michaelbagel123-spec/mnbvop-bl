@@ -8,13 +8,9 @@ type AniFlowTrack = {
 };
 
 type AniFlowSource = {
-  id?: unknown;
-  server?: unknown;
   serverName?: unknown;
-  language?: unknown;
   quality?: unknown;
   isHevc?: unknown;
-  isHls?: unknown;
   videoUrl?: unknown;
   m3u8?: unknown;
   audioTracks?: unknown;
@@ -28,7 +24,6 @@ type AniFlowResponse = {
   videoUrl?: unknown;
   m3u8?: unknown;
   streamUrl?: unknown;
-  audioTracks?: unknown;
   sources?: unknown;
 };
 
@@ -60,7 +55,9 @@ export function aniFlowConfigured(): boolean {
 }
 
 function stringValue(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
 }
 
 function absoluteHttpsUrl(value: unknown, base: URL): string | null {
@@ -92,11 +89,36 @@ function validLanguageCode(track: AniFlowTrack): string | null {
   return candidate.toLowerCase();
 }
 
+function withAudioPreference(value: string, language: string): string {
+  try {
+    const url = new URL(value);
+    url.searchParams.set("audio", language);
+    return url.toString();
+  } catch {
+    return value;
+  }
+}
+
+function sourceUrl(source: AniFlowSource, base: URL): string | null {
+  for (const raw of [source.videoUrl, source.m3u8]) {
+    const candidate = absoluteHttpsUrl(raw, base);
+    if (!candidate) continue;
+    try {
+      const parsed = new URL(candidate);
+      if (/\.m3u8(?:$|[?#])/i.test(parsed.href) || parsed.pathname.includes("/api/proxy/m3u8")) {
+        return candidate;
+      }
+    } catch {
+      // Try the next URL field.
+    }
+  }
+  return null;
+}
+
 function sourceLanguageVariant(source: AniFlowSource, url: string): PlaybackAudioVariant | null {
   const serverName = stringValue(source.serverName);
-  // AniFlow appends a parenthesised language only when the upstream source
-  // supplied an explicit language value. Do not infer a dub from a generic
-  // server name or from a placeholder track.
+  // AniFlow appends a parenthesised language only when the upstream stream
+  // explicitly supplied one. Do not infer a dub from a generic server name.
   const explicitLabel = serverName.match(/\(([^()]{2,48})\)\s*$/)?.[1]?.trim();
   if (!explicitLabel) return null;
 
@@ -117,41 +139,16 @@ function sourceLanguageVariant(source: AniFlowSource, url: string): PlaybackAudi
   };
 }
 
-function withAudioPreference(value: string, language: string): string {
-  try {
-    const url = new URL(value);
-    url.searchParams.set("audio", language);
-    return url.toString();
-  } catch {
-    return value;
-  }
-}
-
-function sourceUrl(source: AniFlowSource, base: URL): string | null {
-  const candidate = absoluteHttpsUrl(source.videoUrl, base) || absoluteHttpsUrl(source.m3u8, base);
-  if (!candidate) return null;
-  try {
-    const parsed = new URL(candidate);
-    return /\.m3u8(?:$|[?#])/i.test(parsed.href) || parsed.pathname.includes("/api/proxy/m3u8")
-      ? candidate
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 function candidateScore(source: AniFlowSource): number {
   const tracks = tracksFor(source).filter((track) => validLanguageCode(track));
   return tracks.length * 10000 + qualityScore(source.quality) - (source.isHevc === true ? 100 : 0);
 }
 
 /**
- * Resolve an exact TMDB movie or TV episode through the optional AniFlow
- * multi-audio API. The upstream source list is inspected for real HLS URLs.
- * Multiple alternate renditions in one manifest are left to HLS.js; when
- * upstream explicitly labels separate single-language streams, they become
- * switchable MANGO variants. Any API miss is non-fatal and keeps the normal
- * ALFAMVIES provider chain available.
+ * Resolve an exact TMDB movie or TV episode through the configurable AniFlow
+ * multi-audio API. Multiple audio renditions inside one manifest are left to
+ * HLS.js. Separately labelled single-language HLS streams become MANGO
+ * variants. An API miss is non-fatal and preserves the normal provider chain.
  */
 export async function resolveAniFlowPlayback(
   mediaType: "movie" | "tv",
@@ -190,8 +187,7 @@ export async function resolveAniFlowPlayback(
       return url ? [{ source, url }] : [];
     });
 
-    // A single manifest with multiple audio renditions is the cleanest path:
-    // HLS.js can switch these without reloading the video.
+    // Prefer a single HLS master that has multiple genuine manifest tracks.
     const multiTrack = candidates
       .filter(({ source }) => tracksFor(source).filter((track) => validLanguageCode(track)).length > 1)
       .sort((a, b) => candidateScore(b.source) - candidateScore(a.source))[0];
@@ -200,23 +196,24 @@ export async function resolveAniFlowPlayback(
     let audioVariants: PlaybackAudioVariant[] | undefined;
 
     if (!selectedUrl) {
-      const byLanguage = new Map<string, PlaybackAudioVariant>();
+      const byLanguage = new Map<string, { variant: PlaybackAudioVariant; score: number }>();
       for (const { source, url } of candidates) {
         const variant = sourceLanguageVariant(source, url);
         if (!variant) continue;
+        const score = candidateScore(source);
         const existing = byLanguage.get(variant.language);
-        if (!existing || candidateScore(source) > (existing as PlaybackAudioVariant & { _score?: number })._score!) {
-          byLanguage.set(variant.language, Object.assign(variant, { _score: candidateScore(source) }));
+        if (!existing || score > existing.score) {
+          byLanguage.set(variant.language, { variant, score });
         }
       }
 
-      const variants = Array.from(byLanguage.values());
+      const variants = Array.from(byLanguage.values(), (entry) => entry.variant);
       if (variants.length >= 2) {
         const defaultVariant = variants.find((variant) => variant.language === "en") || variants[0];
         audioVariants = variants.map((variant) => ({
           language: variant.language,
           label: variant.label,
-          delivery: "hls" as const,
+          delivery: "hls",
           url: variant.url,
           mimeType: variant.mimeType,
           default: variant.language === defaultVariant.language
@@ -227,12 +224,11 @@ export async function resolveAniFlowPlayback(
 
     if (!selectedUrl) {
       const fallback = candidates.sort((a, b) => candidateScore(b.source) - candidateScore(a.source))[0];
-      selectedUrl = fallback?.url || absoluteHttpsUrl(payload.m3u8 || payload.videoUrl || payload.streamUrl, base);
+      selectedUrl = fallback?.url ||
+        absoluteHttpsUrl(payload.m3u8 || payload.videoUrl || payload.streamUrl, base);
     }
     if (!selectedUrl) return null;
 
-    // Audio variants point to alternate HLS files, while a single multi-audio
-    // HLS stream exposes its language tracks directly to the ALFAMVIES player.
     return {
       playlistUrl: selectedUrl,
       title: stringValue(payload.title),
