@@ -6,6 +6,7 @@ import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/t
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
 import type { PlaybackAudioVariant } from "@/lib/streaming/contracts";
 import { resolveAudioMediaPlayback } from "@/lib/audio-media-service";
+import { resolveAniFlowPlayback } from "@/lib/aniflow";
 
 export const dynamic = "force-dynamic";
 
@@ -268,6 +269,37 @@ export async function GET(request: NextRequest) {
         tmdbId: streamlyTmdbId,
         season: mediaType === "tv" ? requestedSeason : undefined,
         episode: mediaType === "tv" ? requestedEpisode : undefined
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
+  // External multi-audio resolver fallback for movies and exact TV episodes.
+  // It returns only verified HLS URLs; MANGO reads actual master-manifest tracks
+  // or the explicitly labelled per-language HLS variants returned by AniFlow.
+  // A failure is non-fatal and leaves the registered ALFAMVIES providers intact.
+  if (streamlyTmdbId && (sourceCategory === "movie" || sourceCategory === "series")) {
+    const aniFlow = await resolveAniFlowPlayback(
+      mediaType,
+      streamlyTmdbId,
+      requestedSeason,
+      requestedEpisode
+    );
+    if (aniFlow) {
+      const resolvedTitle = aniFlow.title || title;
+      const resolvedYear = aniFlow.year || mediaYear;
+      return NextResponse.json({
+        kind: "hls",
+        film: {
+          title: resolvedTitle,
+          year: resolvedYear,
+          overview: aniFlow.overview || "",
+          videoUrl: aniFlow.playlistUrl,
+          pageUrl: "https://github.com/realmichaelstetson/AniFlow-API",
+          licenseName: "External stream source — rights not verified by ALFAMVIES",
+          licenseUrl: "https://github.com/realmichaelstetson/AniFlow-API"
+        },
+        playlistUrl: aniFlow.playlistUrl,
+        audioVariants: publicAudioVariants(aniFlow.audioVariants)
       }, { headers: { "Cache-Control": "no-store" } });
     }
   }
