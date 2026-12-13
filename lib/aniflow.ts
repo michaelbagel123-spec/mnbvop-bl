@@ -1,4 +1,11 @@
-import type { PlaybackAudioVariant } from "@/lib/streaming/contracts";
+type PlaybackAudioVariant = {
+  language: string;
+  label: string;
+  delivery: "file" | "hls";
+  url: string;
+  mimeType: string;
+  default: boolean;
+};
 
 type AniFlowTrack = {
   id?: unknown;
