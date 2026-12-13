@@ -4,6 +4,7 @@ import { buildStreamlyServers } from "@/lib/streamly-servers";
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
+import { resolveAniFlowPlayback } from "@/lib/aniflow";
 
 export const dynamic = "force-dynamic";
 
@@ -199,6 +200,46 @@ export async function GET(request: NextRequest) {
     }
   } else {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
+  }
+
+  // Try a multi-audio HLS resolver for exact movie / TV episode IDs before
+  // falling back to an authorised source picker or the legacy iframe servers.
+  // MANGO still relies on real HLS renditions or explicit language-specific media URLs.
+  if (streamlyTmdbId && (sourceCategory === "movie" || sourceCategory === "series")) {
+    const aniFlow = await resolveAniFlowPlayback(
+      mediaType,
+      streamlyTmdbId,
+      requestedSeason,
+      requestedEpisode
+    );
+    if (aniFlow) {
+      const resolvedTitle = aniFlow.title || title;
+      const resolvedYear = aniFlow.year || mediaYear;
+      return NextResponse.json({
+        kind: "hls",
+        film: {
+          title: resolvedTitle,
+          year: resolvedYear,
+          overview: aniFlow.overview || "",
+          videoUrl: aniFlow.playlistUrl,
+          pageUrl: "https://github.com/realmichaelstetson/AniFlow-API",
+          licenseName: "External stream source — rights not verified by ALFAMVIES",
+          licenseUrl: "https://github.com/realmichaelstetson/AniFlow-API"
+        },
+        playlistUrl: aniFlow.playlistUrl,
+        audioVariants: aniFlow.audioVariants?.map((variant) => ({
+          language: variant.language,
+          label: variant.label,
+          delivery: variant.delivery,
+          url: variant.url,
+          default: variant.default
+        })),
+        mediaType,
+        tmdbId: streamlyTmdbId,
+        season: mediaType === "tv" ? requestedSeason : undefined,
+        episode: mediaType === "tv" ? requestedEpisode : undefined
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
   }
 
   // Catalogue metadata and availability are not a video stream. Ask only registered,
