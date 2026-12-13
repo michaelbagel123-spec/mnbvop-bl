@@ -14,12 +14,12 @@ const allCategories: Array<{ id: EntertainmentCategory; title: string; summary: 
   {
     id: "movie",
     title: "Movies",
-    summary: "Broad metadata discovery. In-player playback is limited to verified open-licence files and any public catalogue the operator is authorised to connect."
+    summary: "Broad metadata discovery. Playback may resolve through open-licence files, an unverified external multi-audio resolver or an authorised partner feed."
   },
   {
     id: "series",
     title: "TV series",
-    summary: "Series metadata is available. Full-season and episode playback needs an authorised episodic VOD feed."
+    summary: "Series metadata is available. Exact-episode playback can resolve through an external multi-audio source when available; broad licensed catalogue coverage still needs an episodic VOD partner."
   },
   {
     id: "anime",
