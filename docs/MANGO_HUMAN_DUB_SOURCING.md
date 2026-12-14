@@ -11,7 +11,7 @@ A language is selectable only when all three are true:
 
 ## Anime dub-availability index integrated into MANGO
 
-ALFAMVIES now reads the public **MyDubList** dataset for anime using AniList-to-MyAnimeList ID mappings. The dataset is published under CC BY 4.0 and includes English, Spanish, German, French, Italian, Russian and additional language coverage. It reports availability, not audio files. Its confidence tiers are low (at least one automatic source or manual curation), normal (at least two), high (at least three), and very-high (at least four). Manually curated entries appear in every tier regardless of automatic source count. Partial entries are excluded from every confidence tier and shown separately.
+ALFAMVIES now reads the public **MyDubList** dataset for anime using AniList-to-MyAnimeList ID mappings. The dataset is published under CC BY 4.0 and ALFAMVIES queries exactly five languages from that dataset: German, Italian, French, Spanish and Russian. Other dataset languages are deliberately not exposed by MANGO. It reports availability, not audio files. Its confidence tiers are low (at least one automatic source or manual curation), normal (at least two), high (at least three), and very-high (at least four). Manually curated entries appear in every tier regardless of automatic source count. Partial entries are excluded from every confidence tier and shown separately.
 
 The player displays this as a discovery hint only. It does not enable a DUB button, create an audio URL, or claim that a human recording has been obtained. The MANGO player still requires an actual matching audio rendition and a supplier's human-recording and rights attestation.
 
@@ -167,7 +167,7 @@ Reject a feed where 'language' means only metadata, subtitle availability, AI lo
 The current partner-feed adapter supports a Vubiquity supplier ID as well as SoFast. It expects a normalized schema-v1 JSON catalogue feed. If a supplier has a different API, implement a server-side adapter from the supplier's documented API to this internal schema; do not guess undocumented endpoints.
 
 Each title/episode's humanDubs entry includes:
-- language: BCP-47 code such as en, it, ja, fr or ru
+- language: BCP-47 code in MANGO's allowlist: de, it, fr, es or ru
 - label: viewer-facing dub label
 - renditionName: exact HLS audio rendition NAME or native audio-track label
 - recordingType: human-recorded

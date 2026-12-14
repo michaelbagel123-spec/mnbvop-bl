@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-servers";
 import type Hls from "hls.js";
 import { GenreBrowser } from "@/app/components/genre-browser";
+import { MANGO_DUB_LANGUAGES } from "@/lib/mango-languages";
 
 type MediaType = "movie" | "tv" | "live";
 type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
@@ -122,16 +123,9 @@ function matchesPreferredLanguage(values: Array<string | undefined>, preferred: 
   });
 }
 
-type DubLanguageOption = { code: string; label: string; flag: string; aliases: string[] };
+type DubLanguageOption = (typeof MANGO_DUB_LANGUAGES)[number];
 
-const DUB_LANGUAGE_OPTIONS: DubLanguageOption[] = [
-  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] },
-  { code: "en", label: "English", flag: "🇬🇧", aliases: ["eng", "english"] },
-  { code: "de", label: "German", flag: "🇩🇪", aliases: ["deu", "ger", "german", "deutsch"] },
-  { code: "fr", label: "French", flag: "🇫🇷", aliases: ["fra", "fre", "french", "français", "francais"] },
-  { code: "es", label: "Spanish", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol"] },
-  { code: "ru", label: "Russian", flag: "🇷🇺", aliases: ["rus", "russian", "русский"] }
-];
+const DUB_LANGUAGE_OPTIONS: readonly DubLanguageOption[] = MANGO_DUB_LANGUAGES;
 
 function matchesDubLanguage(track: AudioTrackOption, option: DubLanguageOption): boolean {
   const accepted = [option.code, ...option.aliases].map((value) => value.toLocaleLowerCase());
@@ -1164,11 +1158,10 @@ export default function Home() {
   }));
 
   const humanDubs = watchResult && (watchResult.kind === "direct" || watchResult.kind === "hls")
-    ? watchResult.film.humanDubs || []
+    ? (watchResult.film.humanDubs || []).filter((dub) =>
+        DUB_LANGUAGE_OPTIONS.some((language) => matchesPreferredLanguage([dub.language], language.code))
+      )
     : [];
-  const additionalHumanDubs = humanDubs.filter((dub) =>
-    !DUB_LANGUAGE_OPTIONS.some((language) => matchesPreferredLanguage([dub.language], language.code))
-  );
   return (
      <main className="streaming-app cl-home" data-search-categories={categoryLabels.map((item) => item.label).join(" ")}>
       <header className="cl-header">
@@ -1496,34 +1489,6 @@ export default function Home() {
                       )}
                       {dubAvailabilityLoading && (
                         <p className="watch-dub-note">Checking MyDubList's anime dub-availability database…</p>
-                      )}
-                      {additionalHumanDubs.length > 0 && (
-                        <>
-                          <div className="watch-menu-heading">MORE HUMAN DUB LANGUAGES</div>
-                          {additionalHumanDubs.map((dub) => {
-                            const track = audioTracks.find((candidate) => matchesHumanDubRendition(candidate, dub));
-                            const selected = Boolean(track && track.id === activeAudioTrack);
-                            return (
-                              <button
-                                className={selected ? "watch-server-option watch-dub-option is-active" : "watch-server-option watch-dub-option"}
-                                type="button"
-                                key={dub.language + ":" + dub.renditionName}
-                                onClick={() => track && selectAudioTrack(track.id)}
-                                role="menuitemradio"
-                                aria-checked={selected}
-                                disabled={!track}
-                              >
-                                <span className="watch-server-option-name">
-                                  {dub.label}
-                                  {selected && <i>SELECTED</i>}
-                                </span>
-                                <small className={track ? "watch-dub-status is-available" : "watch-dub-status"}>
-                                  {track ? "Supplier-attested human dub" : "Declared, media track missing"}
-                                </small>
-                              </button>
-                            );
-                          })}
-                        </>
                       )}
                       {audioTracks.length === 0 ? (
                         <p className="watch-dub-note">
