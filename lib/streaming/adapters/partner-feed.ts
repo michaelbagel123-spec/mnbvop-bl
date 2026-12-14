@@ -1,4 +1,5 @@
 import { regionCode } from "@/lib/tmdb";
+import { isMangoDubLanguage } from "@/lib/mango-languages";
 import type { CaptionTrack, EntertainmentCategory, HumanDubTrack, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
 
 type PartnerId = "sofast" | "fast-channels-tv" | "vubiquity";
@@ -114,7 +115,9 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
         !renditionName || renditionName.length > 120 ||
         dub.recordingType !== "human-recorded" ||
         !rightsReference || rightsReference.length > 200) return null;
-    const key = language.toLowerCase();
+    // Ignore every language outside MANGO's five-language contract.
+    if (!isMangoDubLanguage(language)) continue;
+    const key = language.toLowerCase().split("-")[0];
     if (humanDubKeys.has(key)) return null;
     humanDubKeys.add(key);
     humanDubs.push({ language, label, renditionName, recordingType: "human-recorded", rightsReference });

@@ -12,9 +12,8 @@ export const MYDUBLIST_ATTRIBUTION =
   "Dub data © MyDubList — https://mydublist.com — CC BY 4.0";
 
 export const MYDUBLIST_LANGUAGES = [
-  { code: "it", label: "Italian", slug: "italian" },
-  { code: "en", label: "English", slug: "english" },
   { code: "de", label: "German", slug: "german" },
+  { code: "it", label: "Italian", slug: "italian" },
   { code: "fr", label: "French", slug: "french" },
   { code: "es", label: "Spanish", slug: "spanish" },
   { code: "ru", label: "Russian", slug: "russian" }

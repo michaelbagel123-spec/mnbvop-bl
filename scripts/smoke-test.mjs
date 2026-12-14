@@ -161,12 +161,19 @@ try {
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
   const myDubListSource = await readFile(new URL("../lib/mydublist.ts", import.meta.url), "utf8");
+  const mangoLanguagesSource = await readFile(new URL("../lib/mango-languages.ts", import.meta.url), "utf8");
   const dubApiSource = await readFile(new URL("../app/api/dubs/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
   const discoverSource = await readFile(new URL("../app/api/discover/route.ts", import.meta.url), "utf8");
   const anilistSource = await readFile(new URL("../lib/anilist.ts", import.meta.url), "utf8");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"),
     "Homepage must render the Up next rail and featured carousel controls");
+  const mangoLanguageCodes = [...mangoLanguagesSource.matchAll(/\{ code: "([a-z]+)", label:/g)].map((match) => match[1]);
+  assert.deepEqual(mangoLanguageCodes, ["de", "it", "fr", "es", "ru"],
+    "MANGO must expose exactly German, Italian, French, Spanish and Russian");
+  const myDubListCodes = [...myDubListSource.matchAll(/\{ code: "([a-z]+)", label:/g)].map((match) => match[1]);
+  assert.deepEqual(myDubListCodes, ["de", "it", "fr", "es", "ru"],
+    "MyDubList discovery must query only the five requested languages");
   assert.ok(myDubListSource.includes("mappings_anilist.jsonl") &&
     myDubListSource.includes("confidence/very-high/dubbed_") &&
     myDubListSource.includes("confidence/high/dubbed_") &&
@@ -254,13 +261,7 @@ try {
     pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Open DUB audio language menu"') &&
     pageSource.includes("No selectable audio tracks have been detected yet") &&
     pageSource.includes("This embedded provider does not expose its audio-track list") &&
-    pageSource.includes("const DUB_LANGUAGE_OPTIONS") &&
-    pageSource.includes('label: "Italian"') &&
-    pageSource.includes('label: "English"') &&
-    pageSource.includes('label: "German"') &&
-    pageSource.includes('label: "French"') &&
-    pageSource.includes('label: "Spanish"') &&
-    pageSource.includes('label: "Russian"') &&
+    pageSource.includes("const DUB_LANGUAGE_OPTIONS: readonly DubLanguageOption[] = MANGO_DUB_LANGUAGES;") &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
     pageSource.includes('"Supplier-attested human dub"') &&
@@ -269,6 +270,8 @@ try {
     pageSource.includes('"Cannot verify"') &&
     pageSource.includes("disabled={!track}") &&
     watchSource.includes("humanDubs") &&
+    partnerAdapter.includes("isMangoDubLanguage(language)") &&
+    partnerAdapter.includes('const key = language.toLowerCase().split("-")[0]') &&
     partnerAdapter.includes('dub.recordingType !== "human-recorded"') &&
     partnerAdapter.includes("rightsReference") &&
     partnerAdapter.includes("renditionName") &&

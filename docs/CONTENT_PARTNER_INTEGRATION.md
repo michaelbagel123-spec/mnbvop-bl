@@ -69,7 +69,7 @@ type AudioTrack = {
 };
 
 type HumanDubTrack = {
-  language: string;           // BCP-47, e.g. "en"
+  language: string;           // BCP-47 MANGO code: de, it, fr, es or ru
   label: string;              // Viewer-facing language/studio label
   renditionName: string;      // Exact HLS NAME or native audio-track label
   recordingType: "human-recorded";

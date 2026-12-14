@@ -27,7 +27,7 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 - **Wikimedia Commons** — keyless discovery and direct MP4/WebM playback for files whose Commons metadata declares CC BY 3.0/4.0, CC BY-SA 3.0/4.0 or CC0 and supplies creator attribution. ALFAMVIES excludes items with YouTube or Internet Archive credit/source evidence. A Commons metadata declaration is not an independent legal opinion; review individual licences before commercial use.
 - **Vimeo OTT** — optional adapter for an operator-owned or explicitly authorised public catalogue. It requires the server-side `VIMEO_OTT_API_KEY`; it does not search arbitrary Vimeo accounts.
 - **TMDB and Cinemeta** — metadata and discovery only. They do not provide video files or grant playback rights.
-- **MyDubList** — read-only anime dub-availability metadata from a CC BY 4.0 dataset. ALFAMVIES maps AniList IDs to MyAnimeList IDs and checks the English, Spanish, German, French, Italian and Russian listings. It does not provide audio files or playback links.
+- **MyDubList** — read-only anime dub-availability metadata from a CC BY 4.0 dataset. ALFAMVIES maps AniList IDs to MyAnimeList IDs and checks exactly the German, Italian, French, Spanish and Russian listings. It does not provide audio files or playback links.
 
 ### MANGO dub-availability discovery
 
@@ -51,9 +51,9 @@ Example feed fragment (illustrative only; the rendition name must match the actu
 {
   "humanDubs": [
     {
-      "language": "en",
-      "label": "English — studio dub",
-      "renditionName": "English",
+      "language": "it",
+      "label": "Italian — studio dub",
+      "renditionName": "Italian",
       "recordingType": "human-recorded",
       "rightsReference": "contract-avails-reference"
     }
