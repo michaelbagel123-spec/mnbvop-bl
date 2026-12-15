@@ -4,6 +4,7 @@ import { buildStreamlyServers } from "@/lib/streamly-servers";
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
+import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 
 export const dynamic = "force-dynamic";
 
@@ -46,9 +47,11 @@ function episodeNumber(value: string | null): number {
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
+  const preferredAudioLanguage = (request.nextUrl.searchParams.get("audioLanguage") || "it").trim().slice(0, 40);
   const playbackContext = {
     season: episodeNumber(request.nextUrl.searchParams.get("season")),
-    episode: episodeNumber(request.nextUrl.searchParams.get("episode"))
+    episode: episodeNumber(request.nextUrl.searchParams.get("episode")),
+    preferredAudioLanguage: preferredAudioLanguage || "it"
   };
 
   const playback = await resolveProviderPlayback(id, playbackContext);
@@ -125,6 +128,9 @@ export async function GET(request: NextRequest) {
     ? (cinemetaMatch[1] === "series" ? "series" : "movie")
     : null;
   const imdbId = cinemetaMatch ? (cinemetaMatch[2] || cinemetaMatch[1]) : null;
+  const stremioExternalIds = new Set<string>();
+  if (imdbId) stremioExternalIds.add(imdbId);
+  if (tmdbId) stremioExternalIds.add("tmdb:" + tmdbId);
 
   if (tmdbId && tmdbType) {
     mediaType = tmdbType;
@@ -220,7 +226,32 @@ export async function GET(request: NextRequest) {
 
   // Catalogue metadata and availability are not a video stream. Ask only registered,
   // authorised playback adapters for an exact title match; never infer a stream from TMDB.
-  const sourceCandidates = await searchPlayableCatalogue(title, sourceCategory, 12);
+  if (streamlyTmdbId) stremioExternalIds.add("tmdb:" + streamlyTmdbId);
+  if (tmdbId && tmdbType && stremioAddonConfigured()) {
+    const externalIdsPath = (tmdbType === "tv" ? "/tv/" : "/movie/") + tmdbId + "/external_ids";
+    const externalIds = await tmdbRequest<{ imdb_id?: string }>(externalIdsPath);
+    if (externalIds?.imdb_id && validImdbId(externalIds.imdb_id)) {
+      stremioExternalIds.add(externalIds.imdb_id);
+    }
+  }
+
+  const [catalogueCandidates, directIdCandidates] = await Promise.all([
+    searchPlayableCatalogue(title, sourceCategory, 12),
+    sourceCategory === "movie" || sourceCategory === "series"
+      ? searchStremioAddonsByExternalIds(
+          Array.from(stremioExternalIds),
+          sourceCategory,
+          { title, year: mediaYear },
+          playbackContext
+        )
+      : Promise.resolve([])
+  ]);
+  const candidateIds = new Set<string>();
+  const sourceCandidates = [...catalogueCandidates, ...directIdCandidates].filter((candidate) => {
+    if (candidateIds.has(candidate.id)) return false;
+    candidateIds.add(candidate.id);
+    return true;
+  });
   const expectedTitle = normalizeTitle(title);
   const matchingSources = sourceCandidates.filter((candidate) => {
     const candidateTitle = normalizeTitle(candidate.title);
