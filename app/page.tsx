@@ -5,6 +5,7 @@ import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-server
 import type Hls from "hls.js";
 import { GenreBrowser } from "@/app/components/genre-browser";
 import { PWAInstallButton } from "@/app/components/pwa-install";
+import { CollectionManager } from "@/app/components/collection-manager";
 
 type MediaType = "movie" | "tv" | "live";
 type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
@@ -251,31 +252,46 @@ type SearchCacheEntry = {
 function TitleCard({
   item,
   rank,
-  openTitle
+  openTitle,
+  saved,
+  onToggleSave
 }: {
   item: CatalogueItem;
   rank?: number;
   openTitle: (item: CatalogueItem) => void;
+  saved: boolean;
+  onToggleSave: () => void;
 }) {
   return (
-    <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => void openTitle(item)}>
-      <span className="poster-wrap">
-        {item.poster
-          ? <img className="poster-image" src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" />
-          : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
-        <span className="poster-shade" />
-        <span className="poster-play"><span>↗</span></span>
-        {item.directAvailable && <span className="card-source-tag">IN-PLAYER</span>}
-        {rank && <span className="rank-number">{rank}</span>}
-      </span>
-      <span className="title-card-copy">
-        <span className="title-row">
-          <strong>{item.title}</strong>
-          {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
+    <div className="cl-search-card">
+      <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => void openTitle(item)}>
+        <span className="poster-wrap">
+          {item.poster
+            ? <img className="poster-image" src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" />
+            : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
+          <span className="poster-shade" />
+          <span className="poster-play"><span>↗</span></span>
+          {item.directAvailable && <span className="card-source-tag">IN-PLAYER</span>}
+          {rank && <span className="rank-number">{rank}</span>}
         </span>
-        <span className="title-meta">{item.year || "Feature"} <i>•</i> {item.mediaType === "live" ? "Live" : item.mediaType === "tv" ? "Series" : "Movie"}</span>
-      </span>
-    </button>
+        <span className="title-card-copy">
+          <span className="title-row">
+            <strong>{item.title}</strong>
+            {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
+          </span>
+          <span className="title-meta">{item.year || "Feature"} <i>•</i> {item.mediaType === "live" ? "Live" : item.mediaType === "tv" ? "Series" : "Movie"}</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        className={"cl-search-save" + (saved ? " is-saved" : "")}
+        onClick={onToggleSave}
+        aria-label={saved ? "Remove " + item.title + " from your library" : "Add " + item.title + " to your library"}
+        title={saved ? "Remove from library" : "Add to library"}
+      >
+        {saved ? "✓" : "+"}
+      </button>
+    </div>
   );
 }
 
@@ -1405,7 +1421,7 @@ export default function Home() {
               <button type="button" className="cl-clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Clear ×</button>
             </div>
             {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
-            {!searchLoading && searchItems.length > 0 && <div className="title-grid cl-gutter cl-results-grid">{searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} />)}</div>}
+            {!searchLoading && searchItems.length > 0 && <div className="title-grid cl-gutter cl-results-grid">{searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} saved={myList.some((saved) => saved.id === item.id)} onToggleSave={() => toggleMyList(item)} />)}</div>}
             {!searchLoading && searchItems.length === 0 && !searchError && <div className="cl-gutter cl-no-results"><strong>{searchMessage ? "This category is not connected yet" : "No matching titles found"}</strong><span>{searchMessage || "Try another search."}</span></div>}
           </section>
         )}
@@ -1414,6 +1430,17 @@ export default function Home() {
         {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continue Watching", eyebrow: "PICK UP WHERE YOU LEFT OFF", description: "Your playback progress saved in this browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
         {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
+        {!searched && <CollectionManager
+          items={myList}
+          onRemove={(id) => setMyList((current) => current.filter((item) => item.id !== id))}
+          onImportItems={(importedItems) => setMyList((current) => {
+            const byId = new Map(current.map((item) => [item.id, item]));
+            for (const item of importedItems) {
+              if (!byId.has(item.id)) byId.set(item.id, item);
+            }
+            return [...byId.values()];
+          })}
+        />}
         {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>No discovery shelves are available right now.</strong><span>Try a search above.</span></div>}
         <GenreBrowser openTitle={openTitle} />
