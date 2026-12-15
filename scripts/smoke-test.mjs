@@ -42,8 +42,23 @@ try {
   const html = await home.text();
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const pwaSource = await readFile(new URL("../app/components/pwa-install.tsx", import.meta.url), "utf8");
+  const serviceWorkerSource = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
   assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
+  assert.ok(html.includes('rel="manifest" href="/manifest.webmanifest"'), "Homepage must link its installable web manifest");
+  assert.ok(pageSource.includes("<PWAInstallButton />") && pwaSource.includes("beforeinstallprompt") &&
+    pwaSource.includes('register("/sw.js"') && serviceWorkerSource.includes('"/offline.html"'),
+    "Homepage must register the PWA installer, service worker and offline fallback");
+  const manifestResponse = await request("/manifest.webmanifest");
+  assert.equal(manifestResponse.status, 200, "PWA manifest must return HTTP 200");
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.name, "ALFAMVIES", "PWA manifest must use ALFAMVIES branding");
+  assert.equal(manifest.display, "standalone", "PWA manifest must request standalone display");
+  for (const asset of ["/sw.js", "/offline.html", "/icon.svg"]) {
+    const assetResponse = await request(asset);
+    assert.equal(assetResponse.status, 200, "PWA asset must return HTTP 200: " + asset);
+  }
   assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
   assert.ok(html.includes("cl-hero"), "Homepage must render the full-bleed carousel hero");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");

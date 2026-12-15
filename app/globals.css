@@ -2557,3 +2557,18 @@ body{background:#080808;color:#f5f5f1}
 .watch-dub-note{margin:8px 8px 9px;padding:9px 10px;border:1px solid rgba(255,255,255,.08);border-radius:9px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.62);font-size:9px;line-height:1.55}
 .watch-dub-note{margin:6px 8px 9px;padding:9px 10px;border:1px solid rgba(255,255,255,.08);border-radius:9px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.66);font-size:10px;line-height:1.55}
 @media(max-width:560px){.watch-dub-trigger{min-width:54px;height:36px;padding:0 7px;font-size:9px}.watch-dub-menu{top:43px}}
+
+
+/* Installable ALFAMVIES app prompt and offline-install guidance. */
+.cl-header-install{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 13px;border:1px solid rgba(255,255,255,.13);border-radius:999px;background:rgba(255,255,255,.055);color:rgba(255,255,255,.88);font-size:11px;font-weight:750;letter-spacing:.025em;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.cl-header-install:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.24);transform:translateY(-1px)}
+.cl-header-install svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cl-install-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:22px;background:rgba(0,0,0,.7);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.cl-install-dialog{width:min(420px,100%);padding:25px;border:1px solid rgba(255,255,255,.14);border-radius:22px;background:linear-gradient(145deg,#172433,#080d15 75%);box-shadow:0 28px 90px rgba(0,0,0,.55)}
+.cl-install-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+.cl-install-dialog-head h2{margin:0;font-size:19px;font-weight:850;letter-spacing:-.035em}
+.cl-install-close{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(255,255,255,.12);border-radius:50%;background:rgba(255,255,255,.055);font-size:19px;cursor:pointer}
+.cl-install-dialog p{margin:9px 0;color:rgba(255,255,255,.72);font-size:13px;line-height:1.65}
+.cl-install-dialog .cl-install-hint{margin-top:16px;padding:12px 13px;border:1px solid rgba(97,217,255,.18);border-radius:12px;background:rgba(97,217,255,.07);color:rgba(255,255,255,.87)}
+@media(max-width:720px){.cl-header-install{min-width:40px;width:40px;height:40px;padding:0}.cl-header-install span{display:none}}
+@media(max-width:560px){.cl-header-install{min-width:36px;width:36px;height:36px}}

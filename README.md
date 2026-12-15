@@ -105,6 +105,12 @@ Vidy publishes iframe routes for movies, TV and anime using TMDB/AniList identif
 - **Anime dub discovery:** MANGO shows MyDubList availability reports for six target languages. These reports are never presented as playable audio or proof of human recording; the actual media track and supplier verification are still required.
 - **Source selection and status:** when more than one configured playback adapter resolves an exact title match, the player offers a source picker and lets the viewer switch between those configured sources. Third-party iframe checks can only report whether a host answered a network request; they cannot verify the selected title, playback, stream quality, audio/subtitle availability or distribution rights. Such legacy external embeds remain explicitly unverified and are not treated as authorised partner feeds.
 
+## Progressive web app
+
+ALFAMVIES can be installed from supported browsers. The app manifest, matching brand icon, service-worker registration and offline fallback provide an app-like shell; the service worker only caches the app shell and static Next.js assets. Search, catalogue APIs and video playback still require a network connection. On iPhone and iPad, use Safari's Share menu and choose **Add to Home Screen**.
+
+The install flow and PWA approach are informed by the installable-app features in [moviesrc](https://github.com/michelevettone/moviesrc). ALFAMVIES does not import that project's Vixsrc/VidSrc players or direct-stream resolver.
+
 ## Playback truthfulness
 
 A metadata result is not a playable stream. A TMDB regional watch-provider listing is not permission or a video URL for ALFAMVIES. Cards are marked in-player only when a registered adapter returns a resolvable media item. Unsupported categories return an explicit provider-status message rather than fake Play buttons.
