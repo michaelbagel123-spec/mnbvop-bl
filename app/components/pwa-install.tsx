@@ -1,0 +1,127 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type InstallChoice = {
+  outcome: "accepted" | "dismissed";
+  platform: string;
+};
+
+interface DeferredInstallPrompt extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<InstallChoice>;
+}
+
+export function PWAInstallButton() {
+  const [deferredPrompt, setDeferredPrompt] = useState<DeferredInstallPrompt | null>(null);
+  const [showInstructions, setShowInstructions] = useState(false);
+  const [installed, setInstalled] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
+
+  useEffect(() => {
+    const standalone = window.matchMedia("(display-mode: standalone)").matches ||
+      Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+    setInstalled(standalone);
+
+    const userAgent = navigator.userAgent;
+    setIsIOS(/iPad|iPhone|iPod/i.test(userAgent) ||
+      (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1));
+
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error: unknown) => {
+        console.warn("ALFAMVIES offline app shell could not be registered.", error);
+      });
+    }
+
+    const handleBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setDeferredPrompt(event as DeferredInstallPrompt);
+    };
+    const handleInstalled = () => {
+      setInstalled(true);
+      setDeferredPrompt(null);
+      setShowInstructions(false);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", handleInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
+
+  async function handleInstall() {
+    if (!deferredPrompt) {
+      setShowInstructions(true);
+      return;
+    }
+
+    try {
+      const promptEvent = deferredPrompt;
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      setDeferredPrompt(null);
+      if (choice.outcome === "accepted") setInstalled(true);
+    } catch {
+      setShowInstructions(true);
+    }
+  }
+
+  if (installed) return null;
+
+  return (
+    <>
+      <button
+        className="cl-header-install"
+        type="button"
+        onClick={() => void handleInstall()}
+        aria-label="Install ALFAMVIES"
+        aria-haspopup="dialog"
+        aria-expanded={showInstructions}
+        title="Install ALFAMVIES"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" />
+        </svg>
+        <span>Install</span>
+      </button>
+
+      {showInstructions && (
+        <div
+          className="cl-install-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowInstructions(false);
+          }}
+        >
+          <section className="cl-install-dialog" role="dialog" aria-modal="true" aria-labelledby="cl-install-title">
+            <div className="cl-install-dialog-head">
+              <h2 id="cl-install-title">Install ALFAMVIES</h2>
+              <button
+                type="button"
+                className="cl-install-close"
+                onClick={() => setShowInstructions(false)}
+                aria-label="Close install instructions"
+              >
+                ×
+              </button>
+            </div>
+            {isIOS ? (
+              <>
+                <p>On iPhone or iPad, open ALFAMVIES in Safari.</p>
+                <p>Tap the Share button, choose <strong>Add to Home Screen</strong>, then confirm with Add.</p>
+              </>
+            ) : (
+              <>
+                <p>Open your browser menu and choose <strong>Install ALFAMVIES</strong> or <strong>Add to Home Screen</strong>.</p>
+                <p>On desktop, look for the install icon in the address bar.</p>
+              </>
+            )}
+            <p className="cl-install-hint">The app shell can open offline after it has been loaded once. Searching and streaming still need an internet connection.</p>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
