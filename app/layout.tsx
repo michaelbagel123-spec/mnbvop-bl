@@ -3,7 +3,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ALFAMVIES — Movies, series & anime",
-  description: "Movies, series and anime on ALFAMVIES."
+  description: "Movies, series and anime on ALFAMVIES.",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg"
+  }
 };
 
 export const viewport: Viewport = {
