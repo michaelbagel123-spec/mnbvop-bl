@@ -15,6 +15,7 @@ export type PlaybackDelivery = "file" | "hls" | "dash" | "embed";
 export type PlaybackContext = {
   season?: number;
   episode?: number;
+  preferredAudioLanguage?: string;
 };
 export type RightsBasis = "open-license-declared" | "operator-managed-catalogue";
 
