@@ -295,19 +295,20 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
     if (!addons.length) return [];
 
     const results: StreamingCatalogueItem[] = [];
+    const resultLimit = Math.min(4, Math.max(1, limit));
     const seen = new Set<string>();
 
     // Sequential provider calls keep third-party load bounded and predictable.
     for (const addon of addons) {
-      if (results.length >= limit) break;
+      if (results.length >= resultLimit) break;
       const manifest = await loadManifest(addon);
       const catalogs = (manifest?.catalogs || []).filter((catalog) => {
         if (catalog.type !== type || !cleanText(catalog.id, 100)) return false;
         return Array.isArray(catalog.extra) && catalog.extra.some((extra) => extra.name === "search");
       });
 
-      for (const catalog of catalogs.slice(0, 3)) {
-        if (results.length >= limit) break;
+      for (const catalog of catalogs.slice(0, 1)) {
+        if (results.length >= resultLimit) break;
         const catalogId = cleanText(catalog.id, 100);
         const url = getCatalogUrl(addon, type, catalogId, clean);
         if (!url) continue;
@@ -322,7 +323,7 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
         const metas = isRecord(value) && Array.isArray(value.metas) ? value.metas : [];
 
         for (const rawMeta of metas) {
-          if (results.length >= limit || !isRecord(rawMeta)) break;
+          if (results.length >= resultLimit || !isRecord(rawMeta)) break;
           const meta = rawMeta as StremioMeta;
           const metaId = cleanText(meta.id, 512);
           const title = cleanText(meta.name, 240);
@@ -377,10 +378,10 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
     const addon = parseAddonConfig().find((candidate) => candidate.id === addonId);
     if (!addon) return null;
 
-    const cachedItem = itemCache.get(id);
-    const meta = cachedItem && cachedItem.expiresAt > Date.now()
-      ? null
-      : await getMeta(addon, type, metaId);
+    const cachedEntry = itemCache.get(id);
+    const cachedItem = cachedEntry && cachedEntry.expiresAt > Date.now() ? cachedEntry : undefined;
+    if (cachedEntry && !cachedItem) itemCache.delete(id);
+    const meta = cachedItem ? null : await getMeta(addon, type, metaId);
     const title = cachedItem?.item.title || cleanText(meta?.name, 240) || metaId;
     const year = cachedItem?.item.year || (meta ? getMetaYear(meta) : "");
     const overview = cachedItem?.item.overview || cleanText(meta?.description || meta?.overview, 3000);
