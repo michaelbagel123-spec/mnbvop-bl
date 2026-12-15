@@ -38,11 +38,20 @@ function justWatchSearchUrl(title: string, region: string): string {
   return url.toString();
 }
 
+function episodeNumber(value: string | null): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 && parsed <= 9999 ? parsed : 1;
+}
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
+  const playbackContext = {
+    season: episodeNumber(request.nextUrl.searchParams.get("season")),
+    episode: episodeNumber(request.nextUrl.searchParams.get("episode"))
+  };
 
-  const playback = await resolveProviderPlayback(id);
+  const playback = await resolveProviderPlayback(id, playbackContext);
   if (playback?.delivery === "hls") {
     const film = {
       title: playback.title,
@@ -56,13 +65,21 @@ export async function GET(request: NextRequest) {
       captions: playback.captions || [],
       humanDubs: (playback.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
     };
-    return NextResponse.json({ kind: "hls", film, playlistUrl: playback.url }, {
+    return NextResponse.json({
+      kind: "hls",
+      film,
+      playlistUrl: playback.url,
+      mediaType: playback.mediaType === "tv" ? "tv" : "movie",
+      sourceId: id
+    }, {
       headers: { "Cache-Control": "no-store" }
     });
   }
   if (playback?.delivery === "file") {
     return NextResponse.json({
       kind: "direct",
+      mediaType: playback.mediaType === "tv" ? "tv" : "movie",
+      sourceId: id,
       film: {
         title: playback.title,
         year: playback.year,
@@ -219,7 +236,7 @@ export async function GET(request: NextRequest) {
 
   const resolvedSources = (await Promise.all(matchingSources.map(async (candidate) => ({
     candidate,
-    playback: await resolveProviderPlayback(candidate.id)
+    playback: await resolveProviderPlayback(candidate.id, playbackContext)
   })))).filter((entry): entry is typeof entry & { playback: NonNullable<typeof entry.playback> } =>
     Boolean(entry.playback)
   );
@@ -227,7 +244,8 @@ export async function GET(request: NextRequest) {
   const sourceNames: Record<string, string> = {
     "wikimedia-commons": "Wikimedia Commons",
     "vimeo-ott": "Vimeo OTT",
-    "partner-feed": "Authorised content partner"
+    "partner-feed": "Authorised content partner",
+    "stremio-addons": "Configured Stremio add-on"
   };
   const sourceOptions: AuthorizedSourceOption[] = resolvedSources.flatMap(({ candidate, playback }) =>
     playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "embed"
@@ -255,6 +273,8 @@ export async function GET(request: NextRequest) {
     if (resolved.delivery === "file") {
       return NextResponse.json({
         kind: "direct",
+        mediaType: resolved.mediaType === "tv" ? "tv" : mediaType,
+        sourceId: resolvedSources[0].candidate.id,
         film: {
           title: resolved.title,
           year: resolved.year,
@@ -282,7 +302,13 @@ export async function GET(request: NextRequest) {
         captions: resolved.captions || [],
           humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
       };
-      return NextResponse.json({ kind: "hls", film, playlistUrl: resolved.url }, {
+      return NextResponse.json({
+        kind: "hls",
+        film,
+        playlistUrl: resolved.url,
+        mediaType: resolved.mediaType === "tv" ? "tv" : mediaType,
+        sourceId: resolvedSources[0].candidate.id
+      }, {
         headers: { "Cache-Control": "no-store" }
       });
     }

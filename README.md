@@ -29,6 +29,19 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 - **TMDB and Cinemeta** — metadata and discovery only. They do not provide video files or grant playback rights.
 - **MyDubList** — read-only anime dub-availability metadata from a CC BY 4.0 dataset. ALFAMVIES maps AniList IDs to MyAnimeList IDs and checks the English, Spanish, German, French, Italian and Russian listings. It does not provide audio files or playback links.
 
+### Stremio add-on playback adapter
+
+ALFAMVIES can connect an operator-reviewed Stremio add-on manifest for movies and TV episodes through `ALFAMVIES_STREMIO_ADDONS_JSON`. This is a generic Stremio protocol adapter; no public add-on is enabled by default. Each configured entry must include:
+
+- `id`, `name`, and an HTTPS `manifestUrl`;
+- `allowedHosts`: exact hostnames for the manifest, returned media and posters;
+- `territories` and `rightsReference` for the operator's title/territory entitlement review;
+- `operatorApproved: true`, with `ALFAMVIES_STREMIO_ADDONS_REVIEWED=true` set only after reviewing the source and applicable rights.
+
+The adapter searches Stremio movie/series catalogues and resolves the selected movie or exact season/episode. It accepts only HTTPS MP4, WebM and HLS URLs on the configured host allowlist. Redirects, magnet/torrent hashes, external-page links, arbitrary embeds, DASH and unrecognized media URLs are ignored. Requests are sequential, time-limited, response-size-limited and cached briefly to avoid unnecessary upstream load.
+
+Stremio stream metadata is not a human-dubbing attestation. When the loaded HLS/native media exposes an Italian audio track, MANGO can now select it as **detected audio** and remembers the preference across playback. The menu labels this separately as unverified audio; it does not call it a verified human dub. A **verified human dub** still requires the existing supplier-attested `humanDubs` record with a matching rendition name and language-specific rights reference. No add-on credentials, manifest URL, title catalogue or content feed is included in this repository.
+
 ### MANGO dub-availability discovery
 
 The GET /api/dubs?anilistId=<id> endpoint reads MyDubList's public CC BY 4.0 dataset. It first maps the AniList ID to its MyAnimeList ID, then checks the dataset's language lists. MyDubList confidence tiers mean: low (at least one automatic source or manual curation), normal (at least two), high (at least three), and very-high (at least four). Manually curated entries appear in every tier regardless of automatic source count. Partial entries are kept separate and are not complete dub reports.

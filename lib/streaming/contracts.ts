@@ -11,6 +11,11 @@ export type EntertainmentCategory =
 
 export type StreamingMediaType = "movie" | "tv" | "live" | "audio" | "game";
 export type PlaybackDelivery = "file" | "hls" | "dash" | "embed";
+
+export type PlaybackContext = {
+  season?: number;
+  episode?: number;
+};
 export type RightsBasis = "open-license-declared" | "operator-managed-catalogue";
 
 export type StreamingCatalogueItem = {
@@ -62,6 +67,7 @@ export type ResolvedPlayback = {
   attribution?: string;
   captions?: CaptionTrack[];
   humanDubs?: HumanDubTrack[];
+  mediaType?: "movie" | "tv" | "live";
 };
 
 export interface StreamingProviderAdapter {
@@ -70,7 +76,7 @@ export interface StreamingProviderAdapter {
   categories: readonly EntertainmentCategory[];
   configured(): boolean;
   search(query: string, category: EntertainmentCategory, limit?: number): Promise<StreamingCatalogueItem[]>;
-  resolve(id: string): Promise<ResolvedPlayback | null>;
+  resolve(id: string, context?: PlaybackContext): Promise<ResolvedPlayback | null>;
 }
 
 export type ProviderStatus =

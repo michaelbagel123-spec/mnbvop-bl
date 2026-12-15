@@ -154,8 +154,8 @@ function matchesHumanDubRendition(track: AudioTrackOption, dub: HumanDubOption):
 
 type WatchResult =
   | { kind: "source-options"; title: string; mediaType: "movie" | "tv"; sources: AuthorizedSourceOption[]; message: string }
-  | { kind: "direct"; film: OpenFilm }
-  | { kind: "hls"; film: OpenFilm; playlistUrl: string }
+  | { kind: "direct"; film: OpenFilm; mediaType?: "movie" | "tv"; sourceId?: string }
+  | { kind: "hls"; film: OpenFilm; playlistUrl: string; mediaType?: "movie" | "tv"; sourceId?: string }
   | { kind: "vimeo"; film: VimeoFilm }
   | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
@@ -598,6 +598,8 @@ export default function Home() {
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
     setStreamlyServerMenuOpen(false);
+    setStreamlySeason(1);
+    setStreamlyEpisode(1);
     setAuthorizedSources([]);
     setActiveAuthorizedSourceId("");
     setAuthorizedSourceMenuOpen(false);
@@ -627,7 +629,8 @@ export default function Home() {
     }
 
     try {
-      const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id), {
+      const episodeQuery = item.mediaType === "tv" ? "&season=1&episode=1" : "";
+      const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id) + episodeQuery, {
         cache: "no-store",
         signal: controller.signal
       });
@@ -639,7 +642,9 @@ export default function Home() {
           setActiveAuthorizedSourceId("");
         } else {
           setAuthorizedSources([]);
-          setActiveAuthorizedSourceId("");
+          setActiveAuthorizedSourceId(
+            result.kind === "direct" || result.kind === "hls" ? result.sourceId || "" : ""
+          );
         }
         setWatchResult(result);
       }
@@ -670,13 +675,21 @@ export default function Home() {
     resumeAppliedRef.current = "";
 
     try {
-      const response = await fetch("/api/watch?id=" + encodeURIComponent(source.id), {
+      const episodeQuery = watching?.mediaType === "tv"
+        ? "&season=" + encodeURIComponent(String(streamlySeason)) + "&episode=" + encodeURIComponent(String(streamlyEpisode))
+        : "";
+      const response = await fetch("/api/watch?id=" + encodeURIComponent(source.id) + episodeQuery, {
         cache: "no-store",
         signal: controller.signal
       });
       const result = await response.json() as WatchResult;
       if (!response.ok || result.kind === "source-options") throw new Error("Source resolution failed.");
-      if (!controller.signal.aborted) setWatchResult(result);
+      if (!controller.signal.aborted) {
+        setWatchResult(result);
+        if (result.kind === "direct" || result.kind === "hls") {
+          setActiveAuthorizedSourceId(result.sourceId || source.id);
+        }
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       if (!controller.signal.aborted) {
@@ -686,6 +699,42 @@ export default function Home() {
           message: "That authorised source could not be resolved. Choose another configured source."
         });
       }
+    } finally {
+      if (!controller.signal.aborted) setWatchLoading(false);
+    }
+  }
+
+  async function reloadAuthorizedEpisode(season = streamlySeason, episode = streamlyEpisode) {
+    const sourceId = activeAuthorizedSourceId ||
+      ((watchResult?.kind === "direct" || watchResult?.kind === "hls") ? watchResult.sourceId || "" : "");
+    if (!sourceId) return;
+
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setWatchLoading(true);
+    setPlayerError(false);
+    setAudioTracks([]);
+    setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
+    resumeAppliedRef.current = "";
+
+    try {
+      const url = "/api/watch?id=" + encodeURIComponent(sourceId) +
+        "&season=" + encodeURIComponent(String(season)) +
+        "&episode=" + encodeURIComponent(String(episode));
+      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      const result = await response.json() as WatchResult;
+      if (!response.ok || (result.kind !== "direct" && result.kind !== "hls")) {
+        throw new Error("Episode source could not be resolved.");
+      }
+      if (!controller.signal.aborted) {
+        setWatchResult({ ...result, sourceId: result.sourceId || sourceId });
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (!controller.signal.aborted) setPlayerError(true);
     } finally {
       if (!controller.signal.aborted) setWatchLoading(false);
     }
@@ -871,8 +920,7 @@ export default function Home() {
         const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
-            matchesPreferredLanguage([track.language, track.name], preferredLanguage) &&
-            (result.film.humanDubs || []).some((dub) => matchesHumanDubRendition(track, dub))
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
           );
           if (preferredTrack) {
             for (let index = 0; index < nativeTracks.length; index += 1) {
@@ -1013,8 +1061,7 @@ export default function Home() {
         const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
-            matchesPreferredLanguage([track.language, track.name], preferredLanguage) &&
-            (result.film.humanDubs || []).some((dub) => matchesHumanDubRendition(track, dub))
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
           );
           if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
             hls.audioTrack = preferredTrack.id;
@@ -1331,12 +1378,15 @@ export default function Home() {
                 <span className="watch-topbar-divider" />
                 <div className="watch-now-title">
                   <strong id="watch-title">{watching.title}</strong>
-                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{watchResult?.kind === "streamly" && watchResult.mediaType === "tv" ? " · S" + String(streamlySeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
+                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "streamly" && watchResult.mediaType === "tv") || ((watchResult?.kind === "direct" || watchResult?.kind === "hls") && watchResult.mediaType === "tv")) ? " · S" + String(streamlySeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
                 </div>
               </div>
 
               <div className="watch-topbar-actions">
-                {watchResult?.kind === "streamly" && watchResult.mediaType === "tv" && (
+                {(
+                  (watchResult?.kind === "streamly" && watchResult.mediaType === "tv") ||
+                  ((watchResult?.kind === "direct" || watchResult?.kind === "hls") && watchResult.mediaType === "tv")
+                ) && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
                     <label>SEASON
                       <input type="number" min="1" max="9999" value={streamlySeason} onChange={(event) => {
@@ -1350,9 +1400,20 @@ export default function Home() {
                          setStreamlyIframeError(false);
                       }} />
                     </label>
+                    {watchResult?.kind !== "streamly" && (
+                      <button className="watch-icon-control" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
+                        void reloadAuthorizedEpisode(streamlySeason, streamlyEpisode);
+                      }}>
+                        Load
+                      </button>
+                    )}
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
-                      setStreamlyEpisode((current) => current + 1);
-                       setStreamlyIframeError(false);
+                      const nextEpisode = streamlyEpisode + 1;
+                      setStreamlyEpisode(nextEpisode);
+                      setStreamlyIframeError(false);
+                      if (watchResult?.kind === "direct" || watchResult?.kind === "hls") {
+                        void reloadAuthorizedEpisode(streamlySeason, nextEpisode);
+                      }
                     }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7M3 5v14" /></svg>
                     </button>
@@ -1433,9 +1494,11 @@ export default function Home() {
                             matchesPreferredLanguage([candidate.language], language.code)
                           );
                           const detectedTrack = audioTracks.find((candidate) => matchesDubLanguage(candidate, language));
-                          const track = declaredDub
+                          const verifiedTrack = declaredDub
                             ? audioTracks.find((candidate) => matchesHumanDubRendition(candidate, declaredDub))
                             : undefined;
+                          const track = verifiedTrack || detectedTrack;
+                          const verifiedHumanDub = Boolean(verifiedTrack);
                           const selected = Boolean(track && track.id === activeAudioTrack);
                           const embeddedProvider = watchResult?.kind === "streamly" || watchResult?.kind === "vimeo";
                           const listedDub = dubAvailability?.languages.find((candidate) => candidate.code === language.code);
@@ -1451,12 +1514,14 @@ export default function Home() {
                                     ? "MyDubList: partial listing"
                                     : null;
                           const status = track
-                            ? "Supplier-attested human dub"
+                            ? verifiedHumanDub
+                              ? "Supplier-attested human dub"
+                              : declaredDub
+                                ? "Detected audio track · supplier mapping not matched"
+                                : "Detected audio track · dub provenance not verified"
                             : declaredDub
                               ? "Declared, media track missing"
-                              : detectedTrack
-                                ? "Not verified as human dub"
-                                : listedStatus
+                              : listedStatus
                                   ? listedStatus + " — audio not connected"
                                   : dubAvailabilityLoading
                                     ? "Checking dub listings…"

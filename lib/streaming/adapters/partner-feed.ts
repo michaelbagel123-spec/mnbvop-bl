@@ -203,6 +203,7 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
     return {
       providerId: "partner-feed", itemId: entry.id, delivery: entry.playback.delivery, url: entry.playback.url,
       mimeType: entry.playback.mimeType, title: entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
+      mediaType: entry.mediaType,
       rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
       licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution,
       captions: entry.captions,

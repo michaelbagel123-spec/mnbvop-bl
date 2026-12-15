@@ -140,6 +140,12 @@ try {
     "Vidy must remain disabled until rights and commercial embedding are verified");
   assert.equal(providerDirectory.providers.find((item) => item.id === "sofast")?.status, "partner-required",
     "SoFast must not be presented as connected before a supplier agreement");
+  assert.ok(providerDirectory.providers.some((item) => item.id === "stremio-addons"),
+    "Provider directory must expose the allowlisted Stremio adapter");
+  if (process.env.ALFAMVIES_STREMIO_ADDONS_REVIEWED !== "true") {
+    assert.equal(providerDirectory.providers.find((item) => item.id === "stremio-addons")?.status, "needs-configuration",
+      "Stremio add-ons must remain disabled until an operator reviews and configures them");
+  }
   assert.equal(providerDirectory.providers.find((item) => item.id === "sports-rights-partners")?.status, "partner-required",
     "Sports streams must not be advertised as connected without rights");
 
@@ -191,6 +197,7 @@ try {
   const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
   const streamlyServers = await readFile(new URL("../lib/streamly-servers.ts", import.meta.url), "utf8");
   const partnerAdapter = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
+  const stremioAdapter = await readFile(new URL("../lib/streaming/adapters/stremio-addon.ts", import.meta.url), "utf8");
 
   assert.ok(!watchSource.includes("@/lib/youtube") && !watchSource.toLowerCase().includes("youtube"),
     "Playback must not call or embed YouTube");
@@ -265,7 +272,7 @@ try {
     pageSource.includes("matchesHumanDubRendition") &&
     pageSource.includes('"Supplier-attested human dub"') &&
     pageSource.includes('"No verified human dub"') &&
-    pageSource.includes('"Not verified as human dub"') &&
+    pageSource.includes('"Detected audio track · dub provenance not verified"') &&
     pageSource.includes('"Cannot verify"') &&
     pageSource.includes("disabled={!track}") &&
     watchSource.includes("humanDubs") &&
@@ -274,7 +281,28 @@ try {
     partnerAdapter.includes("renditionName") &&
     partnerAdapter.includes('"vubiquity"') &&
     partnerAdapter.includes("fast-channels-tv|vubiquity"),
-    "MANGO must only enable supplier-attested human-recorded dubs from supported partner feeds when the exact audio rendition is present");
+    "MANGO must distinguish verified human dubs from source-detected audio while retaining exact rendition checks for verified dubs");
+  assert.ok(stremioAdapter.includes("ALFAMVIES_STREMIO_ADDONS_REVIEWED") &&
+    stremioAdapter.includes("allowedHosts") &&
+    stremioAdapter.includes('redirect: "manual"') &&
+    stremioAdapter.includes("streamId") &&
+    stremioAdapter.includes(".m3u8") &&
+    stremioAdapter.includes(".mp4") &&
+    stremioAdapter.includes(".webm") &&
+    stremioAdapter.includes("Torrent hashes, magnets") &&
+    !stremioAdapter.includes("infoHash"),
+    "Stremio adapter must enforce reviewed HTTPS host allowlists and accept only direct MP4/WebM/HLS streams");
+  assert.ok(watchSource.includes("episodeNumber") &&
+    watchSource.includes("playbackContext") &&
+    watchSource.includes("resolveProviderPlayback(candidate.id, playbackContext)") &&
+    pageSource.includes("reloadAuthorizedEpisode") &&
+    pageSource.includes('title="Load episode"') &&
+    pageSource.includes('sourceId?: string'),
+    "Movie/series playback must resolve the selected Stremio season and episode through the same provider contract");
+  assert.ok(envExample.includes("ALFAMVIES_STREMIO_ADDONS_JSON") &&
+    envExample.includes("ALFAMVIES_STREMIO_ADDONS_REVIEWED"),
+    "Stremio add-on configuration must be documented without shipping a default source");
+
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
@@ -311,6 +339,7 @@ try {
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
+  console.log("PASS allowlisted Stremio add-on adapter, Italian detected-audio selection and TV episode resolution");
   console.log("PASS Streamly-compatible 11-server embed list, watch API wiring and episode/server controls");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
