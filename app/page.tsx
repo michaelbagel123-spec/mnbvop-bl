@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-servers";
 import type Hls from "hls.js";
 import { GenreBrowser } from "@/app/components/genre-browser";
+import { PWAInstallButton } from "@/app/components/pwa-install";
 
 type MediaType = "movie" | "tv" | "live";
 type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
@@ -1293,6 +1294,7 @@ export default function Home() {
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
               <span>Search</span><kbd>Ctrl K</kbd>
             </button>
+            <PWAInstallButton />
             <a className="cl-header-library" href="#my-list" aria-label="Open library" title="Library">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.5L6 21z" /></svg>
               {myList.length > 0 && <span>{myList.length}</span>}
