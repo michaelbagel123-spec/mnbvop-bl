@@ -113,13 +113,37 @@ function audioTrackLabel(label: string | undefined, language: string | undefined
   }
 }
 
+const AUDIO_LANGUAGE_PRIMARY: Record<string, string> = {
+  it: "it", ita: "it", italian: "it", italiano: "it",
+  en: "en", eng: "en", english: "en",
+  de: "de", deu: "de", ger: "de", german: "de", deutsch: "de",
+  fr: "fr", fra: "fr", fre: "fr", french: "fr", francais: "fr", français: "fr",
+  es: "es", spa: "es", spanish: "es", espanol: "es", español: "es",
+  ru: "ru", rus: "ru", russian: "ru"
+};
+
+function languagePrimary(value: string): string {
+  const clean = value.trim().toLocaleLowerCase().replace(/_/g, "-");
+  const base = clean.split("-")[0];
+  return AUDIO_LANGUAGE_PRIMARY[clean] || AUDIO_LANGUAGE_PRIMARY[base] || base;
+}
+
 function matchesPreferredLanguage(values: Array<string | undefined>, preferred: string): boolean {
-  const wanted = preferred.trim().toLocaleLowerCase().replace(/_/g, "-");
+  const wanted = languagePrimary(preferred);
   if (!wanted) return false;
-  return values.some((value) => {
-    const candidate = value?.trim().toLocaleLowerCase().replace(/_/g, "-");
-    return Boolean(candidate && (candidate === wanted || candidate.split("-")[0] === wanted.split("-")[0]));
-  });
+  return values.some((value) => Boolean(value && languagePrimary(value) === wanted));
+}
+
+function getPreferredAudioLanguage(): string {
+  try {
+    return languagePrimary(window.localStorage.getItem("alfamvies:preferred-audio-language") || "it");
+  } catch {
+    return "it";
+  }
+}
+
+function audioLanguageQuery(): string {
+  return "&audioLanguage=" + encodeURIComponent(getPreferredAudioLanguage());
 }
 
 type DubLanguageOption = { code: string; label: string; flag: string; aliases: string[] };
@@ -630,7 +654,7 @@ export default function Home() {
 
     try {
       const episodeQuery = item.mediaType === "tv" ? "&season=1&episode=1" : "";
-      const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id) + episodeQuery, {
+      const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id) + episodeQuery + audioLanguageQuery(), {
         cache: "no-store",
         signal: controller.signal
       });
@@ -678,7 +702,7 @@ export default function Home() {
       const episodeQuery = watching?.mediaType === "tv"
         ? "&season=" + encodeURIComponent(String(streamlySeason)) + "&episode=" + encodeURIComponent(String(streamlyEpisode))
         : "";
-      const response = await fetch("/api/watch?id=" + encodeURIComponent(source.id) + episodeQuery, {
+      const response = await fetch("/api/watch?id=" + encodeURIComponent(source.id) + episodeQuery + audioLanguageQuery(), {
         cache: "no-store",
         signal: controller.signal
       });
@@ -723,7 +747,8 @@ export default function Home() {
     try {
       const url = "/api/watch?id=" + encodeURIComponent(sourceId) +
         "&season=" + encodeURIComponent(String(season)) +
-        "&episode=" + encodeURIComponent(String(episode));
+        "&episode=" + encodeURIComponent(String(episode)) +
+        audioLanguageQuery();
       const response = await fetch(url, { cache: "no-store", signal: controller.signal });
       const result = await response.json() as WatchResult;
       if (!response.ok || (result.kind !== "direct" && result.kind !== "hls")) {
@@ -917,7 +942,7 @@ export default function Home() {
         }
         setAudioTracks(options);
 
-        const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
+        const preferredLanguage = readPreference("alfamvies:preferred-audio-language") || "it";
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
             matchesPreferredLanguage([track.language, track.name], preferredLanguage)
@@ -1058,7 +1083,7 @@ export default function Home() {
         }));
         setAudioTracks(options);
 
-        const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
+        const preferredLanguage = readPreference("alfamvies:preferred-audio-language") || "it";
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
             matchesPreferredLanguage([track.language, track.name], preferredLanguage)
