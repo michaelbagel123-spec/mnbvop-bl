@@ -38,6 +38,7 @@ const cache = new Map<string, { expiresAt: number; offers: JustWatchMovieOffer[]
 const SUBSCRIPTION_ONLY = new Set([
   "Now TV",
   "Amazon Prime Video",
+  "Amazon Prime Video with Ads",
   "Netflix",
   "Disney Plus",
   "Sky Go",
@@ -139,15 +140,17 @@ export async function getJustWatchMovieOffers(
     const match = candidates[0];
     const byProvider = new Map<string, JustWatchMovieOffer>();
     for (const offer of match?.offers || []) {
-      const provider = offer.package?.clearName?.trim() || "";
+      const packageName = offer.package?.clearName?.trim() || "";
       const url = safeHttpsUrl(offer.standardWebURL);
       const monetization = (offer.monetizationType || "").toUpperCase();
-      if (!provider || !url) continue;
+      if (!packageName || !url) continue;
 
+      let provider = packageName;
       let availability: JustWatchMovieOffer["availability"] | null = null;
-      if ((monetization === "FREE" || monetization === "ADS") && !SUBSCRIPTION_ONLY.has(provider)) {
+      if ((monetization === "FREE" || monetization === "ADS") && !SUBSCRIPTION_ONLY.has(packageName)) {
         availability = monetization === "ADS" ? "With ads" : "Free";
-      } else if (monetization === "FLATRATE" && PRIME_PACKAGES.has(provider)) {
+      } else if (monetization === "FLATRATE" && PRIME_PACKAGES.has(packageName)) {
+        provider = "Prime Video";
         availability = "Prime Video subscription";
       }
       if (!availability || byProvider.has(provider)) continue;
