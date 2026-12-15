@@ -255,7 +255,10 @@ try {
     watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
     pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
     "Multiple exact-match configured playback sources must be selectable and switchable in the player");
-  assert.ok(pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
+  assert.ok(pageSource.includes('AUDIO_LANGUAGE_PRIMARY') &&
+    pageSource.includes('readPreference("alfamvies:preferred-audio-language") || "it"') &&
+    pageSource.includes("audioLanguageQuery") &&
+    pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-dub-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
     pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Open DUB audio language menu"') &&
@@ -285,6 +288,9 @@ try {
   assert.ok(stremioAdapter.includes("ALFAMVIES_STREMIO_ADDONS_REVIEWED") &&
     stremioAdapter.includes("allowedHosts") &&
     stremioAdapter.includes('redirect: "manual"') &&
+    stremioAdapter.includes("searchStremioAddonsByExternalIds") &&
+    stremioAdapter.includes("idPrefixes") &&
+    stremioAdapter.includes("preferredStreamScore") &&
     stremioAdapter.includes("streamId") &&
     stremioAdapter.includes(".m3u8") &&
     stremioAdapter.includes(".mp4") &&
@@ -292,7 +298,9 @@ try {
     stremioAdapter.includes("Torrent hashes, magnets") &&
     !stremioAdapter.includes("infoHash"),
     "Stremio adapter must enforce reviewed HTTPS host allowlists and accept only direct MP4/WebM/HLS streams");
-  assert.ok(watchSource.includes("episodeNumber") &&
+  assert.ok(watchSource.includes("searchStremioAddonsByExternalIds") &&
+    watchSource.includes("preferredAudioLanguage") &&
+    watchSource.includes("episodeNumber") &&
     watchSource.includes("playbackContext") &&
     watchSource.includes("resolveProviderPlayback(candidate.id, playbackContext)") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
