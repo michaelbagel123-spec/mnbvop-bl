@@ -509,7 +509,6 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
     const rankedStreams = streams
       .filter(isRecord)
       .map((rawStream, index) => ({
-        stream: rawStream as StremioStream,
         index,
         score: preferredStreamScore(rawStream as StremioStream, preferredLanguage),
         resolved: getStreamUrl(rawStream as StremioStream, addon.allowedHosts)
