@@ -8,6 +8,7 @@ import type {
 } from "@/lib/streaming/contracts";
 import { playbackAdapters } from "@/lib/streaming/adapters";
 import { partnerFeedConfigured, partnerFeedProviderId } from "@/lib/streaming/adapters/partner-feed";
+import { stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 
 const allCategories: Array<{ id: EntertainmentCategory; title: string; summary: string }> = [
   {
@@ -77,6 +78,7 @@ export function getProviderDirectory(): ProviderDescriptor[] {
   const tmdbReady = tmdbConfigured();
   const partnerReady = partnerFeedConfigured();
   const partnerId = partnerFeedProviderId();
+  const stremioReady = stremioAddonConfigured();
 
   return [
     provider(
@@ -174,6 +176,19 @@ export function getProviderDirectory(): ProviderDescriptor[] {
         ? "Verify the supplier agreement, Italian entitlements, stream access, CORS and in-player playback before launch."
         : "Confirm catalogue, territory rights, player/feed options and platform distribution terms.",
       "https://fastchannelstv.com/"
+    ),
+    provider(
+      "stremio-addons",
+      "Operator-allowlisted Stremio add-ons",
+      stremioReady ? "connected-unverified" : "needs-configuration",
+      stremioReady,
+      ["movie", "series"],
+      ["catalogue", "playback", "on-demand"],
+      "Search and resolve movie and episodic streams from operator-allowlisted Stremio add-ons. Only direct MP4/WebM files and HLS manifests on explicitly allowed HTTPS hosts are accepted; torrent hashes and external embeds are ignored.",
+      stremioReady
+        ? "Test Italian audio renditions title by title and check the matching supplier/territory entitlement before public launch."
+        : "Configure ALFAMVIES_STREMIO_ADDONS_JSON with a reviewed add-on manifest, exact media hosts, territory and entitlement reference.",
+      "https://github.com/Stremio/stremio-addons"
     ),
     provider(
       "sports-rights-partners",
