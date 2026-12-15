@@ -20,6 +20,8 @@ type AddonConfig = {
 type AddonManifest = {
   id?: string;
   name?: string;
+  types?: string[];
+  idPrefixes?: string[];
   catalogs?: Array<{
     type?: string;
     id?: string;
@@ -42,6 +44,8 @@ type StremioMeta = {
 type StremioStream = {
   name?: string;
   title?: string;
+  description?: string;
+  language?: string;
   url?: string;
   type?: string;
   behaviorHints?: { mimeType?: string };
@@ -54,6 +58,7 @@ const MAX_JSON_BYTES = 1_500_000;
 const REQUEST_TIMEOUT_MS = 7_000;
 const manifestCache = new Map<string, CacheEntry>();
 const catalogueCache = new Map<string, CacheEntry>();
+const streamCache = new Map<string, CacheEntry>();
 const itemCache = new Map<string, { item: StreamingCatalogueItem; expiresAt: number }>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -210,7 +215,7 @@ async function loadManifest(addon: AddonConfig): Promise<AddonManifest | null> {
     addon.allowedHosts,
     5 * 60_000
   );
-  if (!isRecord(value) || !Array.isArray(value.catalogs)) return null;
+  if (!isRecord(value) || (!Array.isArray(value.catalogs) && !Array.isArray(value.types))) return null;
   return value as AddonManifest;
 }
 
@@ -230,6 +235,60 @@ function getMetaYear(meta: StremioMeta): string {
     : cleanText(meta.releaseInfo, 80);
   const match = candidate.match(/\b(?:19|20)\d{2}\b/);
   return match?.[0] || "";
+}
+
+function manifestSupports(manifest: AddonManifest, type: "movie" | "series", metaId: string): boolean {
+  const supportsType = Array.isArray(manifest.types)
+    ? manifest.types.includes(type)
+    : (manifest.catalogs || []).some((catalog) => catalog.type === type);
+  if (!supportsType) return false;
+
+  const prefixes = Array.isArray(manifest.idPrefixes)
+    ? manifest.idPrefixes.filter((prefix) => typeof prefix === "string" && prefix.trim())
+    : [];
+  return !prefixes.length || prefixes.some((prefix) => metaId.toLowerCase().startsWith(prefix.toLowerCase()));
+}
+
+function getStreamsUrl(addon: AddonConfig, type: "movie" | "series", metaId: string, context?: PlaybackContext): URL | null {
+  const season = Math.min(9999, Math.max(1, Math.floor(context?.season || 1)));
+  const episode = Math.min(9999, Math.max(1, Math.floor(context?.episode || 1)));
+  const streamId = type === "series" ? metaId + ":" + season + ":" + episode : metaId;
+  try {
+    const url = new URL("stream/" + type + "/" + encodeURIComponent(streamId) + ".json", addon.baseUrl);
+    return allowedUrl(url.toString(), addon.allowedHosts) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+const LANGUAGE_PRIMARY: Record<string, string> = {
+  it: "it", ita: "it", italian: "it", italiano: "it",
+  en: "en", eng: "en", english: "en",
+  de: "de", deu: "de", ger: "de", german: "de", deutsch: "de",
+  fr: "fr", fra: "fr", fre: "fr", french: "fr", francais: "fr", français: "fr",
+  es: "es", spa: "es", spanish: "es", espanol: "es", español: "es",
+  ru: "ru", rus: "ru", russian: "ru"
+};
+
+function languageKey(value: string): string {
+  const clean = value.trim().toLowerCase().replace(/_/g, "-");
+  const base = clean.split("-")[0];
+  return LANGUAGE_PRIMARY[clean] || LANGUAGE_PRIMARY[base] || base;
+}
+
+function preferredStreamScore(stream: StremioStream, preferredLanguage: string): number {
+  const preferred = languageKey(preferredLanguage || "it");
+  if (stream.language && languageKey(stream.language) === preferred) return 3;
+
+  const aliases = Object.entries(LANGUAGE_PRIMARY)
+    .filter((entry) => entry[1] === preferred)
+    .map((entry) => entry[0])
+    .filter((alias) => alias.length >= 3);
+  const hints = [stream.name, stream.title, stream.description]
+    .filter((value): value is string => typeof value === "string")
+    .join(" ")
+    .toLowerCase();
+  return aliases.some((alias) => new RegExp("(^|[^a-z])" + alias + "([^a-z]|$)", "i").test(hints)) ? 2 : 0;
 }
 
 function mapCategory(category: EntertainmentCategory): "movie" | "series" | null {
@@ -259,7 +318,7 @@ async function getMeta(addon: AddonConfig, type: "movie" | "series", metaId: str
   }
 }
 
-function getStreamUrl(stream: StremioStream, hosts: Set<string>): { url: string; delivery: "file" | "hls"; mimeType: string } | null {
+export function getStreamUrl(stream: StremioStream, hosts: Set<string>): { url: string; delivery: "file" | "hls"; mimeType: string } | null {
   const url = allowedUrl(stream.url, hosts);
   if (!url) return null;
 
@@ -278,6 +337,61 @@ function getStreamUrl(stream: StremioStream, hosts: Set<string>): { url: string;
 
   // Torrent hashes, magnets, external pages, DASH and opaque embeds are intentionally not resolved.
   return null;
+}
+
+export async function searchStremioAddonsByExternalIds(
+  externalIds: string[],
+  category: EntertainmentCategory,
+  details: { title: string; year: string; overview?: string; poster?: string | null },
+  context?: PlaybackContext
+): Promise<StreamingCatalogueItem[]> {
+  const type = mapCategory(category);
+  if (!type || !details.title.trim()) return [];
+
+  const metaIds = Array.from(new Set(externalIds
+    .map((value) => value.trim())
+    .filter((value) => /^(?:tt\d{5,12}|tmdb:\d{1,12})$/i.test(value))
+  )).slice(0, 4);
+  if (!metaIds.length) return [];
+
+  const results: StreamingCatalogueItem[] = [];
+  for (const addon of parseAddonConfig()) {
+    const manifest = await loadManifest(addon);
+    if (!manifest) continue;
+
+    for (const metaId of metaIds) {
+      if (!manifestSupports(manifest, type, metaId)) continue;
+      const url = getStreamsUrl(addon, type, metaId, context);
+      if (!url) continue;
+
+      const value = await cachedJson(streamCache, "streams:" + url.toString(), url, addon.allowedHosts, 20_000);
+      const streams = isRecord(value) && Array.isArray(value.streams) ? value.streams : [];
+      if (!streams.some((raw) => isRecord(raw) && getStreamUrl(raw as StremioStream, addon.allowedHosts))) continue;
+
+      const id = makeItemId(addon.id, type, metaId);
+      const item: StreamingCatalogueItem = {
+        id,
+        providerId: "stremio-addons",
+        category,
+        mediaType: type === "series" ? "tv" : "movie",
+        title: cleanText(details.title, 240),
+        year: cleanText(details.year, 4),
+        overview: cleanText(details.overview, 3000),
+        poster: allowedUrl(details.poster, addon.allowedHosts)?.toString() || null,
+        playbackAvailable: true,
+        rightsBasis: "operator-managed-catalogue"
+      };
+      if (itemCache.size > 160) {
+        const oldest = itemCache.keys().next().value;
+        if (oldest) itemCache.delete(oldest);
+      }
+      itemCache.set(id, { item, expiresAt: Date.now() + 10 * 60_000 });
+      results.push(item);
+      break;
+    }
+  }
+
+  return results;
 }
 
 export const stremioAddonAdapter: StreamingProviderAdapter = {
@@ -387,22 +501,24 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
     const overview = cachedItem?.item.overview || cleanText(meta?.description || meta?.overview, 3000);
     const poster = cachedItem?.item.poster || allowedUrl(meta?.poster, addon.allowedHosts)?.toString() || null;
 
-    const season = Math.min(9999, Math.max(1, Math.floor(context?.season || 1)));
-    const episode = Math.min(9999, Math.max(1, Math.floor(context?.episode || 1)));
-    const streamId = type === "series" ? metaId + ":" + season + ":" + episode : metaId;
-
-    let streamUrl: URL;
-    try {
-      streamUrl = new URL("stream/" + type + "/" + encodeURIComponent(streamId) + ".json", addon.baseUrl);
-    } catch {
-      return null;
-    }
-    const value = await fetchJson(streamUrl, addon.allowedHosts);
+    const streamUrl = getStreamsUrl(addon, type, metaId, context);
+    if (!streamUrl) return null;
+    const value = await cachedJson(streamCache, "streams:" + streamUrl.toString(), streamUrl, addon.allowedHosts, 20_000);
     const streams = isRecord(value) && Array.isArray(value.streams) ? value.streams : [];
+    const preferredLanguage = context?.preferredAudioLanguage || "it";
+    const rankedStreams = streams
+      .filter(isRecord)
+      .map((rawStream, index) => ({
+        stream: rawStream as StremioStream,
+        index,
+        score: preferredStreamScore(rawStream as StremioStream, preferredLanguage),
+        resolved: getStreamUrl(rawStream as StremioStream, addon.allowedHosts)
+      }))
+      .filter((entry) => entry.resolved !== null)
+      .sort((a, b) => b.score - a.score || a.index - b.index);
 
-    for (const rawStream of streams) {
-      if (!isRecord(rawStream)) continue;
-      const resolved = getStreamUrl(rawStream as StremioStream, addon.allowedHosts);
+    for (const entry of rankedStreams) {
+      const resolved = entry.resolved;
       if (!resolved) continue;
 
       return {
