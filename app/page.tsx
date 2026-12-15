@@ -920,8 +920,7 @@ export default function Home() {
         const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
-            matchesPreferredLanguage([track.language, track.name], preferredLanguage) &&
-            true
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
           );
           if (preferredTrack) {
             for (let index = 0; index < nativeTracks.length; index += 1) {
@@ -1062,8 +1061,7 @@ export default function Home() {
         const preferredLanguage = readPreference("alfamvies:preferred-audio-language");
         if (preferredLanguage) {
           const preferredTrack = options.find((track) =>
-            matchesPreferredLanguage([track.language, track.name], preferredLanguage) &&
-            true
+            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
           );
           if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
             hls.audioTrack = preferredTrack.id;
