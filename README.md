@@ -141,3 +141,10 @@ Keep credentials server-side. No credential is hard-coded into the repository.
 ## Attribution
 
 The TMDB attribution notice and approved logo are presented on the in-app `/credits` page rather than in the global homepage footer, following TMDB's API attribution guidance. Commons media retains the creator attribution and licence details returned by Commons; follow each file's licence terms.
+
+
+## Personal collection catalogue
+
+ALFAMVIES includes a browser-local collection manager in the Library, adapted from the inventory workflow in [jareddreyer/catalogue](https://github.com/jareddreyer/catalogue). Saved titles can be marked as wanted, owned, physical, digital, or available through a streaming service, with optional format, quality, owner, season coverage, and notes. Search results can be added directly to the Library.
+
+The collection is stored in the current browser's local storage; it is not an account-backed or shared catalogue. Use **Export backup** and **Import backup** in Collection details to move or restore the saved titles and their metadata. This is a collection-tracking feature only: it does not add video sources or change playback or MANGO audio behaviour.
