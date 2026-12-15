@@ -166,6 +166,7 @@ try {
   assert.equal(invalidDubAvailability.status, 400, "MyDubList lookup must reject malformed AniList IDs");
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const justWatchSource = await readFile(new URL("../lib/justwatch-offers.ts", import.meta.url), "utf8");
   const myDubListSource = await readFile(new URL("../lib/mydublist.ts", import.meta.url), "utf8");
   const dubApiSource = await readFile(new URL("../app/api/dubs/route.ts", import.meta.url), "utf8");
   const searchSource = await readFile(new URL("../app/api/search/route.ts", import.meta.url), "utf8");
@@ -336,6 +337,14 @@ try {
     "Commons adapter must reject prohibited upstream credits");
   assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.toLowerCase().includes("attribution"),
     "Commons adapter must require licence metadata and creator attribution");
+
+  assert.ok(watchSource.includes("getJustWatchMovieOffers") && watchSource.includes("justWatchOffers") &&
+    justWatchSource.includes("standardWebURL") && justWatchSource.includes('country: "IT"') &&
+    justWatchSource.includes('"Prime Video subscription"'),
+    "Cinema Gratis availability integration must return Italian movie provider links, not video streams");
+  assert.ok(pageSource.includes("JustWatchOffersPanel") && pageSource.includes("watch-justwatch-offers") &&
+    pageSource.includes("ALFAMVIES does not host this video"),
+    "JustWatch offers must be visibly labelled as external provider links with no in-player playback claim");
 
   console.log("PASS homepage navigation across all entertainment categories");
   console.log("PASS CineLite-inspired homepage layout with ALFAMVIES branding and persisted library controls");

@@ -5,6 +5,7 @@ import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
+import { getJustWatchMovieOffers } from "@/lib/justwatch-offers";
 
 export const dynamic = "force-dynamic";
 
@@ -359,6 +360,10 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  const justWatchOffers = mediaType === "movie"
+    ? await getJustWatchMovieOffers(title, mediaYear)
+    : [];
+
   const regionProviders = availability?.results?.[region];
   const groups = [
     { label: "Free", items: regionProviders?.free || [] },
@@ -386,6 +391,7 @@ export async function GET(request: NextRequest) {
         servers,
         providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
         providers,
+        justWatchOffers,
         message: "Select a server below. These are third-party embeds; a host response does not guarantee that this title is available or playable."
       }, {
         headers: { "Cache-Control": "no-store" }
@@ -400,6 +406,7 @@ export async function GET(request: NextRequest) {
     region,
     providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
     providers,
+    justWatchOffers,
     message: mediaType === "tv"
       ? "This series is in the catalogue, but no compatible TMDB identifier is available for the external player servers."
       : providers.length

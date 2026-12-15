@@ -176,14 +176,46 @@ function matchesHumanDubRendition(track: AudioTrackOption, dub: HumanDubOption):
   return Boolean(actualName && expectedName && actualName === expectedName && languageMatches);
 }
 
+type JustWatchOffer = {
+  provider: string;
+  url: string;
+  availability: "Free" | "With ads" | "Prime Video subscription";
+};
+
 type WatchResult =
   | { kind: "source-options"; title: string; mediaType: "movie" | "tv"; sources: AuthorizedSourceOption[]; message: string }
   | { kind: "direct"; film: OpenFilm; mediaType?: "movie" | "tv"; sourceId?: string }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string; mediaType?: "movie" | "tv"; sourceId?: string }
   | { kind: "vimeo"; film: VimeoFilm }
-  | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; message: string }
-  | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; message: string }
+  | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; justWatchOffers?: JustWatchOffer[]; message: string }
+  | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; justWatchOffers?: JustWatchOffer[]; message: string }
   | { kind: "alternative"; message?: string };
+
+function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchOffer[]; floating?: boolean }) {
+  return (
+    <section className={"watch-justwatch-offers" + (floating ? " is-floating" : "")} aria-label="Free and ad-supported viewing offers">
+      <div className="watch-justwatch-heading">
+        <strong>Viewing options in Italy</strong>
+        <span>JustWatch · movies</span>
+      </div>
+      <div className="watch-justwatch-list">
+        {offers.map((offer) => (
+          <a
+            className="watch-justwatch-link"
+            href={offer.url}
+            key={offer.provider + offer.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>{offer.provider}</span>
+            <small>{offer.availability}</small>
+          </a>
+        ))}
+      </div>
+      <p className="watch-justwatch-note">Opens the provider's own website. ALFAMVIES does not host this video; check Italian audio availability on that service.</p>
+    </section>
+  );
+}
 
 const categoryLabels: Array<{ id: Category; label: string; shelf: string }> = [
   { id: "all", label: "All", shelf: "all" },
@@ -1740,6 +1772,9 @@ export default function Home() {
                   {watchResult?.kind === "providers" && watchResult.providers.length > 0 && (
                     <div className="watch-provider-list">{watchResult.providers.map((provider) => <span key={provider.id + provider.type}>{provider.name}</span>)}</div>
                   )}
+                  {watchResult?.kind === "providers" && (watchResult.justWatchOffers?.length ?? 0) > 0 && (
+                    <JustWatchOffersPanel offers={watchResult.justWatchOffers || []} />
+                  )}
                   {watchResult?.kind === "providers" && watchResult.providerPage && <a href={watchResult.providerPage} target="_blank" rel="noreferrer">Find official streaming options ↗</a>}
                 </div>
               )}
@@ -1750,6 +1785,9 @@ export default function Home() {
 
               {playerError && <div className="watch-playback-error" role="alert">This stream could not start. Try another source from the server menu.</div>}
               {streamlyIframeError && <div className="watch-playback-error" role="alert">This source did not load. Choose another server.</div>}
+              {!watchLoading && streamlyIframeError && watchResult?.kind === "streamly" && (watchResult.justWatchOffers?.length ?? 0) > 0 && (
+                <JustWatchOffersPanel offers={watchResult.justWatchOffers || []} floating />
+              )}
 
               {watchResult?.kind === "direct" || watchResult?.kind === "hls" ? (
                 <div className="watch-source-credit">
