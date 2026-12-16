@@ -148,6 +148,21 @@ export function getProviderDirectory(): ProviderDescriptor[] {
       "https://www.vidy.st/"
     ),
     provider(
+      "pluto-tv",
+      "Pluto TV VOD",
+      partnerReady && partnerId === "pluto-tv" ? "connected-unverified" : "partner-required",
+      partnerReady && partnerId === "pluto-tv",
+      ["movie", "series"],
+      ["catalogue", "playback", "on-demand"],
+      partnerReady && partnerId === "pluto-tv"
+        ? "A Pluto TV partner-feed configuration is present. Playback remains subject to title-level Italy rights, feed checks and browser DRM compatibility."
+        : "Pluto's public M3U and Kodi projects demonstrate on-demand catalogue and playback workflows, but no authorised ALFAMVIES VOD feed is connected. The adapter slot supports approved HLS/DASH delivery and Widevine licence endpoints.",
+      partnerReady && partnerId === "pluto-tv"
+        ? "Test one Italian movie and one exact episode, including the Widevine licence flow and Italian audio rendition."
+        : "Obtain Pluto-approved VOD feed access for Italy, including title/episode IDs, stream delivery, DRM licence details and Italian audio metadata.",
+      "https://pluto.tv/"
+    ),
+    provider(
       "sofast",
       "SoFast",
       partnerReady && partnerId === "sofast" ? "connected-unverified" : "partner-required",
