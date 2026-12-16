@@ -1,7 +1,7 @@
 import { regionCode } from "@/lib/tmdb";
-import type { CaptionTrack, EntertainmentCategory, HumanDubTrack, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
+import type { CaptionTrack, DrmPlayback, EntertainmentCategory, HumanDubTrack, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
 
-type PartnerId = "sofast" | "fast-channels-tv" | "vubiquity";
+type PartnerId = "sofast" | "fast-channels-tv" | "vubiquity" | "pluto-tv";
 type PartnerEntry = {
   id: string;
   category: EntertainmentCategory;
@@ -10,15 +10,15 @@ type PartnerEntry = {
   year: string;
   overview: string;
   poster: string | null;
-  playback: { delivery: "file" | "hls"; url: string; mimeType: string };
+  playback: { delivery: "file" | "hls" | "dash"; url: string; mimeType: string; drm?: DrmPlayback };
   referenceUrl: string;
   captions?: CaptionTrack[];
   humanDubs?: HumanDubTrack[];
   rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
 };
 type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
-const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity"]);
-const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports"]);
+const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity", "pluto-tv"]);
+const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "cartoon", "documentary", "live-tv", "sports"]);
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
 function config() {
@@ -69,10 +69,20 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
   const referenceUrl = allowedUrl(raw.referenceUrl, hosts);
   const mimeType = typeof playback.mimeType === "string" ? playback.mimeType : "";
   if (!url || !referenceUrl) return null;
-  if (delivery !== "file" && delivery !== "hls") return null;
+  if (delivery !== "file" && delivery !== "hls" && delivery !== "dash") return null;
   if (delivery === "file" && !["video/mp4", "video/webm"].includes(mimeType)) return null;
   if (delivery === "hls" && !["application/vnd.apple.mpegurl", "application/x-mpegURL"].includes(mimeType)) return null;
   if (delivery === "hls" && !/\.m3u8(?:$|[?#])/i.test(url)) return null;
+  if (delivery === "dash" && (mimeType !== "application/dash+xml" || !/\.mpd(?:$|[?#])/i.test(url))) return null;
+
+  let drm: DrmPlayback | undefined;
+  if (playback.drm !== undefined) {
+    if (!playback.drm || typeof playback.drm !== "object") return null;
+    const rawDrm = playback.drm as Record<string, unknown>;
+    const licenseUrl = allowedUrl(rawDrm.licenseUrl, hosts);
+    if (rawDrm.system !== "widevine" || !licenseUrl) return null;
+    drm = { system: "widevine", licenseUrl };
+  }
   if (rights.operatorApproved !== true) return null;
   if (typeof rights.reference !== "string" || !rights.reference.trim() || rights.reference.length > 200) return null;
   if (!Array.isArray(rights.territories) || !rights.territories.every((item) => typeof item === "string")) return null;
@@ -128,7 +138,7 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     year: typeof raw.year === "string" && /^\d{4}$/.test(raw.year) ? raw.year : "",
     overview: raw.overview,
     poster: allowedUrl(raw.poster, hosts),
-    playback: { delivery, url, mimeType },
+    playback: { delivery, url, mimeType, drm },
     referenceUrl,
     captions: captions.length ? captions : undefined,
     humanDubs: humanDubs.length ? humanDubs : undefined,
@@ -196,13 +206,13 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
       }));
   },
   async resolve(id): Promise<ResolvedPlayback | null> {
-    const match = /^partner:(sofast|fast-channels-tv|vubiquity):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
+    const match = /^partner:(sofast|fast-channels-tv|vubiquity|pluto-tv):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
     if (!match || !partnerFeedConfigured() || match[1] !== partnerFeedProviderId()) return null;
     const entry = (await loadFeed()).find((candidate) => candidate.id === match[2]);
     if (!entry) return null;
     return {
       providerId: "partner-feed", itemId: entry.id, delivery: entry.playback.delivery, url: entry.playback.url,
-      mimeType: entry.playback.mimeType, title: entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
+      mimeType: entry.playback.mimeType, drm: entry.playback.drm, title: entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
       mediaType: entry.mediaType,
       rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
       licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution,
