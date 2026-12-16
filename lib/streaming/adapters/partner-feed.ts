@@ -1,5 +1,5 @@
 import { regionCode } from "@/lib/tmdb";
-import type { CaptionTrack, DrmPlayback, EntertainmentCategory, HumanDubTrack, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
+import type { CaptionTrack, DrmPlayback, EntertainmentCategory, HumanDubTrack, PlaybackContext, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
 
 type PartnerId = "sofast" | "fast-channels-tv" | "vubiquity" | "pluto-tv";
 type PartnerEntry = {
@@ -8,6 +8,9 @@ type PartnerEntry = {
   mediaType: "movie" | "tv" | "live";
   title: string;
   year: string;
+  season?: number;
+  episode?: number;
+  episodeTitle?: string;
   overview: string;
   poster: string | null;
   playback: { delivery: "file" | "hls" | "dash"; url: string; mimeType: string; drm?: DrmPlayback };
@@ -92,6 +95,12 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
   if (!dateAllowed(rights.validFrom, now, true) || !dateAllowed(rights.validUntil, now, false)) return null;
   const category = raw.category as EntertainmentCategory;
   const mediaType = raw.mediaType as PartnerEntry["mediaType"];
+  const season = typeof raw.season === "number" && Number.isInteger(raw.season) && raw.season >= 1 && raw.season <= 9999
+    ? raw.season : undefined;
+  const episode = typeof raw.episode === "number" && Number.isInteger(raw.episode) && raw.episode >= 1 && raw.episode <= 9999
+    ? raw.episode : undefined;
+  if (mediaType === "tv" && (season === undefined || episode === undefined)) return null;
+  if (mediaType !== "tv" && (season !== undefined || episode !== undefined)) return null;
   if (raw.captions !== undefined && !Array.isArray(raw.captions)) return null;
   const rawCaptions = Array.isArray(raw.captions) ? raw.captions : [];
   if (rawCaptions.length > 12) return null;
@@ -136,6 +145,9 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     id: raw.id, category, mediaType,
     title: raw.title.trim(),
     year: typeof raw.year === "string" && /^\d{4}$/.test(raw.year) ? raw.year : "",
+    season,
+    episode,
+    episodeTitle: typeof raw.episodeTitle === "string" ? raw.episodeTitle.trim().slice(0, 240) : undefined,
     overview: raw.overview,
     poster: allowedUrl(raw.poster, hosts),
     playback: { delivery, url, mimeType, drm },
@@ -197,7 +209,13 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
     if (!partnerFeedConfigured() || !CATEGORIES.has(category) || !query.trim()) return [];
     const term = query.toLocaleLowerCase().trim();
     const entries = await loadFeed();
-    return entries.filter((entry) => entry.category === category && entry.title.toLocaleLowerCase().includes(term))
+    const unique = new Map<string, PartnerEntry>();
+    for (const entry of entries) {
+      if (entry.category === category && entry.title.toLocaleLowerCase().includes(term) && !unique.has(entry.id)) {
+        unique.set(entry.id, entry);
+      }
+    }
+    return Array.from(unique.values())
       .slice(0, Math.max(1, Math.min(20, limit)))
       .map((entry) => ({
         id: "partner:" + partnerFeedProviderId() + ":" + entry.id, providerId: "partner-feed",
@@ -205,14 +223,19 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
         overview: entry.overview, poster: entry.poster, playbackAvailable: true, rightsBasis: "operator-managed-catalogue" as const
       }));
   },
-  async resolve(id): Promise<ResolvedPlayback | null> {
+  async resolve(id, context?: PlaybackContext): Promise<ResolvedPlayback | null> {
     const match = /^partner:(sofast|fast-channels-tv|vubiquity|pluto-tv):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
     if (!match || !partnerFeedConfigured() || match[1] !== partnerFeedProviderId()) return null;
-    const entry = (await loadFeed()).find((candidate) => candidate.id === match[2]);
+    const wantedSeason = Math.min(9999, Math.max(1, Math.floor(context?.season || 1)));
+    const wantedEpisode = Math.min(9999, Math.max(1, Math.floor(context?.episode || 1)));
+    const entry = (await loadFeed()).find((candidate) =>
+      candidate.id === match[2] &&
+      (candidate.mediaType !== "tv" || (candidate.season === wantedSeason && candidate.episode === wantedEpisode))
+    );
     if (!entry) return null;
     return {
       providerId: "partner-feed", itemId: entry.id, delivery: entry.playback.delivery, url: entry.playback.url,
-      mimeType: entry.playback.mimeType, drm: entry.playback.drm, title: entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
+      mimeType: entry.playback.mimeType, drm: entry.playback.drm, title: entry.episodeTitle || entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
       mediaType: entry.mediaType,
       rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
       licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution,
