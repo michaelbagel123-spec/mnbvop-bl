@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/lib/cinemeta";
-import { buildStreamlyServers } from "@/lib/streamly-servers";
+
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
-import { getJustWatchMovieOffers } from "@/lib/justwatch-offers";
+import { getJustWatchOffers } from "@/lib/justwatch-offers";
 
 export const dynamic = "force-dynamic";
 
@@ -404,9 +404,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const justWatchOffers = mediaType === "movie"
-    ? await getJustWatchMovieOffers(title, mediaYear)
-    : [];
+  const justWatchOffers = await getJustWatchOffers(title, mediaYear, mediaType);
 
   const regionProviders = availability?.results?.[region];
   const groups = [
@@ -423,26 +421,6 @@ export async function GET(request: NextRequest) {
     type: group.label
   })));
 
-  if (streamlyTmdbId) {
-    const servers = buildStreamlyServers(mediaType, streamlyTmdbId);
-    if (servers.length) {
-      return NextResponse.json({
-        kind: "streamly",
-        title,
-        mediaType,
-        region,
-        tmdbId: streamlyTmdbId,
-        servers,
-        providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
-        providers,
-        justWatchOffers,
-        message: "Select a server below. These are third-party embeds; a host response does not guarantee that this title is available or playable."
-      }, {
-        headers: { "Cache-Control": "no-store" }
-      });
-    }
-  }
-
   return NextResponse.json({
     kind: "providers",
     title,
@@ -451,11 +429,9 @@ export async function GET(request: NextRequest) {
     providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
     providers,
     justWatchOffers,
-    message: mediaType === "tv"
-      ? "This series is in the catalogue, but no compatible TMDB identifier is available for the external player servers."
-      : providers.length
-        ? "Official viewing options are available for this title in your region."
-        : "This title is in the catalogue, but no compatible external player server is available."
+    message: (providers.length > 0 || justWatchOffers.length > 0)
+      ? "No verified in-player stream is connected for this title. Choose an official Italian streaming service below to open its own player."
+      : "This title is in the catalogue, but no compatible, verified playback source is currently connected."
   }, {
     headers: { "Cache-Control": "no-store" }
   });
