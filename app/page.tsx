@@ -101,7 +101,7 @@ type NativeAudioTrackList = {
   removeEventListener(type: string, listener: EventListener): void;
 };
 type VideoWithNativeAudioTracks = HTMLVideoElement & { audioTracks?: NativeAudioTrackList };
-type DashTrack = { id: number; language: string; label?: string | null; active?: boolean };
+type DashTrack = { id?: number; language: string; label?: string | null; active?: boolean };
 type DashPlayerHandle = {
   getAudioTracks(): DashTrack[];
   selectAudioTrack(track: DashTrack): void;
@@ -1146,7 +1146,9 @@ export default function Home() {
 
           const syncDashAudioTracks = () => {
             if (!active) return;
-            const tracks = shakaPlayer.getAudioTracks();
+            const tracks = shakaPlayer.getAudioTracks().filter(
+              (track): track is typeof track & { id: number } => typeof track.id === "number"
+            );
             const options: AudioTrackOption[] = tracks.map((track, index) => ({
               id: track.id,
               name: audioTrackLabel(track.label || undefined, track.language, index),
