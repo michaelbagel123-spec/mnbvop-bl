@@ -187,7 +187,7 @@ function matchesHumanDubRendition(track: AudioTrackOption, dub: HumanDubOption):
 type JustWatchOffer = {
   provider: string;
   url: string;
-  availability: "Free" | "With ads" | "Prime Video subscription";
+  availability: "Free" | "With ads" | "Subscription" | "Rent" | "Buy";
 };
 
 type WatchResult =
@@ -202,10 +202,10 @@ type WatchResult =
 
 function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchOffer[]; floating?: boolean }) {
   return (
-    <section className={"watch-justwatch-offers" + (floating ? " is-floating" : "")} aria-label="Free and ad-supported viewing offers">
+    <section className={"watch-justwatch-offers" + (floating ? " is-floating" : "")} aria-label="Official streaming services in Italy">
       <div className="watch-justwatch-heading">
-        <strong>Viewing options in Italy</strong>
-        <span>JustWatch · movies</span>
+        <strong>Official streaming services in Italy</strong>
+        <span>JustWatch · films and series</span>
       </div>
       <div className="watch-justwatch-list">
         {offers.map((offer) => (
@@ -221,7 +221,7 @@ function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchO
           </a>
         ))}
       </div>
-      <p className="watch-justwatch-note">Opens the provider's own website. ALFAMVIES does not host this video; check Italian audio availability on that service.</p>
+      <p className="watch-justwatch-note">Opens the provider's own player. ALFAMVIES does not host or relay the video; check Italian audio and subtitle options on that service.</p>
     </section>
   );
 }
