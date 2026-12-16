@@ -19,6 +19,11 @@ export type PlaybackContext = {
 };
 export type RightsBasis = "open-license-declared" | "operator-managed-catalogue";
 
+export type DrmPlayback = {
+  system: "widevine";
+  licenseUrl: string;
+};
+
 export type StreamingCatalogueItem = {
   id: string;
   providerId: string;
@@ -57,6 +62,7 @@ export type ResolvedPlayback = {
   delivery: PlaybackDelivery;
   url: string;
   mimeType?: string;
+  drm?: DrmPlayback;
   title: string;
   year: string;
   overview: string;

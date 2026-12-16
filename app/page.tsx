@@ -84,14 +84,14 @@ type VimeoFilm = {
 };
 
 type Provider = { id: number; name: string; logo: string | null; type: string };
-type AudioTrackOption = { id: number; name: string; rawName?: string; language?: string; source: "hls" | "native" };
+type AudioTrackOption = { id: number; name: string; rawName?: string; language?: string; source: "hls" | "native" | "dash" };
 type SubtitleTrackOption = { id: string; name: string; language?: string; source: "hls" | "native"; trackId: number };
 type WatchProgress = { item: CatalogueItem; position: number; duration: number; updatedAt: number };
 type AuthorizedSourceOption = {
   id: string;
   providerId: string;
   name: string;
-  delivery: "file" | "hls" | "embed";
+  delivery: "file" | "hls" | "dash" | "embed";
 };
 type NativeAudioTrack = { label?: string; language?: string; enabled: boolean };
 type NativeAudioTrackList = {
@@ -101,6 +101,12 @@ type NativeAudioTrackList = {
   removeEventListener(type: string, listener: EventListener): void;
 };
 type VideoWithNativeAudioTracks = HTMLVideoElement & { audioTracks?: NativeAudioTrackList };
+type DashTrack = { id?: number; language: string; label?: string | null; active?: boolean };
+type DashPlayerHandle = {
+  getAudioTracks(): DashTrack[];
+  selectAudioTrack(track: DashTrack): void;
+  destroy(): Promise<void>;
+};
 
 function audioTrackLabel(label: string | undefined, language: string | undefined, index: number): string {
   const cleanLabel = label?.trim();
@@ -188,6 +194,7 @@ type WatchResult =
   | { kind: "source-options"; title: string; mediaType: "movie" | "tv"; sources: AuthorizedSourceOption[]; message: string }
   | { kind: "direct"; film: OpenFilm; mediaType?: "movie" | "tv"; sourceId?: string }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string; mediaType?: "movie" | "tv"; sourceId?: string }
+  | { kind: "dash"; film: OpenFilm; manifestUrl: string; drm?: { system: "widevine"; licenseUrl: string } | null; mediaType?: "movie" | "tv"; sourceId?: string }
   | { kind: "vimeo"; film: VimeoFilm }
   | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; justWatchOffers?: JustWatchOffer[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; justWatchOffers?: JustWatchOffer[]; message: string }
@@ -428,6 +435,7 @@ export default function Home() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const dashRef = useRef<DashPlayerHandle | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const lastProgressWriteRef = useRef(0);
   const resumeAppliedRef = useRef("");
@@ -716,7 +724,7 @@ export default function Home() {
         } else {
           setAuthorizedSources([]);
           setActiveAuthorizedSourceId(
-            result.kind === "direct" || result.kind === "hls" ? result.sourceId || "" : ""
+            result.kind === "direct" || result.kind === "hls" || result.kind === "dash" ? result.sourceId || "" : ""
           );
         }
         setWatchResult(result);
@@ -759,7 +767,7 @@ export default function Home() {
       if (!response.ok || result.kind === "source-options") throw new Error("Source resolution failed.");
       if (!controller.signal.aborted) {
         setWatchResult(result);
-        if (result.kind === "direct" || result.kind === "hls") {
+        if (result.kind === "direct" || result.kind === "hls" || result.kind === "dash") {
           setActiveAuthorizedSourceId(result.sourceId || source.id);
         }
       }
@@ -779,7 +787,7 @@ export default function Home() {
 
   async function reloadAuthorizedEpisode(season = streamlySeason, episode = streamlyEpisode) {
     const sourceId = activeAuthorizedSourceId ||
-      ((watchResult?.kind === "direct" || watchResult?.kind === "hls") ? watchResult.sourceId || "" : "");
+      ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") ? watchResult.sourceId || "" : "");
     if (!sourceId) return;
 
     requestRef.current?.abort();
@@ -800,7 +808,7 @@ export default function Home() {
         audioLanguageQuery();
       const response = await fetch(url, { cache: "no-store", signal: controller.signal });
       const result = await response.json() as WatchResult;
-      if (!response.ok || (result.kind !== "direct" && result.kind !== "hls")) {
+      if (!response.ok || (result.kind !== "direct" && result.kind !== "hls" && result.kind !== "dash")) {
         throw new Error("Episode source could not be resolved.");
       }
       if (!controller.signal.aborted) {
@@ -881,10 +889,15 @@ export default function Home() {
       for (let index = 0; index < nativeTracks.length; index += 1) {
         nativeTracks[index].enabled = index === trackId;
       }
-    } else {
+    } else if (selected.source === "hls") {
       const hls = hlsRef.current;
       if (!hls) return;
       hls.audioTrack = trackId;
+    } else {
+      const dash = dashRef.current;
+      const track = dash?.getAudioTracks().find((candidate) => candidate.id === trackId);
+      if (!dash || !track) return;
+      dash.selectAudioTrack(track);
     }
 
     setActiveAudioTrack(trackId);
@@ -942,10 +955,11 @@ export default function Home() {
   useEffect(() => {
     const result = watchResult;
     const player = videoRef.current;
-    if (!player || (result?.kind !== "direct" && result?.kind !== "hls")) return;
+    if (!player || (result?.kind !== "direct" && result?.kind !== "hls" && result?.kind !== "dash")) return;
 
     let active = true;
     let hls: Hls | null = null;
+    let dash: DashPlayerHandle | null = null;
     let detachNativeAudioTrackListeners: () => void = () => {};
     let detachNativeSubtitleTrackListeners: () => void = () => {};
     setAudioTracks([]);
@@ -969,6 +983,15 @@ export default function Home() {
         hls.destroy();
         if (hlsRef.current === hls) hlsRef.current = null;
         hls = null;
+      }
+    };
+
+    const destroyDash = () => {
+      if (dash) {
+        const current = dash;
+        dash = null;
+        if (dashRef.current === current) dashRef.current = null;
+        void current.destroy().catch(() => undefined);
       }
     };
 
@@ -1089,6 +1112,88 @@ export default function Home() {
       };
     }
 
+    if (result.kind === "dash") {
+      const failDashPlayback = () => {
+        if (!active) return;
+        destroyDash();
+        setPlayerError(true);
+      };
+
+      void import("shaka-player").then(async ({ default: shaka }) => {
+        if (!active) return;
+        shaka.polyfill.installAll();
+        if (!shaka.Player.isBrowserSupported()) {
+          failDashPlayback();
+          return;
+        }
+
+        const shakaPlayer = new shaka.Player();
+        dash = shakaPlayer as unknown as DashPlayerHandle;
+        dashRef.current = dash;
+        if (result.drm?.system === "widevine") {
+          shakaPlayer.configure({
+            drm: {
+              servers: { "com.widevine.alpha": result.drm.licenseUrl }
+            }
+          });
+        }
+        shakaPlayer.addEventListener("error", failDashPlayback);
+
+        try {
+          await shakaPlayer.attach(player);
+          await shakaPlayer.load(result.manifestUrl);
+          if (!active) return;
+
+          const syncDashAudioTracks = () => {
+            if (!active) return;
+            const tracks = shakaPlayer.getAudioTracks().filter(
+              (track): track is typeof track & { id: number } => typeof track.id === "number"
+            );
+            const options: AudioTrackOption[] = tracks.map((track, index) => ({
+              id: track.id,
+              name: audioTrackLabel(track.label || undefined, track.language, index),
+              rawName: track.label || track.language || "",
+              language: track.language || undefined,
+              source: "dash"
+            }));
+            setAudioTracks(options);
+
+            const preferred = readPreference("alfamvies:preferred-audio-language") || "it";
+            const preferredTrack = options.find((track) =>
+              matchesPreferredLanguage([track.language, track.name], preferred)
+            );
+            if (preferredTrack?.language) {
+              const activeTrack = shakaPlayer.getAudioTracks().find((track) => track.active);
+              if (!activeTrack || languagePrimary(activeTrack.language) !== languagePrimary(preferredTrack.language)) {
+                const matchingTrack = shakaPlayer.getAudioTracks().find((track) => track.id === preferredTrack.id);
+                if (matchingTrack) shakaPlayer.selectAudioTrack(matchingTrack);
+              }
+            }
+            const currentTrack = shakaPlayer.getAudioTracks().find((track) => track.active);
+            setActiveAudioTrack(currentTrack?.id ?? -1);
+          };
+
+          shakaPlayer.addEventListener("trackschanged", syncDashAudioTracks);
+          shakaPlayer.addEventListener("variantchanged", syncDashAudioTracks);
+          syncDashAudioTracks();
+          detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
+          void player.play().catch(() => {
+            if (active) setPlayerError(true);
+          });
+        } catch {
+          failDashPlayback();
+        }
+      }).catch(failDashPlayback);
+
+      return () => {
+        active = false;
+        detachNativeAudioTrackListeners();
+        detachNativeSubtitleTrackListeners();
+        destroyDash();
+        destroyHls();
+      };
+    }
+
     const failHlsPlayback = () => {
       if (!active) return;
       destroyHls();
@@ -1201,6 +1306,7 @@ export default function Home() {
       active = false;
       detachNativeAudioTrackListeners();
       detachNativeSubtitleTrackListeners();
+      destroyDash();
       destroyHls();
     };
   }, [watchResult]);
@@ -1253,7 +1359,7 @@ export default function Home() {
     }
 
     const shell = playerShellRef.current;
-    const mediaElement = (watchResult?.kind === "direct" || watchResult?.kind === "hls")
+    const mediaElement = (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash")
       ? videoRef.current
       : (watchResult?.kind === "vimeo" || watchResult?.kind === "streamly")
         ? iframeRef.current
@@ -1284,7 +1390,7 @@ export default function Home() {
     progressPercent: Math.min(100, Math.max(1, Math.round((entry.position / entry.duration) * 100)))
   }));
 
-  const humanDubs = watchResult && (watchResult.kind === "direct" || watchResult.kind === "hls")
+  const humanDubs = watchResult && (watchResult.kind === "direct" || watchResult.kind === "hls" || watchResult.kind === "dash")
     ? watchResult.film.humanDubs || []
     : [];
   const additionalHumanDubs = humanDubs.filter((dub) =>
@@ -1464,14 +1570,14 @@ export default function Home() {
                 <span className="watch-topbar-divider" />
                 <div className="watch-now-title">
                   <strong id="watch-title">{watching.title}</strong>
-                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "streamly" && watchResult.mediaType === "tv") || ((watchResult?.kind === "direct" || watchResult?.kind === "hls") && watchResult.mediaType === "tv")) ? " · S" + String(streamlySeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
+                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "streamly" && watchResult.mediaType === "tv") || ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv")) ? " · S" + String(streamlySeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
                 </div>
               </div>
 
               <div className="watch-topbar-actions">
                 {(
                   (watchResult?.kind === "streamly" && watchResult.mediaType === "tv") ||
-                  ((watchResult?.kind === "direct" || watchResult?.kind === "hls") && watchResult.mediaType === "tv")
+                  ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv")
                 ) && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
                     <label>SEASON
@@ -1497,7 +1603,7 @@ export default function Home() {
                       const nextEpisode = streamlyEpisode + 1;
                       setStreamlyEpisode(nextEpisode);
                       setStreamlyIframeError(false);
-                      if (watchResult?.kind === "direct" || watchResult?.kind === "hls") {
+                      if (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") {
                         void reloadAuthorizedEpisode(streamlySeason, nextEpisode);
                       }
                     }}>
@@ -1517,7 +1623,7 @@ export default function Home() {
                         <div className="watch-menu-heading">CONFIGURED PLAYBACK SOURCES</div>
                         {authorizedSources.map((source) => {
                           const selected = source.id === activeAuthorizedSourceId;
-                          const delivery = source.delivery === "hls" ? "HLS stream" : source.delivery === "file" ? "Direct video" : "Authorised embed";
+                          const delivery = source.delivery === "hls" ? "HLS stream" : source.delivery === "dash" ? "DASH stream" : source.delivery === "file" ? "Direct video" : "Authorised embed";
                           return (
                             <button className={selected ? "watch-server-option is-active" : "watch-server-option"} type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)} role="menuitemradio" aria-checked={selected}>
                               <span className="watch-server-option-name">{source.name}{selected && <i>SELECTED</i>}</span>
@@ -1684,7 +1790,7 @@ export default function Home() {
                               ? "This embedded provider does not expose its audio-track list to ALFAMVIES. Its own player may provide language controls."
                               : humanDubs.length > 0
                                 ? "The supplier declares human-recorded dubs, but the browser did not detect their matching audio tracks in this media."
-                                : watchResult?.kind === "direct" || watchResult?.kind === "hls"
+                                : watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash"
                                   ? "No selectable audio tracks have been detected yet. This does not prove that other dubs exist; ALFAMVIES can only switch tracks exposed by the source."
                                   : "No playable source is connected for this title yet."}
                         </p>
@@ -1696,7 +1802,7 @@ export default function Home() {
                     </div>
                   )}
                 </div>
-                {(watchResult?.kind === "hls" || watchResult?.kind === "direct") && subtitleTracks.length > 0 && (
+                {(watchResult?.kind === "hls" || watchResult?.kind === "direct" || watchResult?.kind === "dash") && subtitleTracks.length > 0 && (
                   <label className="watch-subtitle-control">
                     <span>CC</span>
                     <select
@@ -1729,7 +1835,7 @@ export default function Home() {
                 </div>
               )}
 
-              {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && (
+              {!watchLoading && (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && (
                 <video
                   ref={videoRef}
                   className="watch-video"
@@ -1746,7 +1852,7 @@ export default function Home() {
                   onEnded={() => setContinueWatching((current) => current.filter((entry) => entry.item.id !== watching?.id))}
                   onError={() => setPlayerError(true)}
                 >
-                  {watchResult.kind === "direct" && watchResult.film.captions?.map((caption) => (
+                  {(watchResult.kind === "direct" || watchResult.kind === "hls" || watchResult.kind === "dash") && watchResult.film.captions?.map((caption) => (
                     <track
                       key={caption.language + caption.url}
                       kind="subtitles"
@@ -1786,7 +1892,7 @@ export default function Home() {
                     {authorizedSources.map((source) => (
                       <button className="watch-server-option" type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)}>
                         <span className="watch-server-option-name">{source.name}</span>
-                        <small>{source.delivery === "hls" ? "HLS stream" : source.delivery === "file" ? "Direct video" : "Authorised embed"}</small>
+                        <small>{source.delivery === "hls" ? "HLS stream" : source.delivery === "dash" ? "DASH stream" : source.delivery === "file" ? "Direct video" : "Authorised embed"}</small>
                       </button>
                     ))}
                   </div>
@@ -1818,14 +1924,14 @@ export default function Home() {
                 <JustWatchOffersPanel offers={watchResult.justWatchOffers || []} floating />
               )}
 
-              {watchResult?.kind === "direct" || watchResult?.kind === "hls" ? (
+              {watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash" ? (
                 <div className="watch-source-credit">
                   <span className="watch-live-dot" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "AUTHORISED PARTNER FEED" : "OPEN-LICENCE VIDEO"}
                   {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">Licence</a>}
                   {watchResult.film.pageUrl && <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Source ↗</a>}
                 </div>
               ) : null}
-              {playerMuted && (watchResult?.kind === "direct" || watchResult?.kind === "hls") && !playerError && (
+              {playerMuted && (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && !playerError && (
                 <button className="watch-unmute" type="button" onClick={enableSound}>Enable sound</button>
               )}
             </div>
