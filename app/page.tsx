@@ -103,8 +103,8 @@ type NativeAudioTrackList = {
 type VideoWithNativeAudioTracks = HTMLVideoElement & { audioTracks?: NativeAudioTrackList };
 type DashTrack = { id: number; language: string; label?: string | null; active?: boolean };
 type DashPlayerHandle = {
-  getVariantTracks(): DashTrack[];
-  selectAudioLanguage(language: string): void;
+  getAudioTracks(): DashTrack[];
+  selectAudioTrack(track: DashTrack): void;
   destroy(): Promise<void>;
 };
 
@@ -895,9 +895,9 @@ export default function Home() {
       hls.audioTrack = trackId;
     } else {
       const dash = dashRef.current;
-      const track = dash?.getVariantTracks().find((candidate) => candidate.id === trackId);
-      if (!dash || !track?.language) return;
-      dash.selectAudioLanguage(track.language);
+      const track = dash?.getAudioTracks().find((candidate) => candidate.id === trackId);
+      if (!dash || !track) return;
+      dash.selectAudioTrack(track);
     }
 
     setActiveAudioTrack(trackId);
@@ -1127,7 +1127,7 @@ export default function Home() {
           return;
         }
 
-        const shakaPlayer = new shaka.Player(player);
+        const shakaPlayer = new shaka.Player();
         dash = shakaPlayer as unknown as DashPlayerHandle;
         dashRef.current = dash;
         if (result.drm?.system === "widevine") {
@@ -1140,18 +1140,14 @@ export default function Home() {
         shakaPlayer.addEventListener("error", failDashPlayback);
 
         try {
+          await shakaPlayer.attach(player);
           await shakaPlayer.load(result.manifestUrl);
           if (!active) return;
 
           const syncDashAudioTracks = () => {
             if (!active) return;
-            const variants = shakaPlayer.getVariantTracks();
-            const unique = new Map<string, typeof variants[number]>();
-            for (const track of variants) {
-              const key = (track.language || "und") + "|" + (track.label || "");
-              if (!unique.has(key)) unique.set(key, track);
-            }
-            const options: AudioTrackOption[] = Array.from(unique.values()).map((track, index) => ({
+            const tracks = shakaPlayer.getAudioTracks();
+            const options: AudioTrackOption[] = tracks.map((track, index) => ({
               id: track.id,
               name: audioTrackLabel(track.label || undefined, track.language, index),
               rawName: track.label || track.language || "",
@@ -1165,12 +1161,13 @@ export default function Home() {
               matchesPreferredLanguage([track.language, track.name], preferred)
             );
             if (preferredTrack?.language) {
-              const activeTrack = shakaPlayer.getVariantTracks().find((track) => track.active);
+              const activeTrack = shakaPlayer.getAudioTracks().find((track) => track.active);
               if (!activeTrack || languagePrimary(activeTrack.language) !== languagePrimary(preferredTrack.language)) {
-                shakaPlayer.selectAudioLanguage(preferredTrack.language);
+                const matchingTrack = shakaPlayer.getAudioTracks().find((track) => track.id === preferredTrack.id);
+                if (matchingTrack) shakaPlayer.selectAudioTrack(matchingTrack);
               }
             }
-            const currentTrack = shakaPlayer.getVariantTracks().find((track) => track.active);
+            const currentTrack = shakaPlayer.getAudioTracks().find((track) => track.active);
             setActiveAudioTrack(currentTrack?.id ?? -1);
           };
 
