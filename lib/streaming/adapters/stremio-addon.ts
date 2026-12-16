@@ -48,7 +48,7 @@ type StremioStream = {
   language?: string;
   url?: string;
   type?: string;
-  behaviorHints?: { mimeType?: string };
+  behaviorHints?: { mimeType?: string; notWebReady?: boolean; proxyHeaders?: unknown };
 };
 
 type CacheEntry = { expiresAt: number; value: unknown };
@@ -318,7 +318,8 @@ async function getMeta(addon: AddonConfig, type: "movie" | "series", metaId: str
   }
 }
 
-export function getStreamUrl(stream: StremioStream, hosts: Set<string>): { url: string; delivery: "file" | "hls"; mimeType: string } | null {
+export function getStreamUrl(stream: StremioStream, hosts: Set<string>): { url: string; delivery: "file" | "hls" | "dash"; mimeType: string } | null {
+  if (stream.behaviorHints?.notWebReady || stream.behaviorHints?.proxyHeaders) return null;
   const url = allowedUrl(stream.url, hosts);
   if (!url) return null;
 
@@ -334,8 +335,11 @@ export function getStreamUrl(stream: StremioStream, hosts: Set<string>): { url: 
   if (path.endsWith(".webm") || mimeType === "video/webm") {
     return { url: url.toString(), delivery: "file", mimeType: "video/webm" };
   }
+  if (path.endsWith(".mpd") || mimeType === "application/dash+xml") {
+    return { url: url.toString(), delivery: "dash", mimeType: "application/dash+xml" };
+  }
 
-  // Torrent hashes, magnets, external pages, DASH and opaque embeds are intentionally not resolved.
+  // Torrent hashes, magnets, external pages, protected DASH and opaque embeds are intentionally not resolved.
   return null;
 }
 
