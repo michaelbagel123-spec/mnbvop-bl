@@ -224,6 +224,7 @@ try {
   const streamlyServers = await readFile(new URL("../lib/streamly-servers.ts", import.meta.url), "utf8");
   const partnerAdapter = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
   const stremioAdapter = await readFile(new URL("../lib/streaming/adapters/stremio-addon.ts", import.meta.url), "utf8");
+  const justWatchSource = await readFile(new URL("../lib/justwatch-offers.ts", import.meta.url), "utf8");
 
   assert.ok(!watchSource.includes("@/lib/youtube") && !watchSource.toLowerCase().includes("youtube"),
     "Playback must not call or embed YouTube");
@@ -245,16 +246,24 @@ try {
     streamlyServers.includes("vidsrc.to") && streamlyServers.includes("vidlink.pro") &&
     streamlyServers.includes("primesrc.me"),
     "Streamly adapter must use the source's external embed endpoints");
-  assert.ok(watchSource.includes("buildStreamlyServers") && watchSource.includes('kind: "streamly"'),
-    "Watch API must return the generated multi-server list when it has a TMDB ID");
+  assert.ok(watchSource.includes("getJustWatchOffers") &&
+    !watchSource.includes("buildStreamlyServers") &&
+    !watchSource.includes('kind: "streamly"'),
+    "Watch API must use official Italian provider links rather than unverified third-party iframe lists");
+  assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
+    justWatchSource.includes('"FLATRATE" ? "Subscription"') &&
+    justWatchSource.includes('"RENT" ? "Rent"') &&
+    justWatchSource.includes('"BUY" ? "Buy"'),
+    "JustWatch lookup must cover Italian movie and series subscription, free, rent and buy offers");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
     pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
     "Playback must use the edge-to-edge cinematic player with compact overlay controls");
   assert.ok(pageSource.includes("async function openTitle") && !pageSource.includes("selectedTitle") &&
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
-  assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
-    "The full-screen player must preserve series episode and playback server selection");
+  assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("reloadAuthorizedEpisode") &&
+    pageSource.includes("Official streaming services in Italy"),
+    "The full-screen player must preserve episodic playback controls and display official Italian provider links");
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
     searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
     "Title alias provider requests must be deferred until the primary search has no strong match");
