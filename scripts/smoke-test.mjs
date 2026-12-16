@@ -224,7 +224,6 @@ try {
   const streamlyServers = await readFile(new URL("../lib/streamly-servers.ts", import.meta.url), "utf8");
   const partnerAdapter = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
   const stremioAdapter = await readFile(new URL("../lib/streaming/adapters/stremio-addon.ts", import.meta.url), "utf8");
-  const justWatchSource = await readFile(new URL("../lib/justwatch-offers.ts", import.meta.url), "utf8");
 
   assert.ok(!watchSource.includes("@/lib/youtube") && !watchSource.toLowerCase().includes("youtube"),
     "Playback must not call or embed YouTube");
@@ -372,13 +371,13 @@ try {
   assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.toLowerCase().includes("attribution"),
     "Commons adapter must require licence metadata and creator attribution");
 
-  assert.ok(watchSource.includes("getJustWatchMovieOffers") && watchSource.includes("justWatchOffers") &&
+  assert.ok(watchSource.includes("getJustWatchOffers") && watchSource.includes("justWatchOffers") &&
     justWatchSource.includes("standardWebURL") && justWatchSource.includes('country: "IT"') &&
-    justWatchSource.includes('"Prime Video subscription"'),
-    "Cinema Gratis availability integration must return Italian movie provider links, not video streams");
+    justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Subscription"'),
+    "Official Italian movie and series provider links must be returned without relaying video streams");
   assert.ok(pageSource.includes("JustWatchOffersPanel") && pageSource.includes("watch-justwatch-offers") &&
-    pageSource.includes("ALFAMVIES does not host this video"),
-    "JustWatch offers must be visibly labelled as external provider links with no in-player playback claim");
+    pageSource.includes("ALFAMVIES does not host or relay the video"),
+    "Official provider offers must be labelled as external links and not presented as in-player streams");
 
   console.log("PASS homepage navigation across all entertainment categories");
   console.log("PASS CineLite-inspired homepage layout with ALFAMVIES branding and persisted library controls");
