@@ -245,16 +245,24 @@ try {
     streamlyServers.includes("vidsrc.to") && streamlyServers.includes("vidlink.pro") &&
     streamlyServers.includes("primesrc.me"),
     "Streamly adapter must use the source's external embed endpoints");
-  assert.ok(watchSource.includes("buildStreamlyServers") && watchSource.includes('kind: "streamly"'),
-    "Watch API must return the generated multi-server list when it has a TMDB ID");
+  assert.ok(watchSource.includes("getJustWatchOffers") &&
+    !watchSource.includes("buildStreamlyServers") &&
+    !watchSource.includes('kind: "streamly"'),
+    "Watch API must use official Italian provider links rather than unverified third-party iframe lists");
+  assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
+    justWatchSource.includes('"FLATRATE" ? "Subscription"') &&
+    justWatchSource.includes('"RENT" ? "Rent"') &&
+    justWatchSource.includes('"BUY" ? "Buy"'),
+    "JustWatch lookup must cover Italian movie and series subscription, free, rent and buy offers");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
     pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
     "Playback must use the edge-to-edge cinematic player with compact overlay controls");
   assert.ok(pageSource.includes("async function openTitle") && !pageSource.includes("selectedTitle") &&
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
-  assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("streamlyServers.map"),
-    "The full-screen player must preserve series episode and playback server selection");
+  assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("reloadAuthorizedEpisode") &&
+    pageSource.includes("Official streaming services in Italy"),
+    "The full-screen player must preserve episodic playback controls and display official Italian provider links");
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
     searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
     "Title alias provider requests must be deferred until the primary search has no strong match");
@@ -363,13 +371,13 @@ try {
   assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.toLowerCase().includes("attribution"),
     "Commons adapter must require licence metadata and creator attribution");
 
-  assert.ok(watchSource.includes("getJustWatchMovieOffers") && watchSource.includes("justWatchOffers") &&
+  assert.ok(watchSource.includes("getJustWatchOffers") && watchSource.includes("justWatchOffers") &&
     justWatchSource.includes("standardWebURL") && justWatchSource.includes('country: "IT"') &&
-    justWatchSource.includes('"Prime Video subscription"'),
-    "Cinema Gratis availability integration must return Italian movie provider links, not video streams");
+    justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Subscription"'),
+    "Official Italian movie and series provider links must be returned without relaying video streams");
   assert.ok(pageSource.includes("JustWatchOffersPanel") && pageSource.includes("watch-justwatch-offers") &&
-    pageSource.includes("ALFAMVIES does not host this video"),
-    "JustWatch offers must be visibly labelled as external provider links with no in-player playback claim");
+    pageSource.includes("ALFAMVIES does not host or relay the video"),
+    "Official provider offers must be labelled as external links and not presented as in-player streams");
 
   console.log("PASS homepage navigation across all entertainment categories");
   console.log("PASS CineLite-inspired homepage layout with ALFAMVIES branding and persisted library controls");

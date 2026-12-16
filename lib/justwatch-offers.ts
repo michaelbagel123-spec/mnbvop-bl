@@ -1,7 +1,7 @@
-export type JustWatchMovieOffer = {
+export type JustWatchOffer = {
   provider: string;
   url: string;
-  availability: "Free" | "With ads" | "Prime Video subscription";
+  availability: "Free" | "With ads" | "Subscription" | "Rent" | "Buy";
 };
 
 type JustWatchContent = {
@@ -33,32 +33,21 @@ type JustWatchResponse = {
 const ENDPOINT = "https://apis.justwatch.com/graphql";
 const REQUEST_TIMEOUT_MS = 3_000;
 const CACHE_TTL_MS = 15 * 60_000;
-const cache = new Map<string, { expiresAt: number; offers: JustWatchMovieOffer[] }>();
+const cache = new Map<string, { expiresAt: number; offers: JustWatchOffer[] }>();
 
-const SUBSCRIPTION_ONLY = new Set([
-  "Now TV",
-  "Amazon Prime Video",
-  "Amazon Prime Video with Ads",
-  "Netflix",
-  "Disney Plus",
-  "Sky Go",
-  "Paramount Plus",
-  "Apple TV Plus"
-]);
-const PRIME_PACKAGES = new Set([
-  "Amazon Prime Video",
-  "Amazon Prime Video with Ads"
-]);
-
-const SEARCH_QUERY = [
-  "query SearchItalianMovieOffers($country: Country!, $language: Language!, $search: String!) {",
-  "popularTitles(country: $country, first: 6, filter: { searchQuery: $search, objectTypes: [MOVIE] }) {",
-  "edges { node { ... on Movie {",
-  "content(country: $country, language: $language) { title originalTitle originalReleaseYear }",
-  "offers(country: $country, platform: WEB) { monetizationType standardWebURL package { clearName } }",
-  "} } } }",
-  "}"
-].join(" ");
+function searchQuery(mediaType: "movie" | "tv"): string {
+  const objectType = mediaType === "tv" ? "SHOW" : "MOVIE";
+  const fragment = mediaType === "tv" ? "Show" : "Movie";
+  return [
+    "query SearchItalianTitleOffers($country: Country!, $language: Language!, $search: String!) {",
+    `popularTitles(country: $country, first: 12, filter: { searchQuery: $search, objectTypes: [${objectType}] }) {`,
+    `edges { node { ... on ${fragment} {`,
+    "content(country: $country, language: $language) { title originalTitle originalReleaseYear }",
+    "offers(country: $country, platform: WEB) { monetizationType standardWebURL package { clearName } }",
+    "} } } }",
+    "}"
+  ].join(" ");
+}
 
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
@@ -79,19 +68,20 @@ function safeHttpsUrl(value: unknown): string | null {
 }
 
 /**
- * Returns JustWatch's Italian, movie-only free/ad-supported offers and
- * the Prime Video subscription offer. These are external provider links,
- * never playable stream URLs. JustWatch's public-site GraphQL interface
- * is undocumented, so failures intentionally degrade to an empty list.
+ * Returns the official Italian viewing offers listed by JustWatch for a
+ * movie or series. Links open the provider's own site; they are never treated
+ * as playable stream URLs. The public GraphQL interface is undocumented, so
+ * failures intentionally degrade to an empty list.
  */
-export async function getJustWatchMovieOffers(
+export async function getJustWatchOffers(
   title: string,
-  year = ""
-): Promise<JustWatchMovieOffer[]> {
+  year = "",
+  mediaType: "movie" | "tv" = "movie"
+): Promise<JustWatchOffer[]> {
   const cleanTitle = title.trim().slice(0, 100);
   if (!cleanTitle) return [];
 
-  const cacheKey = normalizeTitle(cleanTitle) + "|" + year;
+  const cacheKey = mediaType + "|" + normalizeTitle(cleanTitle) + "|" + year;
   const cached = cache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.offers.map((offer) => ({ ...offer }));
 
@@ -104,7 +94,7 @@ export async function getJustWatchMovieOffers(
         "User-Agent": "Mozilla/5.0 (compatible; ALFAMVIES availability lookup)"
       },
       body: JSON.stringify({
-        query: SEARCH_QUERY,
+        query: searchQuery(mediaType),
         variables: { country: "IT", language: "it", search: cleanTitle }
       }),
       cache: "no-store",
@@ -138,29 +128,31 @@ export async function getJustWatchMovieOffers(
       });
 
     const match = candidates[0];
-    const byProvider = new Map<string, JustWatchMovieOffer>();
+    const byProvider = new Map<string, JustWatchOffer>();
     for (const offer of match?.offers || []) {
       const packageName = offer.package?.clearName?.trim() || "";
       const url = safeHttpsUrl(offer.standardWebURL);
       const monetization = (offer.monetizationType || "").toUpperCase();
       if (!packageName || !url) continue;
 
-      let provider = packageName;
-      let availability: JustWatchMovieOffer["availability"] | null = null;
-      if ((monetization === "FREE" || monetization === "ADS") && !SUBSCRIPTION_ONLY.has(packageName)) {
-        availability = monetization === "ADS" ? "With ads" : "Free";
-      } else if (monetization === "FLATRATE" && PRIME_PACKAGES.has(packageName)) {
-        provider = "Prime Video";
-        availability = "Prime Video subscription";
-      }
+      const provider = packageName;
+      const availability: JustWatchOffer["availability"] | null =
+        monetization === "FREE" ? "Free"
+          : monetization === "ADS" ? "With ads"
+          : monetization === "FLATRATE" ? "Subscription"
+          : monetization === "RENT" ? "Rent"
+          : monetization === "BUY" ? "Buy"
+          : null;
       if (!availability || byProvider.has(provider)) continue;
       byProvider.set(provider, { provider, url, availability });
     }
 
-    const order: Record<JustWatchMovieOffer["availability"], number> = {
+    const order: Record<JustWatchOffer["availability"], number> = {
       Free: 0,
       "With ads": 1,
-      "Prime Video subscription": 2
+      Subscription: 2,
+      Rent: 3,
+      Buy: 4
     };
     const offers = [...byProvider.values()]
       .sort((a, b) => order[a.availability] - order[b.availability] || a.provider.localeCompare(b.provider))
