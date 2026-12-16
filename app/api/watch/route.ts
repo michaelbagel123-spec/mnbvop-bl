@@ -23,7 +23,7 @@ type AuthorizedSourceOption = {
   id: string;
   providerId: string;
   name: string;
-  delivery: "file" | "hls" | "embed";
+  delivery: "file" | "hls" | "dash" | "embed";
 };
 
 function normalizeTitle(value: string): string {
@@ -56,6 +56,28 @@ export async function GET(request: NextRequest) {
   };
 
   const playback = await resolveProviderPlayback(id, playbackContext);
+  if (playback?.delivery === "dash") {
+    const film = {
+      title: playback.title,
+      year: playback.year,
+      overview: playback.overview,
+      videoUrl: playback.url,
+      pageUrl: playback.referenceUrl || playback.url,
+      licenseName: playback.licenseName || "Partner entitlement",
+      licenseUrl: playback.licenseUrl || "",
+      attribution: playback.attribution,
+      captions: playback.captions || [],
+      humanDubs: (playback.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
+    };
+    return NextResponse.json({
+      kind: "dash",
+      film,
+      manifestUrl: playback.url,
+      drm: playback.drm || null,
+      mediaType: playback.mediaType === "tv" ? "tv" : "movie",
+      sourceId: id
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (playback?.delivery === "hls") {
     const film = {
       title: playback.title,
@@ -280,7 +302,7 @@ export async function GET(request: NextRequest) {
     "stremio-addons": "Configured Stremio add-on"
   };
   const sourceOptions: AuthorizedSourceOption[] = resolvedSources.flatMap(({ candidate, playback }) =>
-    playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "embed"
+    playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "dash" || playback.delivery === "embed"
       ? [{
           id: candidate.id,
           providerId: candidate.providerId,
@@ -343,6 +365,28 @@ export async function GET(request: NextRequest) {
       }, {
         headers: { "Cache-Control": "no-store" }
       });
+    }
+    if (resolved.delivery === "dash") {
+      const film = {
+        title: resolved.title,
+        year: resolved.year,
+        overview: resolved.overview,
+        videoUrl: resolved.url,
+        pageUrl: resolved.referenceUrl || resolved.url,
+        licenseName: resolved.licenseName || "Partner entitlement",
+        licenseUrl: resolved.licenseUrl || "",
+        attribution: resolved.attribution,
+        captions: resolved.captions || [],
+        humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
+      };
+      return NextResponse.json({
+        kind: "dash",
+        film,
+        manifestUrl: resolved.url,
+        drm: resolved.drm || null,
+        mediaType: resolved.mediaType === "tv" ? "tv" : mediaType,
+        sourceId: resolvedSources[0].candidate.id
+      }, { headers: { "Cache-Control": "no-store" } });
     }
     if (resolved.delivery === "embed" && resolved.providerId === "vimeo-ott") {
       return NextResponse.json({
