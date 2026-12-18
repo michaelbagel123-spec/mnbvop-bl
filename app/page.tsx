@@ -127,6 +127,14 @@ const AUDIO_LANGUAGE_PRIMARY: Record<string, string> = {
   de: "de", deu: "de", ger: "de", german: "de", deutsch: "de",
   fr: "fr", fra: "fr", fre: "fr", french: "fr", francais: "fr", français: "fr",
   es: "es", spa: "es", spanish: "es", espanol: "es", español: "es",
+  mx: "mx", "es-mx": "mx", "es-419": "mx", "latin american spanish": "mx", latam: "mx", latino: "mx",
+  al: "sq", alb: "sq", sq: "sq", sqi: "sq", albanian: "sq", shqip: "sq",
+  gu: "gu", guj: "gu", gujarati: "gu",
+  hi: "hi", hin: "hi", hindi: "hi",
+  ml: "ml", mal: "ml", malayalam: "ml",
+  pa: "pa", pan: "pa", punjabi: "pa",
+  ta: "ta", tam: "ta", tamil: "ta",
+  te: "te", tel: "te", telugu: "te",
   ru: "ru", rus: "ru", russian: "ru"
 };
 
@@ -161,7 +169,15 @@ const DUB_LANGUAGE_OPTIONS: DubLanguageOption[] = [
   { code: "en", label: "English", flag: "🇬🇧", aliases: ["eng", "english"] },
   { code: "de", label: "German", flag: "🇩🇪", aliases: ["deu", "ger", "german", "deutsch"] },
   { code: "fr", label: "French", flag: "🇫🇷", aliases: ["fra", "fre", "french", "français", "francais"] },
-  { code: "es", label: "Spanish", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol"] },
+  { code: "es", label: "Spanish (Castilian)", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol", "es-es"] },
+  { code: "mx", label: "Spanish (Latin America)", flag: "🇲🇽", aliases: ["es-mx", "es-419", "mx", "latin american spanish", "spanish latin america", "latam", "latino"] },
+  { code: "sq", label: "Albanian", flag: "🇦🇱", aliases: ["al", "alb", "sqi", "albanian", "shqip"] },
+  { code: "gu", label: "Gujarati", flag: "🇮🇳", aliases: ["guj", "gujarati"] },
+  { code: "hi", label: "Hindi", flag: "🇮🇳", aliases: ["hin", "hindi"] },
+  { code: "ml", label: "Malayalam", flag: "🇮🇳", aliases: ["mal", "malayalam"] },
+  { code: "pa", label: "Punjabi", flag: "🇮🇳", aliases: ["pan", "punjabi"] },
+  { code: "ta", label: "Tamil", flag: "🇮🇳", aliases: ["tam", "tamil"] },
+  { code: "te", label: "Telugu", flag: "🇮🇳", aliases: ["tel", "telugu"] },
   { code: "ru", label: "Russian", flag: "🇷🇺", aliases: ["rus", "russian", "русский"] }
 ];
 
