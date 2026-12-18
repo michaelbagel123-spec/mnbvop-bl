@@ -303,7 +303,15 @@ try {
     pageSource.includes('label: "English"') &&
     pageSource.includes('label: "German"') &&
     pageSource.includes('label: "French"') &&
-    pageSource.includes('label: "Spanish"') &&
+    pageSource.includes('label: "Spanish (Castilian)"') &&
+    pageSource.includes('label: "Spanish (Latin America)"') &&
+    pageSource.includes('label: "Albanian"') &&
+    pageSource.includes('label: "Gujarati"') &&
+    pageSource.includes('label: "Hindi"') &&
+    pageSource.includes('label: "Malayalam"') &&
+    pageSource.includes('label: "Punjabi"') &&
+    pageSource.includes('label: "Tamil"') &&
+    pageSource.includes('label: "Telugu"') &&
     pageSource.includes('label: "Russian"') &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
