@@ -16,6 +16,8 @@ export type PlaybackContext = {
   season?: number;
   episode?: number;
   preferredAudioLanguage?: string;
+  /** Require a stream explicitly matching the requested language instead of silently falling back. */
+  requirePreferredAudioLanguage?: boolean;
 };
 export type RightsBasis = "open-license-declared" | "operator-managed-catalogue";
 
