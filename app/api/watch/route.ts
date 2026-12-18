@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/lib/cinemeta";
+import { buildStreamlyServers } from "@/lib/streamly-servers";
 
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
@@ -420,6 +421,28 @@ export async function GET(request: NextRequest) {
     logo: provider.logo_path ? "https://image.tmdb.org/t/p/w92" + provider.logo_path : null,
     type: group.label
   })));
+
+  // Keep the existing Streamly-compatible server list available to the player.
+  // JustWatch remains attached as an external-provider fallback in the result.
+  if (streamlyTmdbId) {
+    const servers = buildStreamlyServers(mediaType, streamlyTmdbId);
+    if (servers.length) {
+      return NextResponse.json({
+        kind: "streamly",
+        title,
+        mediaType,
+        region,
+        tmdbId: streamlyTmdbId,
+        servers,
+        providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
+        providers,
+        justWatchOffers,
+        message: "Select a server below. These are third-party embeds; a host response does not guarantee that this title is available or playable."
+      }, {
+        headers: { "Cache-Control": "no-store" }
+      });
+    }
+  }
 
   return NextResponse.json({
     kind: "providers",
