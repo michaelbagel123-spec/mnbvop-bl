@@ -299,14 +299,15 @@ try {
     pageSource.includes("No selectable audio tracks have been detected yet") &&
     pageSource.includes("This embedded provider does not expose its audio-track list") &&
     pageSource.includes("const DUB_LANGUAGE_OPTIONS") &&
-    pageSource.includes('label: "Italian"') &&
-    pageSource.includes('label: "English"') &&
-    pageSource.includes('label: "German"') &&
-    pageSource.includes('label: "French"') &&
-    pageSource.includes('label: "Spanish"') &&
-    pageSource.includes('label: "Russian"') &&
+    /const DUB_LANGUAGE_OPTIONS: DubLanguageOption\[\] = \[\s*\{\s*code: "it", label: "Italian", flag: "🇮🇹", aliases: \["ita", "italian", "italiano"\] \}\s*\];/.test(pageSource) &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
+    pageSource.includes("selectAudioLanguageVariant") &&
+    pageSource.includes("requireAudioLanguage=1") &&
+    pageSource.includes("Search this source for a separate ") &&
+    watchSource.includes("requirePreferredAudioLanguage") &&
+    stremioAdapter.includes("context?.requirePreferredAudioLanguage") &&
+    stremioAdapter.includes("rankedStreams.filter((entry) => entry.score > 0)") &&
     pageSource.includes('"Supplier-attested human dub"') &&
     pageSource.includes('"No verified human dub"') &&
     pageSource.includes('"Detected audio track · dub provenance not verified"') &&

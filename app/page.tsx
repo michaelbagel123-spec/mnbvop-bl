@@ -127,6 +127,14 @@ const AUDIO_LANGUAGE_PRIMARY: Record<string, string> = {
   de: "de", deu: "de", ger: "de", german: "de", deutsch: "de",
   fr: "fr", fra: "fr", fre: "fr", french: "fr", francais: "fr", français: "fr",
   es: "es", spa: "es", spanish: "es", espanol: "es", español: "es",
+  mx: "mx", "es-mx": "mx", "es-419": "mx", "latin american spanish": "mx", latam: "mx", latino: "mx",
+  al: "sq", alb: "sq", sq: "sq", sqi: "sq", albanian: "sq", shqip: "sq",
+  gu: "gu", guj: "gu", gujarati: "gu",
+  hi: "hi", hin: "hi", hindi: "hi",
+  ml: "ml", mal: "ml", malayalam: "ml",
+  pa: "pa", pan: "pa", punjabi: "pa",
+  ta: "ta", tam: "ta", tamil: "ta",
+  te: "te", tel: "te", telugu: "te",
   ru: "ru", rus: "ru", russian: "ru"
 };
 
@@ -143,11 +151,7 @@ function matchesPreferredLanguage(values: Array<string | undefined>, preferred: 
 }
 
 function getPreferredAudioLanguage(): string {
-  try {
-    return languagePrimary(window.localStorage.getItem("alfamvies:preferred-audio-language") || "it");
-  } catch {
-    return "it";
-  }
+  return "it";
 }
 
 function audioLanguageQuery(): string {
@@ -157,12 +161,7 @@ function audioLanguageQuery(): string {
 type DubLanguageOption = { code: string; label: string; flag: string; aliases: string[] };
 
 const DUB_LANGUAGE_OPTIONS: DubLanguageOption[] = [
-  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] },
-  { code: "en", label: "English", flag: "🇬🇧", aliases: ["eng", "english"] },
-  { code: "de", label: "German", flag: "🇩🇪", aliases: ["deu", "ger", "german", "deutsch"] },
-  { code: "fr", label: "French", flag: "🇫🇷", aliases: ["fra", "fre", "french", "français", "francais"] },
-  { code: "es", label: "Spanish", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol"] },
-  { code: "ru", label: "Russian", flag: "🇷🇺", aliases: ["rus", "russian", "русский"] }
+  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] }
 ];
 
 function matchesDubLanguage(track: AudioTrackOption, option: DubLanguageOption): boolean {
@@ -877,6 +876,57 @@ export default function Home() {
     const currentIndex = streamlyServers.findIndex((server) => server.id === activeStreamlyServer?.id);
     const next = streamlyServers.slice(currentIndex + 1).find((server) => streamlyReachability[server.id] !== "no-response");
     if (next) selectStreamlyServer(next.id);
+  }
+
+  async function selectAudioLanguageVariant(language: string) {
+    if (languagePrimary(language) !== "it") return;
+    const sourceId = activeAuthorizedSourceId ||
+      ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash")
+        ? watchResult.sourceId || ""
+        : "");
+    if (!sourceId.startsWith("stremio:")) return;
+
+    savePlaybackProgress(true);
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setDubMenuOpen(false);
+    setWatchLoading(true);
+    setPlayerError(false);
+    setAudioTracks([]);
+    setActiveAudioTrack(-1);
+    setSubtitleTracks([]);
+    setActiveSubtitleTrack("off");
+    resumeAppliedRef.current = "";
+
+    try {
+      const episodeQuery = watching?.mediaType === "tv"
+        ? "&season=" + encodeURIComponent(String(streamlySeason)) + "&episode=" + encodeURIComponent(String(streamlyEpisode))
+        : "";
+      const url = "/api/watch?id=" + encodeURIComponent(sourceId) +
+        episodeQuery +
+        "&audioLanguage=" + encodeURIComponent(language) +
+        "&requireAudioLanguage=1";
+      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      const result = await response.json() as WatchResult;
+      if (!response.ok || (result.kind !== "direct" && result.kind !== "hls" && result.kind !== "dash")) {
+        throw new Error("No matching language stream was returned by this source.");
+      }
+      if (!controller.signal.aborted) {
+        try {
+          window.localStorage.setItem("alfamvies:preferred-audio-language", language);
+        } catch {
+          // The selected stream still works for this session without local storage.
+        }
+        setWatchResult({ ...result, sourceId: result.sourceId || sourceId });
+        setActiveAuthorizedSourceId(result.sourceId || sourceId);
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (!controller.signal.aborted) setPlayerError(true);
+    } finally {
+      if (!controller.signal.aborted) setWatchLoading(false);
+    }
   }
 
   function selectAudioTrack(trackId: number) {
@@ -1705,6 +1755,10 @@ export default function Home() {
                                   : listedDub?.confidence === "partial"
                                     ? "MyDubList: partial listing"
                                     : null;
+                          const stremioSourceId = (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash")
+                            ? activeAuthorizedSourceId || watchResult.sourceId || ""
+                            : "";
+                          const canResolveLanguageVariant = stremioSourceId.startsWith("stremio:");
                           const status = track
                             ? verifiedHumanDub
                               ? "Supplier-attested human dub"
@@ -1713,7 +1767,9 @@ export default function Home() {
                                 : "Detected audio track · dub provenance not verified"
                             : declaredDub
                               ? "Declared, media track missing"
-                              : listedStatus
+                              : canResolveLanguageVariant
+                                ? "Search this source for a separate " + language.label + " stream"
+                                : listedStatus
                                   ? listedStatus + " — audio not connected"
                                   : dubAvailabilityLoading
                                     ? "Checking dub listings…"
@@ -1728,10 +1784,13 @@ export default function Home() {
                               className={selected ? "watch-server-option watch-dub-option is-active" : "watch-server-option watch-dub-option"}
                               type="button"
                               key={language.code}
-                              onClick={() => track && selectAudioTrack(track.id)}
+                              onClick={() => {
+                                if (track) selectAudioTrack(track.id);
+                                else if (canResolveLanguageVariant) void selectAudioLanguageVariant(language.code);
+                              }}
                               role="menuitemradio"
                               aria-checked={selected}
-                              disabled={!track}
+                              disabled={!track && !canResolveLanguageVariant}
                             >
                               <span className="watch-server-option-name">
                                 <span className="watch-dub-flag" aria-hidden="true">{language.flag}</span>

@@ -53,7 +53,8 @@ export async function GET(request: NextRequest) {
   const playbackContext = {
     season: episodeNumber(request.nextUrl.searchParams.get("season")),
     episode: episodeNumber(request.nextUrl.searchParams.get("episode")),
-    preferredAudioLanguage: preferredAudioLanguage || "it"
+    preferredAudioLanguage: preferredAudioLanguage || "it",
+    requirePreferredAudioLanguage: request.nextUrl.searchParams.get("requireAudioLanguage") === "1"
   };
 
   const playback = await resolveProviderPlayback(id, playbackContext);

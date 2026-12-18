@@ -267,6 +267,14 @@ const LANGUAGE_PRIMARY: Record<string, string> = {
   de: "de", deu: "de", ger: "de", german: "de", deutsch: "de",
   fr: "fr", fra: "fr", fre: "fr", french: "fr", francais: "fr", français: "fr",
   es: "es", spa: "es", spanish: "es", espanol: "es", español: "es",
+  mx: "mx", "es-mx": "mx", "es-419": "mx", "latin american spanish": "mx", latam: "mx", latino: "mx",
+  al: "sq", alb: "sq", sq: "sq", sqi: "sq", albanian: "sq", shqip: "sq",
+  gu: "gu", guj: "gu", gujarati: "gu",
+  hi: "hi", hin: "hi", hindi: "hi",
+  ml: "ml", mal: "ml", malayalam: "ml",
+  pa: "pa", pan: "pa", punjabi: "pa",
+  ta: "ta", tam: "ta", tamil: "ta",
+  te: "te", tel: "te", telugu: "te",
   ru: "ru", rus: "ru", russian: "ru"
 };
 
@@ -520,7 +528,11 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
       .filter((entry) => entry.resolved !== null)
       .sort((a, b) => b.score - a.score || a.index - b.index);
 
-    for (const entry of rankedStreams) {
+    const streamsToTry = context?.requirePreferredAudioLanguage
+      ? rankedStreams.filter((entry) => entry.score > 0)
+      : rankedStreams;
+
+    for (const entry of streamsToTry) {
       const resolved = entry.resolved;
       if (!resolved) continue;
 
