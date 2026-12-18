@@ -246,9 +246,9 @@ try {
     streamlyServers.includes("primesrc.me"),
     "Streamly adapter must use the source's external embed endpoints");
   assert.ok(watchSource.includes("getJustWatchOffers") &&
-    !watchSource.includes("buildStreamlyServers") &&
-    !watchSource.includes('kind: "streamly"'),
-    "Watch API must use official Italian provider links rather than unverified third-party iframe lists");
+    watchSource.includes("buildStreamlyServers") &&
+    watchSource.includes('kind: "streamly"'),
+    "Watch API must preserve the existing multi-server player and keep official Italian provider links as a fallback");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
     justWatchSource.includes('"FLATRATE" ? "Subscription"') &&
     justWatchSource.includes('"RENT" ? "Rent"') &&
