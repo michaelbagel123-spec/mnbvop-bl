@@ -151,11 +151,7 @@ function matchesPreferredLanguage(values: Array<string | undefined>, preferred: 
 }
 
 function getPreferredAudioLanguage(): string {
-  try {
-    return languagePrimary(window.localStorage.getItem("alfamvies:preferred-audio-language") || "it");
-  } catch {
-    return "it";
-  }
+  return "it";
 }
 
 function audioLanguageQuery(): string {
@@ -165,20 +161,7 @@ function audioLanguageQuery(): string {
 type DubLanguageOption = { code: string; label: string; flag: string; aliases: string[] };
 
 const DUB_LANGUAGE_OPTIONS: DubLanguageOption[] = [
-  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] },
-  { code: "en", label: "English", flag: "🇬🇧", aliases: ["eng", "english"] },
-  { code: "de", label: "German", flag: "🇩🇪", aliases: ["deu", "ger", "german", "deutsch"] },
-  { code: "fr", label: "French", flag: "🇫🇷", aliases: ["fra", "fre", "french", "français", "francais"] },
-  { code: "es", label: "Spanish (Castilian)", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol", "es-es"] },
-  { code: "mx", label: "Spanish (Latin America)", flag: "🇲🇽", aliases: ["es-mx", "es-419", "mx", "latin american spanish", "spanish latin america", "latam", "latino"] },
-  { code: "sq", label: "Albanian", flag: "🇦🇱", aliases: ["al", "alb", "sqi", "albanian", "shqip"] },
-  { code: "gu", label: "Gujarati", flag: "🇮🇳", aliases: ["guj", "gujarati"] },
-  { code: "hi", label: "Hindi", flag: "🇮🇳", aliases: ["hin", "hindi"] },
-  { code: "ml", label: "Malayalam", flag: "🇮🇳", aliases: ["mal", "malayalam"] },
-  { code: "pa", label: "Punjabi", flag: "🇮🇳", aliases: ["pan", "punjabi"] },
-  { code: "ta", label: "Tamil", flag: "🇮🇳", aliases: ["tam", "tamil"] },
-  { code: "te", label: "Telugu", flag: "🇮🇳", aliases: ["tel", "telugu"] },
-  { code: "ru", label: "Russian", flag: "🇷🇺", aliases: ["rus", "russian", "русский"] }
+  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] }
 ];
 
 function matchesDubLanguage(track: AudioTrackOption, option: DubLanguageOption): boolean {
@@ -896,6 +879,7 @@ export default function Home() {
   }
 
   async function selectAudioLanguageVariant(language: string) {
+    if (languagePrimary(language) !== "it") return;
     const sourceId = activeAuthorizedSourceId ||
       ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash")
         ? watchResult.sourceId || ""
