@@ -315,6 +315,12 @@ try {
     pageSource.includes('label: "Russian"') &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
+    pageSource.includes("selectAudioLanguageVariant") &&
+    pageSource.includes("requireAudioLanguage=1") &&
+    pageSource.includes("Search this source for a separate ") &&
+    watchSource.includes("requirePreferredAudioLanguage") &&
+    stremioAdapter.includes("context?.requirePreferredAudioLanguage") &&
+    stremioAdapter.includes("rankedStreams.filter((entry) => entry.score > 0)") &&
     pageSource.includes('"Supplier-attested human dub"') &&
     pageSource.includes('"No verified human dub"') &&
     pageSource.includes('"Detected audio track · dub provenance not verified"') &&
