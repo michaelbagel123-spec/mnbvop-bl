@@ -528,7 +528,11 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
       .filter((entry) => entry.resolved !== null)
       .sort((a, b) => b.score - a.score || a.index - b.index);
 
-    for (const entry of rankedStreams) {
+    const streamsToTry = context?.requirePreferredAudioLanguage
+      ? rankedStreams.filter((entry) => entry.score > 0)
+      : rankedStreams;
+
+    for (const entry of streamsToTry) {
       const resolved = entry.resolved;
       if (!resolved) continue;
 
