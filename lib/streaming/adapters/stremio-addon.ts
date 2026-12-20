@@ -503,7 +503,6 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
     if (!streamUrl) return null;
     const value = await cachedJson(streamCache, "streams:" + streamUrl.toString(), streamUrl, addon.allowedHosts, 20_000);
     const streams = isRecord(value) && Array.isArray(value.streams) ? value.streams : [];
-    const preferredLanguage = context?.preferredAudioLanguage || "it";
     const rankedStreams = streams
       .filter(isRecord)
       .map((rawStream, index) => ({
