@@ -91,7 +91,7 @@ try {
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
   const discovery = await discoveryResponse.json();
   assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
-  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "Top 10 on ALFAMVIES"),
+  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "Top 10 su ALFAMVIES"),
     "Discovery must supply the branded Top 10 shelf");
   if (!discovery.configured) {
     for (const shelf of discovery.shelves) {
