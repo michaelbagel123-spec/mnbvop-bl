@@ -164,13 +164,13 @@ export async function GET(request: NextRequest) {
     sourceCategory = tmdbType === "tv" ? "series" : "movie";
     const endpoint = tmdbType === "tv" ? "/tv/" : "/movie/";
     const [content, providers] = await Promise.all([
-      tmdbRequest<TmdbContent>(endpoint + tmdbId, { language: "en-US" }),
+      tmdbRequest<TmdbContent>(endpoint + tmdbId, { language: "it-IT" }),
       tmdbRequest<AvailabilityResponse>(endpoint + tmdbId + "/watch/providers")
     ]);
     if (!content || !(content.title || content.name)) {
       return NextResponse.json({
         kind: "alternative",
-        message: "Questo titolo's details could not be loaded from the connected catalogue."
+        message: "Non è stato possibile caricare i dettagli di questo titolo dal catalogo collegato."
       });
     }
     title = content.title || content.name || "";
@@ -182,7 +182,7 @@ export async function GET(request: NextRequest) {
     if (!item?.name) {
       return NextResponse.json({
         kind: "alternative",
-        message: "Questo titolo's metadata is temporarily unavailable. Please try the search again."
+        message: "I metadati di questo titolo non sono temporaneamente disponibili. Riprova la ricerca."
       });
     }
 
@@ -214,7 +214,7 @@ export async function GET(request: NextRequest) {
       const tmdbSearch = await tmdbRequest<{ results?: TmdbContent[] }>("/search/multi", {
         query: title,
         include_adult: "false",
-        language: "en-US",
+        language: "it-IT",
         page: "1"
       });
       const expectedTitle = normalizeTitle(title);
@@ -300,15 +300,15 @@ export async function GET(request: NextRequest) {
   );
 
   const sourceNames: Record<string, string> = {
-    "partner-feed": "Authorised content partner",
-    "stremio-addons": "Configured Stremio add-on"
+    "partner-feed": "Partner autorizzato",
+    "stremio-addons": "Componente aggiuntivo Stremio configurato"
   };
   const sourceOptions: AuthorizedSourceOption[] = resolvedSources.flatMap(({ candidate, playback }) =>
     playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "dash"
       ? [{
           id: candidate.id,
           providerId: candidate.providerId,
-          name: sourceNames[candidate.providerId] || "Authorised provider",
+          name: sourceNames[candidate.providerId] || "Provider autorizzato",
           delivery: playback.delivery
         }]
       : []
@@ -422,7 +422,7 @@ export async function GET(request: NextRequest) {
     justWatchOffers,
     message: (providers.length > 0 || justWatchOffers.length > 0)
       ? "Per questo titolo non è collegata alcuna fonte compatibile che dichiari l’audio italiano. I link dei servizi ufficiali si aprono fuori da ALFAMVIES: verifica lì la lingua audio."
-      : "Questo titolo is in the catalogue, but ALFAMVIES could not verify an Italian audio source for it. It will not play in another language."
+      : "Questo titolo è presente nel catalogo, ma ALFAMVIES non è riuscito a verificare una fonte audio italiana. Non verrà riprodotto in un’altra lingua."
   }, {
     headers: { "Cache-Control": "no-store" }
   });
