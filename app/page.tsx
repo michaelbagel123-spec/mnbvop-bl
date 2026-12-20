@@ -644,7 +644,6 @@ export default function Home() {
     setDubAvailabilityLoading(false);
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
-    setStreamlyServerMenuOpen(false);
     setEpisodeSeason(1);
     setEpisodeNumberValue(1);
     setAuthorizedSources([]);
@@ -1535,7 +1534,7 @@ export default function Home() {
                 <span className="watch-topbar-divider" />
                 <div className="watch-now-title">
                   <strong id="watch-title">{watching.title}</strong>
-                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") ? " · S" + String(episodeSeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
+                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") ? " · S" + String(episodeSeason).padStart(2, "0") + " E" + String(episodeNumberValue).padStart(2, "0") : ""}</small>
                 </div>
               </div>
 
@@ -1543,14 +1542,14 @@ export default function Home() {
                 {((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
                     <label>SEASON
-                      <input type="number" min="1" max="9999" value={streamlySeason} onChange={(event) => {
+                      <input type="number" min="1" max="9999" value={episodeSeason} onChange={(event) => {
                         setEpisodeSeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
                                               }} />
                     </label>
                     <label>EPISODE
-                      <input type="number" min="1" max="9999" value={streamlyEpisode} onChange={(event) => {
+                      <input type="number" min="1" max="9999" value={episodeNumberValue} onChange={(event) => {
                         setEpisodeNumberValue(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
-                         setStreamlyIframeError(false);
+
                       }} />
                     </label>
                     <button className="watch-icon-control" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
@@ -1559,11 +1558,11 @@ export default function Home() {
                       Load
                     </button>
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
-                      const nextEpisode = streamlyEpisode + 1;
-                      setStreamlyEpisode(nextEpisode);
-                      setStreamlyIframeError(false);
+                      const nextEpisode = episodeNumberValue + 1;
+                      setEpisodeNumberValue(nextEpisode);
+
                       if (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") {
-                        void reloadAuthorizedEpisode(streamlySeason, nextEpisode);
+                        void reloadAuthorizedEpisode(episodeSeason, nextEpisode);
                       }
                     }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7M3 5v14" /></svg>
