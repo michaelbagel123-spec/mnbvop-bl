@@ -1034,7 +1034,7 @@ export default function Home() {
           const singleTrackHasUnknownLanguage =
             singleTrack !== null &&
             !singleTrack.language &&
-            (!singleTrack.label || /^track\\s+\\d+$/i.test(singleTrack.label) || /^(?:und|unknown)$/i.test(singleTrack.label));
+            (!singleTrack.label || /^track\s+\d+$/i.test(singleTrack.label) || /^(?:und|unknown)$/i.test(singleTrack.label));
           if (!selectedTrack && singleTrackHasUnknownLanguage && hasDeclaredItalianAudio) {
             selectedTrack = {
               id: 0, name: "Italian", rawName: "Italian", language: "it", source: "native"
