@@ -80,6 +80,12 @@ Example feed fragment (illustrative only; the rendition name must match the actu
 
 Configure `ALFAMVIES_PARTNER_PROVIDER_ID`, `ALFAMVIES_PARTNER_FEED_URL`, `ALFAMVIES_PARTNER_FEED_TOKEN` and `ALFAMVIES_PARTNER_ALLOWED_HOSTS` only after a supplier provides them. The adapter also requires `ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED=true`, which the operator must set only after reviewing the contract and item/event entitlement schedule. Each feed entry must also include `rights.operatorApproved: true`. A populated environment is labelled **feed set — verify**, not fully integrated. Returned titles still need rights review and an actual in-player test before public launch. No supplier credential or agreement is included in this repository.
 
+### Streamarrfs-to-ALFAMVIES HTTP gateway
+
+The `services/streamarrfs-gateway` sidecar bridges reviewed files already visible in a Streamarrfs/FUSE mount to ALFAMVIES's browser player. It exposes a bearer-authenticated partner feed and short-lived signed MP4/WebM HTTP Range URLs; ALFAMVIES uses the existing partner-feed adapter.
+
+This is transport infrastructure, not a content provider. It does not discover, scrape, index, download or license titles. Its read-only catalogue must be supplied and reviewed by a rights holder/distributor, including current Italy title/territory entitlements and supplier-confirmed Italian audio. If WebTorrent/P2P is used upstream, the agreement must expressly allow P2P distribution and peer uploads. The gateway is a persistent, unprivileged Node service beside the Streamarrfs host, not a Vercel serverless route. No catalogue, credentials or licences are included, so no media becomes live merely by deploying it. See `docs/STREAMARRFS_ALFAMVIES_BRIDGE.md`.
+
 ### Supplier integrations prepared, but not connected
 
 - **SoFast** and **Vubiquity** are the lead VOD licensing candidates for MANGO. SoFast publicly offers rights-cleared VOD files/feeds/API and rights windows; Vubiquity publicly offers global film/TV content licensing, localization talent/studio partnerships, audio-dub origination/QC and VOD packaging. Neither has issued ALFAMVIES an agreement, title-level avail list, human-dub masters or technical feed yet. Vubiquity is enabled as a candidate partner-feed ID, not as a connected account.

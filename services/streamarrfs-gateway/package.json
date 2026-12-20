@@ -1,0 +1,13 @@
+{
+  "name": "alfamvies-streamarrfs-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test server.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}

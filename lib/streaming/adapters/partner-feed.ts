@@ -1,7 +1,7 @@
 import { regionCode } from "@/lib/tmdb";
 import type { CaptionTrack, DrmPlayback, EntertainmentCategory, HumanDubTrack, PlaybackContext, ResolvedPlayback, StreamingCatalogueItem, StreamingProviderAdapter } from "@/lib/streaming/contracts";
 
-type PartnerId = "sofast" | "fast-channels-tv" | "vubiquity" | "pluto-tv";
+type PartnerId = "sofast" | "fast-channels-tv" | "vubiquity" | "pluto-tv" | "streamarrfs-gateway";
 type PartnerEntry = {
   id: string;
   category: EntertainmentCategory;
@@ -21,7 +21,7 @@ type PartnerEntry = {
   rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
 };
 type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
-const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity", "pluto-tv"]);
+const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity", "pluto-tv", "streamarrfs-gateway"]);
 const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports"]);
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
@@ -241,7 +241,7 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
       }));
   },
   async resolve(id, context?: PlaybackContext): Promise<ResolvedPlayback | null> {
-    const match = /^partner:(sofast|fast-channels-tv|vubiquity|pluto-tv):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
+    const match = /^partner:(sofast|fast-channels-tv|vubiquity|pluto-tv|streamarrfs-gateway):([a-zA-Z0-9._:-]{1,128})$/.exec(id);
     if (!match || !partnerFeedConfigured() || match[1] !== partnerFeedProviderId()) return null;
     const wantedSeason = Math.min(9999, Math.max(1, Math.floor(context?.season || 1)));
     const wantedEpisode = Math.min(9999, Math.max(1, Math.floor(context?.episode || 1)));
