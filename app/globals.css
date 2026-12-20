@@ -3365,3 +3365,32 @@ body:has(.cl-home){
 
 /* Keep the browser canvas itself true black as well. */
 html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color:#000!important}
+
+
+/* Final balance: luminous white-glass controls with crisp monochrome text. */
+.cl-primary-nav{
+  background:linear-gradient(145deg,rgba(255,255,255,.58),rgba(255,255,255,.34));
+}
+.cl-primary-nav a{color:rgba(0,0,0,.86)}
+.cl-header-search,.cl-header-library,.cl-mobile-menu-button,.cl-header-install{
+  background:linear-gradient(145deg,rgba(255,255,255,.62),rgba(255,255,255,.40));
+}
+.cl-rail{background:linear-gradient(155deg,rgba(255,255,255,.60),rgba(255,255,255,.34))}
+.cl-up-next{
+  background:linear-gradient(145deg,rgba(255,255,255,.56),rgba(255,255,255,.34));
+  color:#050505;
+}
+.cl-home .cl-collection-manager{
+  background:linear-gradient(145deg,rgba(255,255,255,.68),rgba(255,255,255,.46));
+  color:#050505;
+}
+.cl-home .cl-collection-manager .cl-eyebrow{
+  color:rgba(0,0,0,.56);
+}
+.cl-home .cl-collection-manager .cl-collection-item{
+  background:linear-gradient(145deg,rgba(255,255,255,.46),rgba(255,255,255,.25));
+}
+.cl-home .cl-collection-manager button{
+  background:rgba(255,255,255,.62);
+  color:#050505;
+}
