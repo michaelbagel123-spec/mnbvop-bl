@@ -189,7 +189,7 @@ export async function GET(request: NextRequest) {
     title = item.name;
     mediaType = cinemetaType === "series" ? "tv" : "movie";
     mediaYear = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
-    if (item.moviedb_id && Number.isInteger(item.moviedb_id)) streamlyTmdbId = String(item.moviedb_id);
+    if (item.moviedb_id && Number.isInteger(item.moviedb_id)) tmdbMediaId = String(item.moviedb_id);
 
     if (item.moviedb_id && tmdbConfigured()) {
       const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
@@ -227,15 +227,15 @@ export async function GET(request: NextRequest) {
         return Math.abs(Number(mediaYear) - Number(candidateYear)) <= 1;
       });
       if (tmdbMatch?.id) {
-        streamlyTmdbId = String(tmdbMatch.id);
+        tmdbMediaId = String(tmdbMatch.id);
         const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
         availability = await tmdbRequest<AvailabilityResponse>(endpoint + tmdbMatch.id + "/watch/providers");
       }
     }
 
     // Cinemeta often includes a TMDB cross-reference even when ALFAMVIES has no TMDB API key.
-    // Use an exact title/year match only; never pass an AniList ID to a TMDB-based embed URL.
-    if (!streamlyTmdbId) {
+    // Use an exact title/year match only; never pass an AniList ID as a TMDB media ID.
+    if (!tmdbMediaId) {
       const cinemetaTypeForAnime: CinemetaType = mediaType === "tv" ? "series" : "movie";
       const cinemetaCandidates = await searchCinemeta(cinemetaTypeForAnime, title, 24);
       const expectedTitle = normalizeTitle(title);
@@ -245,7 +245,7 @@ export async function GET(request: NextRequest) {
         if (!mediaYear || !candidate.year) return true;
         return Math.abs(Number(mediaYear) - Number(candidate.year)) <= 1;
       });
-      if (mapped?.moviedb_id) streamlyTmdbId = String(mapped.moviedb_id);
+      if (mapped?.moviedb_id) tmdbMediaId = String(mapped.moviedb_id);
     }
   } else {
     return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
@@ -253,7 +253,7 @@ export async function GET(request: NextRequest) {
 
   // Catalogue metadata and availability are not a video stream. Ask only registered,
   // authorised playback adapters for an exact title match; never infer a stream from TMDB.
-  if (streamlyTmdbId) stremioExternalIds.add("tmdb:" + streamlyTmdbId);
+  if (tmdbMediaId) stremioExternalIds.add("tmdb:" + tmdbMediaId);
   if (tmdbId && tmdbType && stremioAddonConfigured()) {
     const externalIdsPath = (tmdbType === "tv" ? "/tv/" : "/movie/") + tmdbId + "/external_ids";
     const externalIds = await tmdbRequest<{ imdb_id?: string }>(externalIdsPath);
