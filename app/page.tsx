@@ -143,10 +143,6 @@ function matchesPreferredLanguage(values: Array<string | undefined>, preferred: 
   return values.some((value) => Boolean(value && languagePrimary(value) === wanted));
 }
 
-function getPreferredAudioLanguage(): string {
-  return "it";
-}
-
 function audioLanguageQuery(): string {
   return "&audioLanguage=it";
 }
@@ -986,9 +982,11 @@ export default function Home() {
       }
     };
 
+    const declaredAudioLanguages = Array.from(new Set(
+      (result.film.audioLanguages || []).map((language) => languagePrimary(language))
+    ));
     const hasDeclaredItalianAudio =
-      (result.film.audioLanguages || []).some((language) => matchesPreferredLanguage([language], "it")) ||
-      (result.film.humanDubs || []).some((dub) => matchesPreferredLanguage([dub.language], "it"));
+      declaredAudioLanguages.length === 1 && declaredAudioLanguages[0] === "it";
 
     const failItalianAudioPlayback = () => {
       if (!active) return;
