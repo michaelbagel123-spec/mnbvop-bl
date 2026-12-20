@@ -308,7 +308,9 @@ export async function GET(request: NextRequest) {
     overview: item.overview,
     poster: item.poster,
     rating: null,
-    directAvailable: item.playbackAvailable
+    // Only the Italian-audio-gated partner and Stremio adapters can be labelled playable.
+    directAvailable: item.playbackAvailable &&
+      (item.providerId === "partner-feed" || item.providerId === "stremio-addons")
   }));
 
   const results = deduplicate([...streamingItems, ...tmdbItems, ...cinemetaItems, ...anilistCatalogueItems])
