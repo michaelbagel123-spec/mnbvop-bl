@@ -348,7 +348,7 @@ function BrowseShelf({
                       <i style={{ width: item.progressPercent + "%" }} />
                     </span>
                   )}
-                  {item.directAvailable && <span className="cl-source-pill">IN-PLAYER</span>}
+                  {item.directAvailable && <span className="cl-source-pill">NEL PLAYER</span>}
                 </span>
                 <span className="cl-poster-copy">
                   <strong>{item.title}</strong>
