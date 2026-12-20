@@ -3004,3 +3004,91 @@ body:has(.cl-home){
   border-radius:0;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
 }
+
+
+/* ALFAMVIES — cinematic atmospheric background pass.
+   The catalogue and layout stay intact; this changes only the backdrop and glass surfaces. */
+body:has(.cl-home){
+  background-color:#03050a;
+  background-image:
+    radial-gradient(ellipse at 14% 9%,rgba(61,91,137,.21),transparent 34%),
+    radial-gradient(ellipse at 88% 19%,rgba(123,73,47,.12),transparent 31%),
+    radial-gradient(ellipse at 50% 76%,rgba(31,59,91,.16),transparent 42%),
+    linear-gradient(180deg,#05070d 0%,#070a11 44%,#03050a 100%);
+  background-attachment:fixed;
+}
+.cl-home{
+  background-color:#04060b;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.19'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 72% -5%,rgba(76,111,159,.23),transparent 35%),
+    radial-gradient(ellipse at 9% 27%,rgba(144,82,50,.13),transparent 30%),
+    radial-gradient(ellipse at 92% 64%,rgba(37,79,117,.12),transparent 39%),
+    radial-gradient(ellipse at 48% 100%,rgba(34,42,69,.16),transparent 52%),
+    linear-gradient(180deg,#070a11 0%,#060910 43%,#03050a 100%);
+  background-size:180px 180px,auto,auto,auto,auto,auto;
+  background-repeat:repeat,no-repeat,no-repeat,no-repeat,no-repeat,no-repeat;
+  background-blend-mode:soft-light,screen,screen,screen,screen,normal;
+}
+.cl-header-glass{
+  background:linear-gradient(180deg,rgba(4,7,13,.91) 0%,rgba(5,8,14,.75) 72%,rgba(5,8,14,.48) 100%);
+  border-bottom:1px solid rgba(190,214,240,.10);
+  box-shadow:0 14px 44px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.045);
+  backdrop-filter:blur(28px) saturate(145%);
+  -webkit-backdrop-filter:blur(28px) saturate(145%);
+}
+.cl-main-content{
+  background:
+    radial-gradient(ellipse at 24% 2%,rgba(65,91,132,.12),transparent 33%),
+    radial-gradient(ellipse at 88% 43%,rgba(111,66,45,.075),transparent 34%),
+    linear-gradient(180deg,rgba(7,10,17,.78) 0%,rgba(5,8,14,.91) 40%,rgba(3,5,10,.97) 100%);
+  backdrop-filter:blur(18px) saturate(125%);
+  -webkit-backdrop-filter:blur(18px) saturate(125%);
+}
+.cl-home .cl-collection-manager{
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(109,132,169,.13),transparent 46%),
+    linear-gradient(145deg,rgba(31,38,51,.64),rgba(11,15,23,.76));
+  border:1px solid rgba(206,222,242,.15);
+  border-radius:22px;
+  box-shadow:
+    0 28px 78px rgba(0,0,0,.28),
+    inset 0 1px rgba(255,255,255,.095),
+    inset 0 -1px rgba(0,0,0,.22);
+  backdrop-filter:blur(30px) saturate(145%);
+  -webkit-backdrop-filter:blur(30px) saturate(145%);
+}
+.cl-home .cl-collection-manager .cl-collection-item{
+  background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018));
+  border-color:rgba(205,222,243,.12);
+  box-shadow:inset 0 1px rgba(255,255,255,.035);
+}
+.cl-home .cl-collection-manager .cl-collection-toolbar input,
+.cl-home .cl-collection-manager .cl-collection-toolbar select,
+.cl-home .cl-collection-manager .cl-collection-fields input,
+.cl-home .cl-collection-manager .cl-collection-fields select,
+.cl-home .cl-collection-manager .cl-collection-fields textarea{
+  background:rgba(4,7,13,.68);
+  border-color:rgba(194,214,238,.15);
+  box-shadow:inset 0 2px 12px rgba(0,0,0,.19),0 1px rgba(255,255,255,.025);
+}
+.cl-home .cl-collection-manager .cl-collection-toolbar input:focus,
+.cl-home .cl-collection-manager .cl-collection-toolbar select:focus,
+.cl-home .cl-collection-manager .cl-collection-fields input:focus,
+.cl-home .cl-collection-manager .cl-collection-fields select:focus,
+.cl-home .cl-collection-manager .cl-collection-fields textarea:focus{
+  border-color:rgba(155,194,239,.48);
+  box-shadow:0 0 0 3px rgba(113,160,218,.11),inset 0 2px 12px rgba(0,0,0,.22);
+}
+.cl-home .cl-collection-manager .cl-collection-footnote{
+  color:rgba(207,219,234,.48);
+}
+@media(max-width:680px){
+  body:has(.cl-home){background-attachment:scroll}
+  .cl-home{background-attachment:scroll}
+  .cl-main-content{
+    background:
+      radial-gradient(ellipse at 50% 0%,rgba(64,91,132,.12),transparent 40%),
+      linear-gradient(180deg,rgba(7,10,17,.82),rgba(3,5,10,.98));
+  }
+}
