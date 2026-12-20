@@ -278,9 +278,12 @@ function languageKey(value: string): string {
 
 function preferredStreamScore(stream: StremioStream): number {
   if (stream.language && languageKey(stream.language) === "it") return 3;
-  const hints = [stream.name, stream.title, stream.description]
+  const hints = [stream.name, stream.title]
     .filter((value): value is string => typeof value === "string")
     .join(" ");
+  const subtitleOnly = /(^|[^a-z])(?:sub|subs|subtitle|subtitles)([^a-z]|$)/i.test(hints) &&
+    !/(^|[^a-z])(?:dub|audio|dublado)([^a-z]|$)/i.test(hints);
+  if (subtitleOnly) return 0;
   return /(^|[^a-z])(?:ita|italian|italiano)([^a-z]|$)/i.test(hints) ? 2 : 0;
 }
 
