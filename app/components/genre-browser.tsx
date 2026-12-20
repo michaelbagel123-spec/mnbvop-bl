@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type MediaType = "movie" | "tv" | "live";
-type CatalogueItem = {
+export type CatalogueItem = {
   id: string;
   source?: "catalogue" | "vimeo" | "commons" | "partner";
   mediaType: MediaType;
@@ -129,7 +129,7 @@ export function GenreBrowser({
   if (!loadingGenres && genres.length === 0) return null;
 
   return (
-    <section className="genre-browser" id="genres" aria-label="Sfoglia i generi dei film">
+    <section className="genre-browser" aria-label="Sfoglia i generi dei film">
       <div className="genre-browser-heading">
         <div>
           <span className="shelf-eyebrow">TROVA IL TUO PROSSIMO PREFERITO</span>
