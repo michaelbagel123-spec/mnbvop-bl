@@ -65,6 +65,12 @@ export async function GET(request: NextRequest) {
   };
 
   const playback = await resolveProviderPlayback(id, playbackContext);
+  if (playback && (playback.delivery === "embed" || !hasItalianAudioDeclaration(playback))) {
+    return NextResponse.json({
+      kind: "alternative",
+      message: "This source does not declare Italian audio for this title. ALFAMVIES will not play it in another language."
+    }, { status: 200, headers: { "Cache-Control": "no-store" } });
+  }
   if (playback?.delivery === "dash") {
     const film = {
       title: playback.title,
