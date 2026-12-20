@@ -7,8 +7,8 @@ import { createGatewayServer, normalizeEntry, parseRange, signedMediaUrl, verify
 
 const rights = { reference: 'agreement-title-001', territories: ['IT'], operatorApproved: true };
 const baseEntry = {
-  id: 'film-001', category: 'movie', mediaType: 'movie', title: 'Film italiano', year: '2024', overview: 'Test',
-  relativePath: 'approved/film.mp4', referenceUrl: 'https://rights.example/title/film-001', audioLanguages: ['it'], rights,
+  id: 'film:001', category: 'movie', mediaType: 'movie', title: 'Film italiano', year: '2024', overview: 'Test',
+  relativePath: 'approved/film.mp4', referenceUrl: 'https://rights.example/title/film:001', audioLanguages: ['it'], rights,
 };
 
 test('allows a rights-reviewed Italian MP4 and exact TV episode metadata', () => {
@@ -36,10 +36,10 @@ test('parses single byte and suffix ranges while rejecting invalid or multipart 
 test('signatures are bound to the item and expire', () => {
   const secret = 'test-signing-secret-longer-than-thirty-two-characters';
   const now = 1800000000;
-  const url = new URL(signedMediaUrl('https://gateway.example', 'film-001', secret, 600, now));
-  assert.equal(verifySignature('film-001', url.searchParams.get('expires'), url.searchParams.get('signature'), secret, now), true);
-  assert.equal(verifySignature('film-002', url.searchParams.get('expires'), url.searchParams.get('signature'), secret, now), false);
-  assert.equal(verifySignature('film-001', url.searchParams.get('expires'), url.searchParams.get('signature'), secret, now + 601), false);
+  const url = new URL(signedMediaUrl('https://gateway.example', 'film:001', secret, 600, now));
+  assert.equal(verifySignature('film:001', url.searchParams.get('expires'), url.searchParams.get('signature'), secret, now), true);
+  assert.equal(verifySignature('film:002', url.searchParams.get('expires'), url.searchParams.get('signature'), secret, now), false);
+  assert.equal(verifySignature('film:001', url.searchParams.get('expires'), url.searchParams.get('signature'), secret, now + 601), false);
 });
 
 test('feed auth and HTTP Range playback work end to end', async (t) => {

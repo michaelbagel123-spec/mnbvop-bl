@@ -141,9 +141,11 @@ export function createGatewayServer(config) {
         return sendJson(res, 200, { schemaVersion: 1, providerId: PROVIDER_ID, entries });
       } catch { return sendJson(res, 503, { error: 'Provider catalogue unavailable' }); }
     }
-    const match = /^\/media\/([A-Za-z0-9._:-]{1,128})$/.exec(url.pathname);
+    const match = /^\/media\/([^/]{1,384})$/.exec(url.pathname);
     if (!match) return sendJson(res, 404, { error: 'Not found' });
-    const id = match[1], expires = url.searchParams.get('expires'), sig = url.searchParams.get('signature');
+    let id; try { id = decodeURIComponent(match[1]); } catch { return sendJson(res, 404, { error: 'Not found' }); }
+    if (!/^[A-Za-z0-9._:-]{1,128}$/.test(id)) return sendJson(res, 404, { error: 'Not found' });
+    const expires = url.searchParams.get('expires'), sig = url.searchParams.get('signature');
     if (!verifySignature(id, expires, sig, config.secret)) return sendJson(res, 403, { error: 'Invalid or expired playback URL' });
     try {
       const entries = await loadEntries(config); const item = entries.find(e => e.id === id);
