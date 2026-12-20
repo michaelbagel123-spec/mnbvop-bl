@@ -331,7 +331,7 @@ try {
     watchSource.includes("playbackContext") &&
     watchSource.includes("resolveProviderPlayback(candidate.id, playbackContext)") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
-    pageSource.includes('title="Load episode"') &&
+    pageSource.includes('title="Carica episodio"') &&
     pageSource.includes('sourceId?: string'),
     "Movie/series playback must resolve the selected Stremio season and episode through the same provider contract");
   assert.ok(envExample.includes("ALFAMVIES_STREMIO_ADDONS_JSON") &&
