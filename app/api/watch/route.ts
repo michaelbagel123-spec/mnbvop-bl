@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
   if (playback && (playback.delivery === "embed" || !hasItalianAudioDeclaration(playback))) {
     return NextResponse.json({
       kind: "alternative",
-      message: "This source does not declare Italian audio for this title. ALFAMVIES will not play it in another language."
+      message: "Questa fonte non dichiara una traccia audio italiana per questo titolo. ALFAMVIES non lo riprodurrà in un’altra lingua."
     }, { status: 200, headers: { "Cache-Control": "no-store" } });
   }
   if (playback?.delivery === "dash") {
@@ -170,7 +170,7 @@ export async function GET(request: NextRequest) {
     if (!content || !(content.title || content.name)) {
       return NextResponse.json({
         kind: "alternative",
-        message: "This title's details could not be loaded from the connected catalogue."
+        message: "Questo titolo's details could not be loaded from the connected catalogue."
       });
     }
     title = content.title || content.name || "";
@@ -182,7 +182,7 @@ export async function GET(request: NextRequest) {
     if (!item?.name) {
       return NextResponse.json({
         kind: "alternative",
-        message: "This title's metadata is temporarily unavailable. Please try the search again."
+        message: "Questo titolo's metadata is temporarily unavailable. Please try the search again."
       });
     }
 
@@ -203,7 +203,7 @@ export async function GET(request: NextRequest) {
     if (!anime) {
       return NextResponse.json({
         kind: "alternative",
-        message: "AniList could not load this anime title. Please try the search again."
+        message: "AniList non è riuscito a caricare questo titolo anime. Riprova la ricerca."
       }, { status: 404 });
     }
     title = anime.title;
@@ -248,7 +248,7 @@ export async function GET(request: NextRequest) {
       if (mapped?.moviedb_id) tmdbMediaId = String(mapped.moviedb_id);
     }
   } else {
-    return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognized." }, { status: 400 });
+    return NextResponse.json({ kind: "alternative", message: "L’identificativo del titolo non è riconosciuto." }, { status: 400 });
   }
 
   // Catalogue metadata and availability are not a video stream. Ask only registered,
@@ -320,7 +320,7 @@ export async function GET(request: NextRequest) {
       title,
       mediaType,
       sources: sourceOptions,
-      message: "More than one configured and rights-reviewed ALFAMVIES source matched this title. Choose the source you want to play."
+      message: "Più fonti ALFAMVIES configurate e verificate in termini di diritti corrispondono a questo titolo. Scegli quale fonte usare."
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
@@ -421,8 +421,8 @@ export async function GET(request: NextRequest) {
     providers,
     justWatchOffers,
     message: (providers.length > 0 || justWatchOffers.length > 0)
-      ? "No compatible source with declared Italian audio is connected for this title. Official provider links open outside ALFAMVIES and may require checking the audio language there."
-      : "This title is in the catalogue, but ALFAMVIES could not verify an Italian audio source for it. It will not play in another language."
+      ? "Per questo titolo non è collegata alcuna fonte compatibile che dichiari l’audio italiano. I link dei servizi ufficiali si aprono fuori da ALFAMVIES: verifica lì la lingua audio."
+      : "Questo titolo is in the catalogue, but ALFAMVIES could not verify an Italian audio source for it. It will not play in another language."
   }, {
     headers: { "Cache-Control": "no-store" }
   });
