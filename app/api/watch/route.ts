@@ -105,6 +105,7 @@ export async function GET(request: NextRequest) {
       licenseUrl: playback.licenseUrl || "",
       attribution: playback.attribution,
       captions: playback.captions || [],
+      audioLanguages: playback.audioLanguages || (playback.humanDubs || []).map((dub) => dub.language),
       humanDubs: (playback.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
     };
     return NextResponse.json({
