@@ -52,6 +52,20 @@ Catalogue envelope:
 ```
 For episodes use `mediaType: "tv"`, `category: "series"` (or anime/cartoon), and exact integer `season` and `episode`. Relative paths must remain inside the mount. Only MP4/WebM is exposed; MKV, torrent hashes, embeds, HLS and DASH are not handled by this sidecar.
 
+## Docker Compose quick start
+
+Copy `docker-compose.yml` and create `catalog.json` using the schema below. Export the gateway secrets, public HTTPS origin, and absolute host path of the Streamarrfs FUSE mount, then start it:
+
+```bash
+export STREAMARRFS_GATEWAY_TOKEN="$(openssl rand -hex 32)"
+export STREAMARRFS_GATEWAY_SIGNING_SECRET="$(openssl rand -hex 32)"
+export STREAMARRFS_GATEWAY_PUBLIC_URL="https://media-gateway.example"
+export STREAMARRFS_HOST_MOUNT="/absolute/host/path/to/streamarrfs-mnt"
+docker compose up -d --build
+```
+
+Terminate TLS at a reverse proxy which forwards to `127.0.0.1:8787`. Keep the catalogue and FUSE mount read-only in this container. The host mount must be readable by the container's unprivileged `node` UID; configure the upstream FUSE mount's read permissions deliberately. Do not expose port 8787 directly to the public internet without TLS and rate limiting.
+
 ## ALFAMVIES environment
 
 Configure the existing partner feed adapter server-side:
