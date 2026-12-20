@@ -3605,3 +3605,12 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
   }
   .cl-up-next{background:linear-gradient(145deg,rgba(27,27,30,.66),rgba(8,8,10,.46))}
 }
+
+
+/* Preserve the original centred desktop nav position after the material override. */
+@media(min-width:768px){
+  .cl-primary-nav{left:50%;top:50%;transform:translate(-50%,-50%)}
+}
+@media(max-width:767px){
+  .cl-primary-nav{display:none}
+}
