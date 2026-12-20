@@ -3092,3 +3092,305 @@ body:has(.cl-home){
       linear-gradient(180deg,rgba(7,10,17,.82),rgba(3,5,10,.98));
   }
 }
+
+
+/* ALFAMVIES — monochrome black canvas + white Liquid Glass controls.
+   Keep artwork in its original colour; remove all blue ambient lighting. */
+body:has(.cl-home){
+  background:#000;
+  background-image:none;
+  color:#fff;
+}
+.cl-home{
+  --cl-bg:#000;
+  --cl-paper:#fff;
+  --cl-ink:#050505;
+  --cl-text:#fff;
+  --cl-muted:rgba(255,255,255,.58);
+  --cl-border:rgba(255,255,255,.18);
+  --cl-accent:#fff;
+  --cl-primary:#fff;
+  background-color:#000;
+  background-image:
+    linear-gradient(180deg,#050505 0%,#000 58%,#000 100%);
+  color:#fff;
+}
+.cl-main-content{
+  background:#000;
+  color:#fff;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+/* Keep the top bar black; float white glass navigation above it. */
+.cl-header-glass{
+  background:rgba(0,0,0,.88);
+  border-bottom:1px solid rgba(255,255,255,.10);
+  box-shadow:0 12px 32px rgba(0,0,0,.42);
+  backdrop-filter:blur(26px);
+  -webkit-backdrop-filter:blur(26px);
+}
+.cl-brand-symbol{
+  border:1px solid rgba(255,255,255,.86);
+  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(235,235,235,.72));
+  color:#050505;
+  box-shadow:0 8px 26px rgba(255,255,255,.13),inset 0 1px 2px rgba(255,255,255,.95);
+}
+.cl-brand-name,.cl-brand-name span,.cl-brand-name i{
+  color:#fff;
+}
+.cl-primary-nav{
+  border:1px solid rgba(255,255,255,.72);
+  background:linear-gradient(145deg,rgba(255,255,255,.36),rgba(255,255,255,.16));
+  box-shadow:
+    0 12px 34px rgba(0,0,0,.36),
+    inset 0 1px 1px rgba(255,255,255,.84),
+    inset 0 -1px 0 rgba(255,255,255,.12);
+  backdrop-filter:blur(32px) saturate(115%);
+  -webkit-backdrop-filter:blur(32px) saturate(115%);
+}
+.cl-primary-nav a{
+  color:rgba(8,8,8,.76);
+  text-shadow:0 1px rgba(255,255,255,.22);
+}
+.cl-primary-nav a:hover{
+  background:rgba(255,255,255,.38);
+  color:#000;
+}
+.cl-primary-nav a.is-active{
+  background:linear-gradient(145deg,#fff,#e9e9e9);
+  color:#000;
+  box-shadow:0 3px 12px rgba(0,0,0,.20),inset 0 1px #fff;
+}
+.cl-header-search,.cl-header-library,.cl-mobile-menu-button,.cl-header-install{
+  border:1px solid rgba(255,255,255,.72);
+  background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.14));
+  color:#080808;
+  box-shadow:0 8px 22px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.85);
+  backdrop-filter:blur(28px) saturate(115%);
+  -webkit-backdrop-filter:blur(28px) saturate(115%);
+}
+.cl-header-search:hover,.cl-header-library:hover,.cl-mobile-menu-button:hover,.cl-header-install:hover{
+  border-color:#fff;
+  background:linear-gradient(145deg,rgba(255,255,255,.54),rgba(255,255,255,.26));
+  color:#000;
+}
+.cl-header-search svg,.cl-header-library svg,.cl-header-install svg,.cl-mobile-menu-button svg{
+  color:#050505;
+  stroke:currentColor;
+}
+.cl-rail{
+  border:1px solid rgba(255,255,255,.78);
+  background:linear-gradient(155deg,rgba(255,255,255,.42),rgba(255,255,255,.17));
+  box-shadow:
+    0 18px 42px rgba(0,0,0,.48),
+    inset 0 1px 1px rgba(255,255,255,.9),
+    inset 0 -1px rgba(255,255,255,.18);
+  backdrop-filter:blur(32px) saturate(115%);
+  -webkit-backdrop-filter:blur(32px) saturate(115%);
+}
+.cl-rail a{
+  color:rgba(0,0,0,.76);
+}
+.cl-rail a:hover,.cl-rail a.is-current{
+  border-color:rgba(0,0,0,.10);
+  background:rgba(255,255,255,.76);
+  color:#000;
+  box-shadow:0 3px 12px rgba(0,0,0,.12),inset 0 1px #fff;
+}
+.cl-rail svg{stroke:currentColor}
+/* Floating next-up panel: milky white glass over the cinematic hero. */
+.cl-up-next{
+  padding:15px;
+  border:1px solid rgba(255,255,255,.78);
+  border-radius:22px;
+  background:linear-gradient(145deg,rgba(255,255,255,.38),rgba(255,255,255,.17));
+  box-shadow:0 22px 56px rgba(0,0,0,.38),inset 0 1px 1px rgba(255,255,255,.92);
+  backdrop-filter:blur(32px) saturate(115%);
+  -webkit-backdrop-filter:blur(32px) saturate(115%);
+}
+.cl-up-next-title,.cl-up-next-title span{
+  color:#050505;
+}
+.cl-up-next-title small{color:rgba(0,0,0,.48)}
+.cl-next-card{
+  border:1px solid rgba(255,255,255,.74);
+  background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(242,242,242,.50));
+  color:#080808;
+  box-shadow:0 5px 16px rgba(0,0,0,.12),inset 0 1px #fff;
+}
+.cl-next-card:hover{
+  border-color:#fff;
+  background:rgba(255,255,255,.90);
+  color:#000;
+}
+.cl-next-copy strong{color:#050505}
+.cl-next-copy small,.cl-next-copy em{color:rgba(0,0,0,.60)}
+.cl-next-copy small{letter-spacing:.08em}
+/* The collection surface is a single white glass pane; its contents stay legible. */
+.cl-home .cl-collection-manager{
+  border:1px solid rgba(255,255,255,.82);
+  border-radius:24px;
+  background:
+    linear-gradient(145deg,rgba(255,255,255,.36),rgba(255,255,255,.17));
+  box-shadow:
+    0 28px 80px rgba(0,0,0,.48),
+    inset 0 1px 1px rgba(255,255,255,.95),
+    inset 0 -1px rgba(255,255,255,.16);
+  backdrop-filter:blur(34px) saturate(115%);
+  -webkit-backdrop-filter:blur(34px) saturate(115%);
+}
+.cl-home .cl-collection-manager .cl-collection-heading h2,
+.cl-home .cl-collection-manager .cl-collection-item-title strong,
+.cl-home .cl-collection-manager .cl-collection-fields label span{
+  color:#050505;
+}
+.cl-home .cl-collection-manager .cl-collection-heading p,
+.cl-home .cl-collection-manager .cl-collection-item-title span,
+.cl-home .cl-collection-manager .cl-collection-summary,
+.cl-home .cl-collection-manager .cl-collection-footnote,
+.cl-home .cl-collection-manager .cl-collection-empty{
+  color:rgba(0,0,0,.64);
+}
+.cl-home .cl-collection-manager .cl-collection-item{
+  border:1px solid rgba(255,255,255,.70);
+  background:rgba(255,255,255,.22);
+  box-shadow:inset 0 1px rgba(255,255,255,.65);
+}
+.cl-home .cl-collection-manager .cl-collection-toolbar input,
+.cl-home .cl-collection-manager .cl-collection-toolbar select,
+.cl-home .cl-collection-manager .cl-collection-fields input,
+.cl-home .cl-collection-manager .cl-collection-fields select,
+.cl-home .cl-collection-manager .cl-collection-fields textarea{
+  border:1px solid rgba(255,255,255,.82);
+  background:rgba(255,255,255,.55);
+  color:#050505;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.07),0 1px rgba(255,255,255,.74);
+}
+.cl-home .cl-collection-manager .cl-collection-toolbar input::placeholder,
+.cl-home .cl-collection-manager .cl-collection-fields input::placeholder,
+.cl-home .cl-collection-manager .cl-collection-fields textarea::placeholder{
+  color:rgba(0,0,0,.52);
+}
+.cl-home .cl-collection-manager .cl-collection-toolbar input:focus,
+.cl-home .cl-collection-manager .cl-collection-toolbar select:focus,
+.cl-home .cl-collection-manager .cl-collection-fields input:focus,
+.cl-home .cl-collection-manager .cl-collection-fields select:focus,
+.cl-home .cl-collection-manager .cl-collection-fields textarea:focus{
+  border-color:rgba(0,0,0,.42);
+  box-shadow:0 0 0 3px rgba(255,255,255,.34),inset 0 1px 3px rgba(0,0,0,.09);
+}
+.cl-home .cl-collection-manager button{
+  border-color:rgba(255,255,255,.72);
+  background:rgba(255,255,255,.40);
+  color:#050505;
+}
+.cl-home .cl-collection-manager button:hover{
+  background:rgba(255,255,255,.74);
+  color:#000;
+}
+/* Navigation controls and filters use the same neutral white-glass material. */
+.cl-slider-controls button,.genre-chip,.genre-load-more{
+  border:1px solid rgba(255,255,255,.54);
+  background:linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.09));
+  color:#fff;
+  box-shadow:inset 0 1px rgba(255,255,255,.30);
+  backdrop-filter:blur(22px);
+  -webkit-backdrop-filter:blur(22px);
+}
+.cl-slider-controls button:hover,.genre-chip:hover,.genre-chip.active,.genre-load-more:hover{
+  border-color:#fff;
+  background:linear-gradient(145deg,#fff,rgba(238,238,238,.86));
+  color:#000;
+}
+.genre-load-more span{color:#000}
+.cl-source-pill{
+  border:1px solid rgba(255,255,255,.84);
+  background:rgba(255,255,255,.82);
+  color:#000;
+  box-shadow:0 5px 16px rgba(0,0,0,.16);
+}
+.cl-search-panel{
+  border:1px solid rgba(255,255,255,.84);
+  background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(239,239,239,.72));
+  color:#000;
+  box-shadow:0 24px 72px rgba(0,0,0,.48),inset 0 1px #fff;
+  backdrop-filter:blur(34px) saturate(110%);
+  -webkit-backdrop-filter:blur(34px) saturate(110%);
+}
+.cl-search-panel input,.cl-search-panel select{
+  border-color:rgba(0,0,0,.16);
+  background:rgba(255,255,255,.72);
+  color:#050505;
+}
+.cl-search-panel input::placeholder{color:rgba(0,0,0,.48)}
+.cl-button-primary{
+  border:1px solid rgba(255,255,255,.94);
+  background:linear-gradient(145deg,#fff,#e8e8e8);
+  color:#000;
+  box-shadow:0 12px 28px rgba(0,0,0,.32),inset 0 1px #fff;
+}
+.cl-button-primary:hover{background:#fff;color:#000}
+.cl-button-icon,.cl-button-glass{
+  border:1px solid rgba(255,255,255,.78);
+  background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.12));
+  color:#050505;
+  box-shadow:0 6px 20px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.80);
+  backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
+}
+.cl-button-icon:hover,.cl-button-glass:hover{
+  background:rgba(255,255,255,.72);
+  color:#000;
+}
+/* No blue cast in the hero fades, source labels, focus rings or mobile surfaces. */
+.cl-hero-vignette{
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.86) 0%,rgba(0,0,0,.55) 42%,rgba(0,0,0,.06) 100%),
+    linear-gradient(0deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.28) 28%,transparent 66%);
+}
+.cl-hero-progress span,.cl-hero-progress i,.cl-progress-fill{background:#fff}
+.cl-hero-meta,.cl-section-number,.cl-eyebrow{color:rgba(255,255,255,.72)}
+.cl-footer{
+  background:#000;
+  border-top:1px solid rgba(255,255,255,.12);
+}
+.cl-footer .wordmark,.cl-footer>div a{color:#fff}
+.cl-footer>span,.cl-footer>div{color:rgba(255,255,255,.52)}
+@media(max-width:680px){
+  body:has(.cl-home),.cl-home{background:#000;background-image:none}
+  .cl-header-glass{background:rgba(0,0,0,.92)}
+  .cl-main-content{background:#000}
+  .cl-up-next{background:linear-gradient(145deg,rgba(255,255,255,.36),rgba(255,255,255,.16))}
+}
+
+/* Keep the browser canvas itself true black as well. */
+html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color:#000!important}
+
+
+/* Final balance: luminous white-glass controls with crisp monochrome text. */
+.cl-primary-nav{
+  background:linear-gradient(145deg,rgba(255,255,255,.58),rgba(255,255,255,.34));
+}
+.cl-primary-nav a{color:rgba(0,0,0,.86)}
+.cl-header-search,.cl-header-library,.cl-mobile-menu-button,.cl-header-install{
+  background:linear-gradient(145deg,rgba(255,255,255,.62),rgba(255,255,255,.40));
+}
+.cl-rail{background:linear-gradient(155deg,rgba(255,255,255,.60),rgba(255,255,255,.34))}
+.cl-up-next{
+  background:linear-gradient(145deg,rgba(255,255,255,.56),rgba(255,255,255,.34));
+  color:#050505;
+}
+.cl-home .cl-collection-manager{
+  background:linear-gradient(145deg,rgba(255,255,255,.68),rgba(255,255,255,.46));
+  color:#050505;
+}
+.cl-home .cl-collection-manager .cl-eyebrow{
+  color:rgba(0,0,0,.56);
+}
+.cl-home .cl-collection-manager .cl-collection-item{
+  background:linear-gradient(145deg,rgba(255,255,255,.46),rgba(255,255,255,.25));
+}
+.cl-home .cl-collection-manager button{
+  background:rgba(255,255,255,.62);
+  color:#050505;
+}
