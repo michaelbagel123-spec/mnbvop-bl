@@ -1403,11 +1403,11 @@ export default function Home() {
               {myList.length > 0 && <span>{myList.length}</span>}
             </a>
             <button className="cl-mobile-menu-button" type="button" onClick={() => setMobileNavOpen((open) => !open)} aria-label="Apri o chiudi la navigazione" aria-expanded={mobileNavOpen}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mobileNavApri ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mobileNavOpen ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
             </button>
           </div>
         </div>
-        {mobileNavApri && (
+        {mobileNavOpen && (
           <nav className="cl-mobile-nav" aria-label="Navigazione mobile">
             <a href="#home" onClick={() => setMobileNavOpen(false)}>Home</a>
             <a href="#discover" onClick={() => setMobileNavOpen(false)}>Film</a>
@@ -1426,7 +1426,7 @@ export default function Home() {
         <a href="/credits" aria-label="Crediti e fonti" title="Crediti e fonti"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.8 1.4c-1.1 1.2-2.3 1.5-2.3 3.1M12 17.5h.01"/></svg></a>
       </aside>
 
-      {searchApri && (
+      {searchOpen && (
         <div className="cl-search-panel" role="dialog" aria-label="Cerca nel catalogo">
           <form onSubmit={submitSearch}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
@@ -1602,7 +1602,7 @@ export default function Home() {
                       <span>{authorizedSources.find((source) => source.id === activeAuthorizedSourceId)?.name || "Scegli fonte"}</span>
                       <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
                     </button>
-                    {authorizedSourceMenuApri && (
+                    {authorizedSourceMenuOpen && (
                       <div className="watch-server-menu" role="menu" aria-label="Scegli una fonte di riproduzione autorizzata">
                         <div className="watch-menu-heading">FONTI DI RIPRODUZIONE CONFIGURATE</div>
                         {authorizedSources.map((source) => {
@@ -1634,7 +1634,7 @@ export default function Home() {
                     <span>AUDIO</span>
                     <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
                   </button>
-                  {dubMenuApri && (
+                  {dubMenuOpen && (
                     <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Solo audio italiano">
                       <div className="watch-menu-heading">SOLO AUDIO ITALIANO</div>
                       <div className="watch-dub-language-list">
