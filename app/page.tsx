@@ -637,6 +637,7 @@ export default function Home() {
     setWatchLoading(true);
     setPlayerError(false);
     setPlayerMuted(true);
+    setItalianAudioReady(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
     setDubMenuOpen(false);
@@ -714,6 +715,7 @@ export default function Home() {
     setActiveAuthorizedSourceId(source.id);
     setWatchLoading(true);
     setPlayerError(false);
+    setItalianAudioReady(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
     setSubtitleTracks([]);
@@ -760,6 +762,7 @@ export default function Home() {
     requestRef.current = controller;
     setWatchLoading(true);
     setPlayerError(false);
+    setItalianAudioReady(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
     setSubtitleTracks([]);
@@ -918,7 +921,9 @@ export default function Home() {
       if (!active) return;
       setItalianAudioReady(true);
       void player.play().catch(() => {
-        if (active) setPlayerError(true);
+        if (!active) return;
+        setItalianAudioReady(false);
+        setPlayerError(true);
       });
     };
 
@@ -1066,6 +1071,7 @@ export default function Home() {
       const failDashPlayback = () => {
         if (!active) return;
         destroyDash();
+        setItalianAudioReady(false);
         setPlayerError(true);
       };
 
@@ -1153,6 +1159,7 @@ export default function Home() {
     const failHlsPlayback = () => {
       if (!active) return;
       destroyHls();
+      setItalianAudioReady(false);
       setPlayerError(true);
     };
 
@@ -1240,9 +1247,17 @@ export default function Home() {
       hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
       hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, () => { syncAudioTracks(false); });
       hls.on(HlsModule.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
-        if (!active) return;
-        const selectedTrack = hls?.audioTracks.find((track) => track.id === data.id);
+        if (!active || !hls) return;
+        const selectedTrack = hls.audioTracks.find((track) => track.id === data.id);
         if (!selectedTrack || !matchesPreferredLanguage([selectedTrack.lang, selectedTrack.name], "it")) {
+          const italianTrack = hls.audioTracks.find((track) =>
+            matchesPreferredLanguage([track.lang, track.name], "it")
+          );
+          if (italianTrack) {
+            hls.audioTrack = italianTrack.id;
+            setActiveAudioTrack(italianTrack.id);
+            return;
+          }
           failItalianAudioPlayback();
           return;
         }
@@ -1630,7 +1645,9 @@ export default function Home() {
                               : "Italian audio track detected"
                             : watchLoading
                               ? "Checking for Italian audio…"
-                              : "Italian audio not verified · playback blocked";
+                              : italianAudioReady
+                                ? "Italian audio declared · no separate track list"
+                                : "Italian audio not verified · playback blocked";
 
                           return (
                             <button
@@ -1711,7 +1728,10 @@ export default function Home() {
                   onPause={() => savePlaybackProgress(true)}
                   onSeeked={() => savePlaybackProgress(true)}
                   onEnded={() => setContinueWatching((current) => current.filter((entry) => entry.item.id !== watching?.id))}
-                  onError={() => setPlayerError(true)}
+                  onError={() => {
+                    setItalianAudioReady(false);
+                    setPlayerError(true);
+                  }}
                 >
                   {(watchResult.kind === "direct" || watchResult.kind === "hls" || watchResult.kind === "dash") && watchResult.film.captions?.map((caption) => (
                     <track
