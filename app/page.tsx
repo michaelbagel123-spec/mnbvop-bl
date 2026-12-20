@@ -253,7 +253,7 @@ function TitleCard({
             : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
           <span className="poster-shade" />
           <span className="poster-play"><span>↗</span></span>
-          {item.directAvailable && <span className="card-source-tag">IN-PLAYER</span>}
+          {item.directAvailable && <span className="card-source-tag">NEL PLAYER</span>}
           {rank && <span className="rank-number">{rank}</span>}
         </span>
         <span className="title-card-copy">
@@ -1672,7 +1672,7 @@ export default function Home() {
                             >
                               <span className="watch-server-option-name">
                                 <span className="watch-dub-flag" aria-hidden="true">{language.flag}</span>
-                                {declaredDub?.label || "Italian"}
+                                {declaredDub?.label || "Italiano"}
                                 {selected && <i>SELEZIONATA</i>}
                               </span>
                               <small className={selectedTrack ? "watch-dub-status is-available" : "watch-dub-status"}>{status}</small>
