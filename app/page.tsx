@@ -1387,7 +1387,7 @@ export default function Home() {
             <a className="is-active" href="#home">Home</a>
             <a href="#discover">Film</a>
             <a href="#current-tv">Serie TV</a>
-            <a href="#genres">Animazione</a>
+            <a href="#animation-films">Animazione</a>
             <a href="#continue-watching">Cronologia</a>
             <a href="#my-list">La mia lista</a>
           </nav>
@@ -1411,7 +1411,7 @@ export default function Home() {
             <a href="#home" onClick={() => setMobileNavOpen(false)}>Home</a>
             <a href="#discover" onClick={() => setMobileNavOpen(false)}>Film</a>
             <a href="#current-tv" onClick={() => setMobileNavOpen(false)}>Serie TV</a>
-            <a href="#genres" onClick={() => setMobileNavOpen(false)}>Animazione</a>
+            <a href="#animation-films" onClick={() => setMobileNavOpen(false)}>Animazione</a>
             <a href="#my-list" onClick={() => setMobileNavOpen(false)}>La mia lista</a>
           </nav>
         )}

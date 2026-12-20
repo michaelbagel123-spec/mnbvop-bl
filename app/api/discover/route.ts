@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { posterUrl, regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
-import { CinemetaMovie, CinemetaType, getCinemetaTop } from "@/lib/cinemeta";
+import { CinemetaMovie, CinemetaType, getCinemetaGenre, getCinemetaTop } from "@/lib/cinemeta";
 import { getAniListSeasonalAnime, getAniListTrendingAnime, type AniListAnimeItem } from "@/lib/anilist";
 
 export const revalidate = 1800;
@@ -100,11 +100,20 @@ export async function GET() {
   // Cinemeta is a public no-key metadata fallback, so the homepage is not blank
   // when an operator has not configured a TMDB credential yet.
   if (!tmdbConfigured()) {
-    const [cinemetaMovies, cinemetaSeries, trendingAnime, seasonalAnime] = await Promise.all([
+    const [
+      cinemetaMovies,
+      cinemetaSeries,
+      trendingAnime,
+      seasonalAnime,
+      animationFilmFeed,
+      animationSeriesFeed
+    ] = await Promise.all([
       getCinemetaTop("movie", 20),
       getCinemetaTop("series", 20),
       getAniListTrendingAnime(20),
-      getAniListSeasonalAnime(20)
+      getAniListSeasonalAnime(20),
+      getCinemetaGenre("movie", "Animation", 24),
+      getCinemetaGenre("series", "Animation", 24)
     ]);
     const movies = cinemetaMovies
       .map((item) => mapCinemetaItem(item, "movie"))
@@ -123,6 +132,19 @@ export async function GET() {
       .filter((item): item is ShelfItem => Boolean(item));
     const anime = trendingAnime.map(mapAniListItem);
     const currentSeasonAnime = seasonalAnime.map(mapAniListItem);
+    const animationFilms = [
+      ...animationFilmFeed
+        .map((item) => mapCinemetaItem(item, "movie"))
+        .filter((item): item is ShelfItem => Boolean(item)),
+      ...anime.filter((item) => item.mediaType === "movie")
+    ].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 24);
+    const animationSeries = [
+      ...animationSeriesFeed
+        .map((item) => mapCinemetaItem(item, "series"))
+        .filter((item): item is ShelfItem => Boolean(item)),
+      ...anime.filter((item) => item.mediaType === "tv"),
+      ...currentSeasonAnime
+    ].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 24);
     const mixed = [...movies.slice(0, 10), ...series.slice(0, 10)];
     const topTen = [...movies.slice(0, 5), ...series.slice(0, 5)];
     const topRated = [...topRatedMovies, ...topRatedSeries].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 20);
@@ -136,6 +158,8 @@ export async function GET() {
     const shelves = [
       { id: "top10", title: "Top 10 su ALFAMVIES", eyebrow: "I titoli più visti del momento", description: "I titoli più visti del momento", items: topTen },
       { id: "current-tv", title: "Serie TV in onda e in arrivo", eyebrow: "Nuovi episodi e anteprime in arrivo", description: "Nuovi episodi e anteprime in arrivo", items: series },
+      { id: "animation-films", title: "Film d'animazione", eyebrow: "Film animati e anime", description: "Scopri film d'animazione, classici e anime.", items: animationFilms },
+      { id: "animation-series", title: "Serie d'animazione", eyebrow: "Serie animate e anime", description: "Scopri serie animate, cartoni e anime.", items: animationSeries },
       { id: "trending", title: "Di tendenza questa settimana", eyebrow: "Cosa si guarda questa settimana", description: "Cosa si guarda questa settimana", items: mixed },
       { id: "top-rated", title: "I più votati", eyebrow: "Film acclamati e grandi classici", description: "Film acclamati e grandi classici", items: topRated },
       { id: "sci-fi", title: "Fantascienza e universi futuri", eyebrow: "Odissee spaziali, futuri distopici e realtà alternative", description: "Odissee spaziali, futuri distopici e realtà alternative", items: sciFi },
@@ -169,6 +193,7 @@ export async function GET() {
     animeMovies,
     animeSeries,
     cartoons,
+    cartoonSeries,
     documentaries,
     trendingAnime,
     seasonalAnime
@@ -195,6 +220,10 @@ export async function GET() {
       language: "it-IT", sort_by: "popularity.desc", with_genres: "16",
       without_original_language: "ja", page: "1"
     }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/discover/tv", {
+      language: "it-IT", sort_by: "popularity.desc", with_genres: "16",
+      without_original_language: "ja", page: "1"
+    }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
       language: "it-IT", sort_by: "popularity.desc", with_genres: "99", page: "1"
     }),
@@ -210,6 +239,21 @@ export async function GET() {
     ...(animeSeries?.results || []).map((item) => ({ ...item, media_type: "tv" as const })),
     ...(animeMovies?.results || []).map((item) => ({ ...item, media_type: "movie" as const }))
   ]);
+  const animationFilms = [
+    ...mapList([
+      ...(animeMovies?.results || []).map((item) => ({ ...item, media_type: "movie" as const })),
+      ...(cartoons?.results || []).map((item) => ({ ...item, media_type: "movie" as const }))
+    ], "movie", 24),
+    ...anilistAnimeItems.filter((item) => item.mediaType === "movie")
+  ].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 24);
+  const animationSeries = [
+    ...mapList([
+      ...(animeSeries?.results || []).map((item) => ({ ...item, media_type: "tv" as const })),
+      ...(cartoonSeries?.results || []).map((item) => ({ ...item, media_type: "tv" as const }))
+    ], "tv", 24),
+    ...anilistAnimeItems.filter((item) => item.mediaType === "tv"),
+    ...currentSeasonAnimeItems
+  ].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 24);
   const inTheaters = mapList(nowPlaying?.results, "movie", 20);
   const comingSoon = mapList(upcoming?.results, "movie", 20);
   const topSeriesItems = mapList(topSeries?.results, "tv", 20);
@@ -224,6 +268,8 @@ export async function GET() {
   const shelves = [
     { id: "top10", title: "Top 10 su ALFAMVIES", eyebrow: "I titoli più visti del momento", description: "I titoli più visti del momento", items: topTen },
     { id: "current-tv", title: "Serie TV in onda e in arrivo", eyebrow: "Nuovi episodi e anteprime in arrivo", description: "Nuovi episodi e anteprime in arrivo", items: currentTv },
+    { id: "animation-films", title: "Film d'animazione", eyebrow: "Film animati e anime", description: "Scopri film d'animazione, classici e anime.", items: animationFilms },
+    { id: "animation-series", title: "Serie d'animazione", eyebrow: "Serie animate e anime", description: "Scopri serie animate, cartoni e anime.", items: animationSeries },
     { id: "trending", title: "Di tendenza questa settimana", eyebrow: "Cosa si guarda questa settimana", description: "Cosa si guarda questa settimana", items: trendingItems },
     { id: "top-rated", title: "I più votati", eyebrow: "Film acclamati e grandi classici", description: "Film acclamati e grandi classici", items: topRated },
     { id: "sci-fi", title: "Fantascienza e universi futuri", eyebrow: "Odissee spaziali, futuri distopici e realtà alternative", description: "Odissee spaziali, futuri distopici e realtà alternative", items: sciFi },
