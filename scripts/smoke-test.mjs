@@ -65,7 +65,7 @@ try {
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
   assert.ok(pageSource.includes("cl-topten-card") && pageSource.includes("cl-slider-controls"), "Homepage must include the ranked poster treatment and horizontal shelf controls");
   assert.ok(html.includes("ALFAMVIES"), "Homepage must use ALFAMVIES branding");
-  assert.ok(pageSource.includes('<a className="wordmark" href="#home" aria-label="ALFAMVIES home">') &&
+  assert.ok(pageSource.includes('<a className="wordmark" href="#home" aria-label="Home ALFAMVIES">') &&
     pageSource.includes('<img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" />') &&
     !pageSource.includes('className="cl-brand"'),
     "The exact previous ALFAMVIES glass wordmark must remain restored");
