@@ -1030,7 +1030,12 @@ export default function Home() {
 
         if (nativeTracks && nativeTracks.length > 0) {
           let selectedTrack = italianOptions[0];
-          if (!selectedTrack && nativeTracks.length === 1 && hasDeclaredItalianAudio) {
+          const singleTrack = nativeTracks.length === 1 ? nativeTracks[0] : null;
+          const singleTrackHasUnknownLanguage =
+            singleTrack !== null &&
+            !singleTrack.language &&
+            (!singleTrack.label || /^track\\s+\\d+$/i.test(singleTrack.label) || /^(?:und|unknown)$/i.test(singleTrack.label));
+          if (!selectedTrack && singleTrackHasUnknownLanguage && hasDeclaredItalianAudio) {
             selectedTrack = {
               id: 0, name: "Italian", rawName: "Italian", language: "it", source: "native"
             };
@@ -1813,7 +1818,7 @@ export default function Home() {
                   ref={videoRef}
                   className="watch-video"
                   src={watchResult.kind === "direct" ? watchResult.film.videoUrl : undefined}
-                  controls
+                  controls={italianAudioReady}
                   playsInline
                   preload="auto"
                   muted={playerMuted}
@@ -1903,7 +1908,7 @@ export default function Home() {
                   {watchResult.film.pageUrl && <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Source ↗</a>}
                 </div>
               ) : null}
-              {playerMuted && (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && !playerError && (
+              {playerMuted && (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && italianAudioReady && !playerError && (
                 <button className="watch-unmute" type="button" onClick={enableSound}>Enable sound</button>
               )}
             </div>
