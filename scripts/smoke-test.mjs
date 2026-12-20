@@ -294,16 +294,16 @@ try {
     pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-dub-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
-    pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Open DUB audio language menu"') &&
+    pageSource.includes('<span>AUDIO</span>') && pageSource.includes('aria-label="Apri il menu della lingua audio"') && pageSource.includes('aria-label="Solo audio italiano"') &&
     pageSource.includes("const DUB_LANGUAGE_OPTIONS") &&
-    dubOptions.includes('label: "Italian"') &&
+    dubOptions.includes('label: "Italiano"') &&
     !/label:\s*"(?:English|German|French|Spanish|Russian)"/.test(dubOptions) &&
     pageSource.includes("hasDeclaredItalianAudio") &&
     pageSource.includes("failItalianAudioPlayback") &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
     pageSource.includes('controls={italianAudioReady}') &&
-    pageSource.includes("Subtitles do not count as audio") &&
+    pageSource.includes("I sottotitoli non sono audio.") &&
     !pageSource.includes("autoPlay") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
     watchSource.includes('playback.delivery === "embed"') &&
