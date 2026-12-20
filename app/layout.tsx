@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ALFAMVIES — Movies, series & anime",
-  description: "Movies, series and anime on ALFAMVIES.",
+  title: "ALFAMVIES — Film, serie TV e anime",
+  description: "Scopri film, serie TV e anime su ALFAMVIES.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/icon.svg",
@@ -12,12 +12,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#05070b"
+  themeColor: "#d4d4d1"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="it">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
