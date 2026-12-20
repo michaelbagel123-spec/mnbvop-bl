@@ -22,7 +22,7 @@ type GenreListResponse = {
   configured?: boolean;
   message?: string;
 };
-type GenreFilmResponse = {
+type GenreMoviesResponse = {
   results?: CatalogueItem[];
   page?: number;
   totalPages?: number;
@@ -37,11 +37,11 @@ export function GenreBrowser({
 }) {
   const [genres, setGenres] = useState<Genre[]>([]);
   const [selectedGenreId, setSelectedGenreId] = useState<number | null>(null);
-  const [movies, setFilm] = useState<CatalogueItem[]>([]);
+  const [movies, setMovies] = useState<CatalogueItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loadingGenres, setLoadingGenres] = useState(true);
-  const [loadingFilm, setLoadingFilm] = useState(false);
+  const [loadingMovies, setLoadingMovies] = useState(false);
   const [error, setError] = useState("");
   const requestRef = useRef<AbortController | null>(null);
 
@@ -49,9 +49,9 @@ export function GenreBrowser({
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    setLoadingFilm(true);
+    setLoadingMovies(true);
     if (!append) {
-      setFilm([]);
+      setMovies([]);
       setError("");
     }
 
@@ -61,17 +61,17 @@ export function GenreBrowser({
         { cache: "no-store", signal: controller.signal }
       );
       if (!response.ok) throw new Error("Richiesta del catalogo per genere non riuscita.");
-      const data = await response.json() as GenreFilmResponse;
+      const data = await response.json() as GenreMoviesResponse;
       if (controller.signal.aborted) return;
 
       if (!data.configured && !Array.isArray(data.results)) {
         setError(data.message || "Per sfogliare i generi è necessario collegare i metadati TMDB.");
-        setFilm([]);
+        setMovies([]);
         return;
       }
 
       const results = Array.isArray(data.results) ? data.results : [];
-      setFilm((current) => append
+      setMovies((current) => append
         ? [...current, ...results.filter((item) => !current.some((existing) => existing.id === item.id))]
         : results
       );
@@ -86,7 +86,7 @@ export function GenreBrowser({
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
-        setLoadingFilm(false);
+        setLoadingMovies(false);
       }
     }
   }, []);
@@ -165,9 +165,9 @@ export function GenreBrowser({
             <span>{movies.length ? movies.length + " TITOLI CARICATI" : "SCOPERTA DEI FILM"}</span>
           </div>
 
-          {loadingFilm && movies.length === 0 && <div className="genre-state">Loading {selectedGenre?.name || "genre"} movies…</div>}
+          {loadingMovies && movies.length === 0 && <div className="genre-state">Loading {selectedGenre?.name || "genre"} movies…</div>}
 
-          {!loadingFilm && movies.length === 0 && !error && (
+          {!loadingMovies && movies.length === 0 && !error && (
             <div className="genre-state">Nessun film trovato per questo genere.</div>
           )}
 
@@ -194,15 +194,15 @@ export function GenreBrowser({
             </div>
           )}
 
-          {loadingFilm && movies.length > 0 && <div className="genre-state">Caricamento di altri titoli…</div>}
+          {loadingMovies && movies.length > 0 && <div className="genre-state">Caricamento di altri titoli…</div>}
 
-          {!loadingFilm && page < totalPages && movies.length > 0 && (
+          {!loadingMovies && page < totalPages && movies.length > 0 && (
             <button
               className="genre-load-more"
               type="button"
               onClick={() => void loadGenre(selectedGenreId as number, page + 1, true)}
             >
-              CARICA ALTRI {selectedGenre?.name.toUpperCase()} MOVIES <span>↓</span>
+              CARICA ALTRI {selectedGenre?.name.toUpperCase()} FILM <span>↓</span>
             </button>
           )}
         </>
