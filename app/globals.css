@@ -3394,3 +3394,214 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
   background:rgba(255,255,255,.62);
   color:#050505;
 }
+
+
+/* ALFAMVIES — refined Liquid Glass: smoked, translucent and low-contrast.
+   Black remains the canvas; glass reads through refraction and fine highlights,
+   never through an opaque white fill. */
+.cl-primary-nav{
+  position:absolute;
+  isolation:isolate;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.20);
+  background:linear-gradient(135deg,rgba(24,24,27,.56),rgba(9,9,11,.34) 58%,rgba(255,255,255,.055));
+  box-shadow:
+    0 14px 40px rgba(0,0,0,.44),
+    0 2px 8px rgba(0,0,0,.20),
+    inset 0 1px 1px rgba(255,255,255,.22),
+    inset 0 -1px rgba(255,255,255,.055);
+  backdrop-filter:blur(34px) saturate(155%) contrast(108%);
+  -webkit-backdrop-filter:blur(34px) saturate(155%) contrast(108%);
+}
+.cl-primary-nav::before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:1px;
+  border-radius:inherit;
+  pointer-events:none;
+  background:
+    linear-gradient(112deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,.035) 22%,transparent 48%),
+    linear-gradient(180deg,rgba(255,255,255,.075),transparent 46%);
+}
+.cl-primary-nav a{
+  position:relative;
+  z-index:1;
+  color:rgba(255,255,255,.72);
+  text-shadow:0 1px 8px rgba(0,0,0,.44);
+}
+.cl-primary-nav a:hover{
+  background:rgba(255,255,255,.085);
+  color:#fff;
+}
+.cl-primary-nav a.is-active{
+  border:1px solid rgba(255,255,255,.20);
+  background:linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.085));
+  color:#fff;
+  box-shadow:
+    0 3px 12px rgba(0,0,0,.20),
+    inset 0 1px rgba(255,255,255,.22),
+    inset 0 -1px rgba(255,255,255,.04);
+}
+.cl-header-search,.cl-header-library,.cl-mobile-menu-button,.cl-header-install{
+  border:1px solid rgba(255,255,255,.20);
+  background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(255,255,255,.035));
+  color:#fff;
+  box-shadow:0 8px 24px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.16);
+  backdrop-filter:blur(28px) saturate(145%);
+  -webkit-backdrop-filter:blur(28px) saturate(145%);
+}
+.cl-header-search:hover,.cl-header-library:hover,.cl-mobile-menu-button:hover,.cl-header-install:hover{
+  border-color:rgba(255,255,255,.34);
+  background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.065));
+  color:#fff;
+}
+.cl-header-search svg,.cl-header-library svg,.cl-header-install svg,.cl-mobile-menu-button svg{
+  color:#fff;
+  stroke:currentColor;
+}
+.cl-rail{
+  border:1px solid rgba(255,255,255,.22);
+  background:linear-gradient(155deg,rgba(38,38,42,.62),rgba(10,10,12,.38));
+  box-shadow:
+    0 18px 42px rgba(0,0,0,.50),
+    inset 0 1px rgba(255,255,255,.20),
+    inset 0 -1px rgba(255,255,255,.035);
+  backdrop-filter:blur(32px) saturate(150%);
+  -webkit-backdrop-filter:blur(32px) saturate(150%);
+}
+.cl-rail a{color:rgba(255,255,255,.76)}
+.cl-rail a:hover,.cl-rail a.is-current{
+  border-color:rgba(255,255,255,.20);
+  background:rgba(255,255,255,.12);
+  color:#fff;
+  box-shadow:0 3px 12px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.16);
+}
+.cl-up-next{
+  border:1px solid rgba(255,255,255,.20);
+  background:linear-gradient(145deg,rgba(27,27,30,.62),rgba(8,8,10,.43));
+  box-shadow:0 22px 56px rgba(0,0,0,.44),inset 0 1px rgba(255,255,255,.18);
+  backdrop-filter:blur(34px) saturate(145%);
+  -webkit-backdrop-filter:blur(34px) saturate(145%);
+}
+.cl-up-next-title,.cl-up-next-title span{color:#fff}
+.cl-up-next-title small{color:rgba(255,255,255,.43)}
+.cl-next-card{
+  border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(255,255,255,.035));
+  color:#fff;
+  box-shadow:inset 0 1px rgba(255,255,255,.12);
+}
+.cl-next-card:hover{
+  border-color:rgba(255,255,255,.28);
+  background:rgba(255,255,255,.13);
+  color:#fff;
+}
+.cl-next-copy strong{color:#fff}
+.cl-next-copy small,.cl-next-copy em{color:rgba(255,255,255,.57)}
+.cl-home .cl-collection-manager{
+  border:1px solid rgba(255,255,255,.20);
+  border-radius:24px;
+  background:linear-gradient(145deg,rgba(30,30,34,.66),rgba(9,9,11,.52));
+  color:#fff;
+  box-shadow:0 28px 80px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.18),inset 0 -1px rgba(255,255,255,.035);
+  backdrop-filter:blur(34px) saturate(145%);
+  -webkit-backdrop-filter:blur(34px) saturate(145%);
+}
+.cl-home .cl-collection-manager .cl-collection-heading h2,
+.cl-home .cl-collection-manager .cl-collection-item-title strong,
+.cl-home .cl-collection-manager .cl-collection-fields label span{color:#fff}
+.cl-home .cl-collection-manager .cl-collection-heading p,
+.cl-home .cl-collection-manager .cl-collection-item-title span,
+.cl-home .cl-collection-manager .cl-collection-summary,
+.cl-home .cl-collection-manager .cl-collection-footnote,
+.cl-home .cl-collection-manager .cl-collection-empty,
+.cl-home .cl-collection-manager .cl-eyebrow{color:rgba(255,255,255,.54)}
+.cl-home .cl-collection-manager .cl-collection-item{
+  border:1px solid rgba(255,255,255,.14);
+  background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+  box-shadow:inset 0 1px rgba(255,255,255,.10);
+}
+.cl-home .cl-collection-manager .cl-collection-toolbar input,
+.cl-home .cl-collection-manager .cl-collection-toolbar select,
+.cl-home .cl-collection-manager .cl-collection-fields input,
+.cl-home .cl-collection-manager .cl-collection-fields select,
+.cl-home .cl-collection-manager .cl-collection-fields textarea{
+  border:1px solid rgba(255,255,255,.17);
+  background:rgba(0,0,0,.30);
+  color:#fff;
+  box-shadow:inset 0 2px 12px rgba(0,0,0,.22),0 1px rgba(255,255,255,.035);
+}
+.cl-home .cl-collection-manager .cl-collection-toolbar input::placeholder,
+.cl-home .cl-collection-manager .cl-collection-fields input::placeholder,
+.cl-home .cl-collection-manager .cl-collection-fields textarea::placeholder{color:rgba(255,255,255,.42)}
+.cl-home .cl-collection-manager .cl-collection-toolbar input:focus,
+.cl-home .cl-collection-manager .cl-collection-toolbar select:focus,
+.cl-home .cl-collection-manager .cl-collection-fields input:focus,
+.cl-home .cl-collection-manager .cl-collection-fields select:focus,
+.cl-home .cl-collection-manager .cl-collection-fields textarea:focus{
+  border-color:rgba(255,255,255,.40);
+  box-shadow:0 0 0 3px rgba(255,255,255,.07),inset 0 2px 12px rgba(0,0,0,.24);
+}
+.cl-home .cl-collection-manager button{
+  border-color:rgba(255,255,255,.19);
+  background:rgba(255,255,255,.075);
+  color:#fff;
+}
+.cl-home .cl-collection-manager button:hover{
+  background:rgba(255,255,255,.14);
+  color:#fff;
+}
+.cl-slider-controls button,.genre-chip,.genre-load-more{
+  border:1px solid rgba(255,255,255,.19);
+  background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.025));
+  color:rgba(255,255,255,.80);
+  box-shadow:inset 0 1px rgba(255,255,255,.11);
+  backdrop-filter:blur(24px) saturate(140%);
+  -webkit-backdrop-filter:blur(24px) saturate(140%);
+}
+.cl-slider-controls button:hover,.genre-chip:hover,.genre-chip.active,.genre-load-more:hover{
+  border-color:rgba(255,255,255,.30);
+  background:rgba(255,255,255,.13);
+  color:#fff;
+}
+.genre-load-more span{color:#fff}
+.cl-source-pill{
+  border:1px solid rgba(255,255,255,.26);
+  background:rgba(255,255,255,.13);
+  color:#fff;
+  box-shadow:0 5px 16px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.14);
+}
+.cl-search-panel{
+  border:1px solid rgba(255,255,255,.22);
+  background:linear-gradient(145deg,rgba(29,29,33,.91),rgba(7,7,9,.86));
+  color:#fff;
+  box-shadow:0 24px 72px rgba(0,0,0,.52),inset 0 1px rgba(255,255,255,.15);
+  backdrop-filter:blur(36px) saturate(145%);
+  -webkit-backdrop-filter:blur(36px) saturate(145%);
+}
+.cl-search-panel input,.cl-search-panel select{
+  border-color:rgba(255,255,255,.18);
+  background:rgba(0,0,0,.34);
+  color:#fff;
+}
+.cl-search-panel input::placeholder{color:rgba(255,255,255,.45)}
+.cl-button-icon,.cl-button-glass{
+  border:1px solid rgba(255,255,255,.22);
+  background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(255,255,255,.035));
+  color:#fff;
+  box-shadow:0 6px 20px rgba(0,0,0,.30),inset 0 1px rgba(255,255,255,.18);
+  backdrop-filter:blur(26px) saturate(145%);
+  -webkit-backdrop-filter:blur(26px) saturate(145%);
+}
+.cl-button-icon:hover,.cl-button-glass:hover{
+  background:rgba(255,255,255,.16);
+  color:#fff;
+}
+.cl-hero-meta,.cl-section-number,.cl-eyebrow{color:rgba(255,255,255,.70)}
+@media(max-width:680px){
+  .cl-primary-nav{
+    background:linear-gradient(135deg,rgba(24,24,27,.66),rgba(8,8,10,.52));
+  }
+  .cl-up-next{background:linear-gradient(145deg,rgba(27,27,30,.66),rgba(8,8,10,.46))}
+}
