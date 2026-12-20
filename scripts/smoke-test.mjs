@@ -231,8 +231,8 @@ try {
     "Search and playback must not include Jellyfin");
   assert.ok(!envExample.includes("YOUTUBE_API_KEY") && !envExample.includes("JELLYFIN_SERVER_URL"),
     "The example environment must not request excluded provider credentials");
-  assert.ok(readme.includes("Wikimedia Commons") && readme.includes("CC BY-SA"),
-    "README must document the open-licence video source");
+  assert.ok(readme.includes("Wikimedia Commons") && readme.includes("metadata-only") && readme.includes("spoken-audio language"),
+    "README must document that Commons is metadata-only because it cannot reliably verify spoken-audio language");
   for (const serverName of [
     "VidFast Pro", "VidKing", "StreamFlix", "VidSrc To", "VidLink Pro",
     "Smashy Stream", "VidCore", "XPass", "VidRock", "VidNest", "PrimeSrc"
