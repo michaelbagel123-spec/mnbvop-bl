@@ -3362,3 +3362,6 @@ body:has(.cl-home){
   .cl-main-content{background:#000}
   .cl-up-next{background:linear-gradient(145deg,rgba(255,255,255,.36),rgba(255,255,255,.16))}
 }
+
+/* Keep the browser canvas itself true black as well. */
+html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color:#000!important}
