@@ -315,7 +315,7 @@ function BrowseShelf({
       </div>
       <div ref={trackRef} className={"cl-slider-track cl-gutter" + (isTopTen ? " cl-slider-topten" : isWide ? " cl-slider-wide" : "")}>
         {shelf.items.map((item, index) => (
-          <button type="button" key={item.id} className={isTopTen ? "cl-topten-card" : isWide ? "cl-wide-card" : "cl-poster-card"} onClick={() => void openTitle(item)} aria-label={"Open " + item.title}>
+          <button type="button" key={item.id} className={isTopTen ? "cl-topten-card" : isWide ? "cl-wide-card" : "cl-poster-card"} onClick={() => void openTitle(item)} aria-label={"Apri " + item.title}>
             {isTopTen ? (
               <>
                 <span className="cl-topten-artline">
@@ -1386,9 +1386,11 @@ export default function Home() {
           </a>
           <nav className="cl-primary-nav" aria-label="Navigazione principale">
             <a className="is-active" href="#home">Home</a>
-            <a href="#anime">Anime</a>
-            <a href="#trending">Scopri</a>
-            <a href="#my-list">Libreria</a>
+            <a href="#discover">Film</a>
+            <a href="#current-tv">Serie TV</a>
+            <a href="#genres">Animazione</a>
+            <a href="#continue-watching">Cronologia</a>
+            <a href="#my-list">La mia lista</a>
           </nav>
           <div className="cl-header-actions">
             <button className="cl-header-search" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Cerca nel catalogo">
@@ -1408,9 +1410,10 @@ export default function Home() {
         {mobileNavOpen && (
           <nav className="cl-mobile-nav" aria-label="Navigazione mobile">
             <a href="#home" onClick={() => setMobileNavOpen(false)}>Home</a>
-            <a href="#anime" onClick={() => setMobileNavOpen(false)}>Anime</a>
-            <a href="#trending" onClick={() => setMobileNavOpen(false)}>Scopri</a>
-            <a href="#my-list" onClick={() => setMobileNavOpen(false)}>Libreria</a>
+            <a href="#discover" onClick={() => setMobileNavOpen(false)}>Film</a>
+            <a href="#current-tv" onClick={() => setMobileNavOpen(false)}>Serie TV</a>
+            <a href="#genres" onClick={() => setMobileNavOpen(false)}>Animazione</a>
+            <a href="#my-list" onClick={() => setMobileNavOpen(false)}>La mia lista</a>
           </nav>
         )}
       </header>
@@ -1460,9 +1463,9 @@ export default function Home() {
             {discoveryLoading && <div className="cl-hero-loading"><span /><span /><span /><span /></div>}
             {!discoveryLoading && activeFeatured && (
               <>
-                <div className="cl-hero-progress" aria-label="Featured titles">
+                <div className="cl-hero-progress" aria-label="Titoli in evidenza">
                   {featuredItems.slice(0, 8).map((item, index) => (
-                    <button type="button" key={item.id} className={index === featuredIndex ? "is-active" : ""} onClick={() => setFeaturedIndex(index)} aria-label={"Show " + item.title} aria-current={index === featuredIndex ? "true" : undefined}><span /></button>
+                    <button type="button" key={item.id} className={index === featuredIndex ? "is-active" : ""} onClick={() => setFeaturedIndex(index)} aria-label={"Mostra " + item.title} aria-current={index === featuredIndex ? "true" : undefined}><span /></button>
                   ))}
                 </div>
                 <div className="cl-eyebrow cl-hero-eyebrow">
@@ -1477,7 +1480,7 @@ export default function Home() {
                 <div className="cl-hero-actions">
                   <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFeatured)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Guarda</span></button>
                   
-                  <button className={myList.some((item) => item.id === activeFeatured.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFeatured)} aria-label="Toggle watchlist" title="Add to library">
+                  <button className={myList.some((item) => item.id === activeFeatured.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFeatured)} aria-label="Aggiungi o rimuovi dalla lista personale" title="Aggiungi alla libreria">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFeatured.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
                   </button>
                 </div>
@@ -1511,7 +1514,7 @@ export default function Home() {
           <section className="cl-section cl-search-results" aria-live="polite">
             <div className="cl-section-heading cl-gutter">
               <div className="cl-section-heading-copy"><div className="cl-eyebrow cl-section-number">SEARCH RESULTS · {categoryLabel(category).toUpperCase()}</div><h2>“{query}”</h2><p>{searchItems.length} titoli trovati</p></div>
-              <button type="button" className="cl-clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Clear ×</button>
+              <button type="button" className="cl-clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Cancella ×</button>
             </div>
             {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
             {!searchLoading && searchItems.length > 0 && <div className="title-grid cl-gutter cl-results-grid">{searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} saved={myList.some((saved) => saved.id === item.id)} onToggleSave={() => toggleMyList(item)} />)}</div>}
@@ -1563,7 +1566,7 @@ export default function Home() {
 
               <div className="watch-topbar-actions">
                 {((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") && (
-                  <div className="watch-episode-picker" aria-label="Episode selection">
+                  <div className="watch-episode-picker" aria-label="Selezione episodio">
                     <label>STAGIONE
                       <input type="number" min="1" max="9999" value={episodeSeason} onChange={(event) => {
                         setEpisodeSeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
