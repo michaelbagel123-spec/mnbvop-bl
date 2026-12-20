@@ -3,7 +3,7 @@ export default function CreditsPage() {
     <main className="streaming-app credits-page">
       <header className="site-header credits-header">
         <a className="wordmark" href="/" aria-label="Home ALFAMVIES">
-          <span className="wordmark-symbol">A</span>
+          <img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" />
           <span>ALFAMVIES<span className="wordmark-period">.</span></span>
         </a>
         <a className="secondary-action glass-control" href="/">Torna alla home <span>↗</span></a>
