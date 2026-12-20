@@ -1518,7 +1518,7 @@ export default function Home() {
             </div>
             {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
             {!searchLoading && searchItems.length > 0 && <div className="title-grid cl-gutter cl-results-grid">{searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} saved={myList.some((saved) => saved.id === item.id)} onToggleSave={() => toggleMyList(item)} />)}</div>}
-            {!searchLoading && searchItems.length === 0 && !searchError && <div className="cl-gutter cl-no-results"><strong>{searchMessage ? "Questa categoria non è ancora collegata" : "No matching titoli trovati"}</strong><span>{searchMessage || "Prova un’altra ricerca."}</span></div>}
+            {!searchLoading && searchItems.length === 0 && !searchError && <div className="cl-gutter cl-no-results"><strong>{searchMessage ? "Questa categoria non è ancora collegata" : "Nessun titolo corrispondente"}</strong><span>{searchMessage || "Prova un’altra ricerca."}</span></div>}
           </section>
         )}
         {!searched && discoveryLoading && <div className="cl-gutter cl-loading-rows"><div className="loading-shelf"><span /><span /><span /><span /><span /></div><div className="loading-shelf"><span /><span /><span /><span /><span /></div></div>}
