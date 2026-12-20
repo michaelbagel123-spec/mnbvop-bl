@@ -339,7 +339,7 @@ try {
     "Stremio add-on configuration must be documented without shipping a default source");
 
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
-    pageSource.includes('title="Fullscreen (F)"'),
+    pageSource.includes('title="Schermo intero (F)"'),
     "The full-screen player must support the F keyboard shortcut");
   assert.ok(pageSource.includes("const videoRef = useRef<HTMLVideoElement>(null)") &&
     pageSource.includes("const target = mediaElement || shell") &&
