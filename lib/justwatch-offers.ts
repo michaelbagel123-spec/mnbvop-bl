@@ -148,11 +148,11 @@ export async function getJustWatchOffers(
     }
 
     const order: Record<JustWatchOffer["availability"], number> = {
-      Free: 0,
+      Gratis: 0,
       "Con pubblicità": 1,
-      Subscription: 2,
-      Rent: 3,
-      Buy: 4
+      Abbonamento: 2,
+      Noleggio: 3,
+      Acquisto: 4
     };
     const offers = [...byProvider.values()]
       .sort((a, b) => order[a.availability] - order[b.availability] || a.provider.localeCompare(b.provider))
