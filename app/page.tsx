@@ -335,7 +335,7 @@ function BrowseShelf({
                 </span>
                 <span className="cl-wide-copy">
                   <strong>{item.title}</strong>
-                  <span>{item.rating !== null ? "★ " + item.rating.toFixed(1) + "  ·  " : ""}{item.year || "Film"} / Series</span>
+                  <span>{item.rating !== null ? "★ " + item.rating.toFixed(1) + "  ·  " : ""}{item.year || "Film"} / Serie TV</span>
                 </span>
               </>
             ) : (
@@ -388,7 +388,7 @@ export default function Home() {
   const [dubAvailabilityLoading, setDubAvailabilityLoading] = useState(false);
   const [subtitleTracks, setSubtitleTracks] = useState<SubtitleTrackOption[]>([]);
   const [activeSubtitleTrack, setActiveSubtitleTrack] = useState("off");
-  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [featuredIndex, setFilmdIndex] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [myList, setMyList] = useState<CatalogueItem[]>([]);
@@ -492,7 +492,7 @@ export default function Home() {
   useEffect(() => {
     if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || searched) return;
     const interval = window.setInterval(() => {
-      setFeaturedIndex((current) => (current + 1) % discovery.featuredItems!.length);
+      setFilmdIndex((current) => (current + 1) % discovery.featuredItems!.length);
     }, 7500);
     return () => window.clearInterval(interval);
   }, [discovery?.featuredItems, watching, searched]);
@@ -506,7 +506,7 @@ export default function Home() {
       })
       .then((data) => {
         setDiscovery(data);
-        setFeaturedIndex(0);
+        setFilmdIndex(0);
         setDiscoveryError("");
       })
       .catch((error) => {
@@ -1365,7 +1365,7 @@ export default function Home() {
 
   const featured = discovery?.featured || null;
   const featuredItems = discovery?.featuredItems?.length ? discovery.featuredItems : featured ? [featured] : [];
-  const activeFeatured = featuredItems[Math.min(featuredIndex, Math.max(0, featuredItems.length - 1))] || featured;
+  const activeFilmd = featuredItems[Math.min(featuredIndex, Math.max(0, featuredItems.length - 1))] || featured;
   const shelves = discovery?.shelves || [];
   const continueWatchingItems = continueWatching.map((entry) => ({
     ...entry.item,
@@ -1403,11 +1403,11 @@ export default function Home() {
               {myList.length > 0 && <span>{myList.length}</span>}
             </a>
             <button className="cl-mobile-menu-button" type="button" onClick={() => setMobileNavOpen((open) => !open)} aria-label="Apri o chiudi la navigazione" aria-expanded={mobileNavOpen}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mobileNavOpen ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mobileNavApri ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
             </button>
           </div>
         </div>
-        {mobileNavOpen && (
+        {mobileNavApri && (
           <nav className="cl-mobile-nav" aria-label="Navigazione mobile">
             <a href="#home" onClick={() => setMobileNavOpen(false)}>Home</a>
             <a href="#discover" onClick={() => setMobileNavOpen(false)}>Film</a>
@@ -1426,7 +1426,7 @@ export default function Home() {
         <a href="/credits" aria-label="Crediti e fonti" title="Crediti e fonti"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.8 1.4c-1.1 1.2-2.3 1.5-2.3 3.1M12 17.5h.01"/></svg></a>
       </aside>
 
-      {searchOpen && (
+      {searchApri && (
         <div className="cl-search-panel" role="dialog" aria-label="Cerca nel catalogo">
           <form onSubmit={submitSearch}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
@@ -1441,11 +1441,11 @@ export default function Home() {
       )}
 
       <section className="cl-hero" id="home" aria-roledescription="carousel">
-        {activeFeatured?.backdrop ? (
+        {activeFilmd?.backdrop ? (
           <img
-            key={activeFeatured.id}
+            key={activeFilmd.id}
             className="cl-hero-background"
-            src={activeFeatured.backdrop}
+            src={activeFilmd.backdrop}
             alt=""
             aria-hidden="true"
             width={1920}
@@ -1461,33 +1461,33 @@ export default function Home() {
         <div className="cl-hero-inner cl-gutter">
           <div className="cl-hero-copy">
             {discoveryLoading && <div className="cl-hero-loading"><span /><span /><span /><span /></div>}
-            {!discoveryLoading && activeFeatured && (
+            {!discoveryLoading && activeFilmd && (
               <>
                 <div className="cl-hero-progress" aria-label="Titoli in evidenza">
                   {featuredItems.slice(0, 8).map((item, index) => (
-                    <button type="button" key={item.id} className={index === featuredIndex ? "is-active" : ""} onClick={() => setFeaturedIndex(index)} aria-label={"Mostra " + item.title} aria-current={index === featuredIndex ? "true" : undefined}><span /></button>
+                    <button type="button" key={item.id} className={index === featuredIndex ? "is-active" : ""} onClick={() => setFilmdIndex(index)} aria-label={"Mostra " + item.title} aria-current={index === featuredIndex ? "true" : undefined}><span /></button>
                   ))}
                 </div>
                 <div className="cl-eyebrow cl-hero-eyebrow">
                   <span className="cl-eyebrow-line" />Di tendenza oggi<span className="cl-eyebrow-slash">/</span><b>No. {String(featuredIndex + 1).padStart(2, "0")}</b>
                 </div>
-                <h1 key={activeFeatured.id}>{activeFeatured.title}</h1>
+                <h1 key={activeFilmd.id}>{activeFilmd.title}</h1>
                 <div className="cl-hero-meta">
-                  {activeFeatured.rating !== null && <span className="cl-hero-rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.55 4.45 1.08 6.28L12 17.15l-5.63 2.98 1.08-6.28L2.9 9.4l6.3-.9z" /></svg>{activeFeatured.rating.toFixed(1)}</span>}
-                  <i /><span>{activeFeatured.year || "Film"}</span><i /><span>{activeFeatured.mediaType === "tv" ? "Serie TV" : "Film"}</span>
+                  {activeFilmd.rating !== null && <span className="cl-hero-rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.55 4.45 1.08 6.28L12 17.15l-5.63 2.98 1.08-6.28L2.9 9.4l6.3-.9z" /></svg>{activeFilmd.rating.toFixed(1)}</span>}
+                  <i /><span>{activeFilmd.year || "Film"}</span><i /><span>{activeFilmd.mediaType === "tv" ? "Serie TV" : "Film"}</span>
                 </div>
-                <p className="cl-hero-description">{activeFeatured.overview}</p>
+                <p className="cl-hero-description">{activeFilmd.overview}</p>
                 <div className="cl-hero-actions">
-                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFeatured)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Guarda</span></button>
+                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFilmd)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Guarda</span></button>
                   
-                  <button className={myList.some((item) => item.id === activeFeatured.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFeatured)} aria-label="Aggiungi o rimuovi dalla lista personale" title="Aggiungi alla libreria">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFeatured.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
+                  <button className={myList.some((item) => item.id === activeFilmd.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFilmd)} aria-label="Aggiungi o rimuovi dalla lista personale" title="Aggiungi alla libreria">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFilmd.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
                   </button>
                 </div>
               </>
             )}
-            {!discoveryLoading && !activeFeatured && (
-              <><div className="cl-eyebrow cl-hero-eyebrow"><span className="cl-eyebrow-line" />ALFAMVIES</div><h1>Trova il tuo prossimo film preferito.</h1><p className="cl-hero-description">{discoveryError || "Discover films, series and anime."}</p></>
+            {!discoveryLoading && !activeFilmd && (
+              <><div className="cl-eyebrow cl-hero-eyebrow"><span className="cl-eyebrow-line" />ALFAMVIES</div><h1>Trova il tuo prossimo film preferito.</h1><p className="cl-hero-description">{discoveryError || "Scopri film, serie TV e anime."}</p></>
             )}
           </div>
           {!discoveryLoading && featuredItems.length > 1 && (
@@ -1496,7 +1496,7 @@ export default function Home() {
               {Array.from({ length: Math.min(3, featuredItems.length - 1) }).map((_, index) => {
                 const item = featuredItems[(featuredIndex + index + 1) % featuredItems.length];
                 return (
-                  <button type="button" key={item.id} className="cl-next-card" onClick={() => setFeaturedIndex((featuredIndex + index + 1) % featuredItems.length)}>
+                  <button type="button" key={item.id} className="cl-next-card" onClick={() => setFilmdIndex((featuredIndex + index + 1) % featuredItems.length)}>
                     <span className="cl-next-art">{item.poster || item.backdrop ? <img src={item.poster || item.backdrop || ""} alt="" width={342} height={513} loading="lazy" decoding="async" /> : <span>ALFA</span>}</span>
                     <span className="cl-next-copy"><small>No. {String((featuredIndex + index + 1) % featuredItems.length + 1).padStart(2, "0")}</small><strong>{item.title}</strong><em>{item.year} / {item.mediaType === "tv" ? "Serie TV" : "Film"}</em></span>
                     <span className="cl-next-arrow">↗</span>
@@ -1523,8 +1523,8 @@ export default function Home() {
         )}
         {!searched && discoveryLoading && <div className="cl-gutter cl-loading-rows"><div className="loading-shelf"><span /><span /><span /><span /><span /></div><div className="loading-shelf"><span /><span /><span /><span /><span /></div></div>}
         {!searched && !discoveryLoading && discoveryError && <div className="cl-gutter"><div className="catalogue-error" role="alert"><strong>Catalogo temporaneamente non disponibile</strong><p>{discoveryError}</p></div></div>}
-        {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continua a guardare", eyebrow: "PICK UP WHERE YOU LEFT OFF", description: "I tuoi progressi di visione salvati in questo browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
-        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "La tua libreria", eyebrow: "SAVED FOR LATER", description: "La tua lista personale", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
+        {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continua a guardare", eyebrow: "RIPRENDI DA DOVE HAI INTERROTTO", description: "I tuoi progressi di visione salvati in questo browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
+        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "La tua libreria", eyebrow: "SALVATI PER DOPO", description: "La tua lista personale", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
         {!searched && <CollectionManager
           items={myList}
@@ -1599,10 +1599,10 @@ export default function Home() {
                   <div className="watch-server-control">
                     <button className="watch-icon-control watch-server-trigger" type="button" onClick={() => setAuthorizedSourceMenuOpen((open) => !open)} aria-expanded={authorizedSourceMenuOpen}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
-                      <span>{authorizedSources.find((source) => source.id === activeAuthorizedSourceId)?.name || "Choose source"}</span>
+                      <span>{authorizedSources.find((source) => source.id === activeAuthorizedSourceId)?.name || "Scegli fonte"}</span>
                       <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
                     </button>
-                    {authorizedSourceMenuOpen && (
+                    {authorizedSourceMenuApri && (
                       <div className="watch-server-menu" role="menu" aria-label="Scegli una fonte di riproduzione autorizzata">
                         <div className="watch-menu-heading">FONTI DI RIPRODUZIONE CONFIGURATE</div>
                         {authorizedSources.map((source) => {
@@ -1634,7 +1634,7 @@ export default function Home() {
                     <span>AUDIO</span>
                     <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
                   </button>
-                  {dubMenuOpen && (
+                  {dubMenuApri && (
                     <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Solo audio italiano">
                       <div className="watch-menu-heading">SOLO AUDIO ITALIANO</div>
                       <div className="watch-dub-language-list">
