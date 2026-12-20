@@ -105,7 +105,7 @@ function audioTrackLabel(label: string | undefined, language: string | undefined
   const code = language?.trim() || cleanLabel;
   if (!code) return `Track ${index + 1}`;
   try {
-    return new Intl.DisplayNames(["en"], { type: "language" }).of(code.replace(/_/g, "-")) || code;
+    return new Intl.DisplayNames(["it"], { type: "language" }).of(code.replace(/_/g, "-")) || code;
   } catch {
     return code;
   }
@@ -1387,8 +1387,8 @@ export default function Home() {
           <nav className="cl-primary-nav" aria-label="Primary">
             <a className="is-active" href="#home">Home</a>
             <a href="#anime">Anime</a>
-            <a href="#trending">Discover</a>
-            <a href="#my-list">Library</a>
+            <a href="#trending">Scopri</a>
+            <a href="#my-list">Libreria</a>
           </nav>
           <div className="cl-header-actions">
             <button className="cl-header-search" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Search catalogue">
@@ -1409,11 +1409,19 @@ export default function Home() {
           <nav className="cl-mobile-nav" aria-label="Mobile primary">
             <a href="#home" onClick={() => setMobileNavOpen(false)}>Home</a>
             <a href="#anime" onClick={() => setMobileNavOpen(false)}>Anime</a>
-            <a href="#trending" onClick={() => setMobileNavOpen(false)}>Discover</a>
-            <a href="#my-list" onClick={() => setMobileNavOpen(false)}>Library</a>
+            <a href="#trending" onClick={() => setMobileNavOpen(false)}>Scopri</a>
+            <a href="#my-list" onClick={() => setMobileNavOpen(false)}>Libreria</a>
           </nav>
         )}
       </header>
+
+      <aside className="cl-rail" aria-label="Navigazione rapida">
+        <a className="is-current" href="#home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
+        <a href="#discover" aria-label="Scopri i titoli" title="Scopri"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4M11 7v8M7 11h8"/></svg></a>
+        <a href="#genres" aria-label="Generi" title="Generi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-8.8-9.1C2.1 7.1 4.4 4 7.7 4c1.9 0 3.4 1 4.3 2.4C12.9 5 14.4 4 16.3 4c3.3 0 5.6 3.1 4.5 6.9C19.5 15.4 12 20 12 20z"/></svg></a>
+        <a href="#my-list" aria-label="La mia lista" title="La mia lista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.6L6 21z"/></svg></a>
+        <a href="/credits" aria-label="Crediti e fonti" title="Crediti e fonti"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.8 1.4c-1.1 1.2-2.3 1.5-2.3 3.1M12 17.5h.01"/></svg></a>
+      </aside>
 
       {searchOpen && (
         <div className="cl-search-panel" role="dialog" aria-label="Search catalogue">
@@ -1458,7 +1466,7 @@ export default function Home() {
                   ))}
                 </div>
                 <div className="cl-eyebrow cl-hero-eyebrow">
-                  <span className="cl-eyebrow-line" />Trending today<span className="cl-eyebrow-slash">/</span><b>No. {String(featuredIndex + 1).padStart(2, "0")}</b>
+                  <span className="cl-eyebrow-line" />Di tendenza oggi<span className="cl-eyebrow-slash">/</span><b>No. {String(featuredIndex + 1).padStart(2, "0")}</b>
                 </div>
                 <h1 key={activeFeatured.id}>{activeFeatured.title}</h1>
                 <div className="cl-hero-meta">
@@ -1467,7 +1475,7 @@ export default function Home() {
                 </div>
                 <p className="cl-hero-description">{activeFeatured.overview}</p>
                 <div className="cl-hero-actions">
-                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFeatured)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Play</span></button>
+                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFeatured)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Guarda</span></button>
                   
                   <button className={myList.some((item) => item.id === activeFeatured.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFeatured)} aria-label="Toggle watchlist" title="Add to library">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFeatured.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
@@ -1481,7 +1489,7 @@ export default function Home() {
           </div>
           {!discoveryLoading && featuredItems.length > 1 && (
             <aside className="cl-up-next">
-              <div className="cl-up-next-title"><span>Up next</span><small>FEATURED</small></div>
+              <div className="cl-up-next-title"><span>In arrivo</span><small>IN EVIDENZA</small></div>
               {Array.from({ length: Math.min(3, featuredItems.length - 1) }).map((_, index) => {
                 const item = featuredItems[(featuredIndex + index + 1) % featuredItems.length];
                 return (
