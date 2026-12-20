@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/lib/cinemeta";
-import { buildStreamlyServers } from "@/lib/streamly-servers";
 
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 import { getJustWatchOffers } from "@/lib/justwatch-offers";
+import type { ResolvedPlayback } from "@/lib/streaming/contracts";
 
 export const dynamic = "force-dynamic";
 
@@ -46,10 +46,18 @@ function episodeNumber(value: string | null): number {
   return Number.isInteger(parsed) && parsed > 0 && parsed <= 9999 ? parsed : 1;
 }
 
+function hasItalianAudioDeclaration(playback: ResolvedPlayback): boolean {
+  const languages = [
+    ...(playback.audioLanguages || []),
+    ...(playback.humanDubs || []).map((dub) => dub.language)
+  ].map((value) => value.trim().toLowerCase().split(/[-_]/)[0]);
+  return languages.some((language) => ["it", "ita", "italian", "italiano"].includes(language));
+}
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
   const region = regionCode();
-  const preferredAudioLanguage = (request.nextUrl.searchParams.get("audioLanguage") || "it").trim().slice(0, 40);
+  const preferredAudioLanguage = "it";
   const playbackContext = {
     season: episodeNumber(request.nextUrl.searchParams.get("season")),
     episode: episodeNumber(request.nextUrl.searchParams.get("episode")),
@@ -292,8 +300,8 @@ export async function GET(request: NextRequest) {
   const resolvedSources = (await Promise.all(matchingSources.map(async (candidate) => ({
     candidate,
     playback: await resolveProviderPlayback(candidate.id, playbackContext)
-  })))).filter((entry): entry is typeof entry & { playback: NonNullable<typeof entry.playback> } =>
-    Boolean(entry.playback)
+  })))).filter((entry): entry is typeof entry & { playback: ResolvedPlayback } =>
+    Boolean(entry.playback && entry.playback.delivery !== "embed" && hasItalianAudioDeclaration(entry.playback))
   );
 
   const sourceNames: Record<string, string> = {
@@ -303,7 +311,7 @@ export async function GET(request: NextRequest) {
     "stremio-addons": "Configured Stremio add-on"
   };
   const sourceOptions: AuthorizedSourceOption[] = resolvedSources.flatMap(({ candidate, playback }) =>
-    playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "dash" || playback.delivery === "embed"
+    playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "dash"
       ? [{
           id: candidate.id,
           providerId: candidate.providerId,
@@ -340,6 +348,7 @@ export async function GET(request: NextRequest) {
           licenseUrl: resolved.licenseUrl || "",
           attribution: resolved.attribution,
           captions: resolved.captions || [],
+          audioLanguages: resolved.audioLanguages || ["it"],
           humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
         }
       }, { headers: { "Cache-Control": "no-store" } });
@@ -355,7 +364,8 @@ export async function GET(request: NextRequest) {
         licenseUrl: resolved.licenseUrl || "",
         attribution: resolved.attribution,
         captions: resolved.captions || [],
-          humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
+        audioLanguages: resolved.audioLanguages || ["it"],
+        humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
       };
       return NextResponse.json({
         kind: "hls",
@@ -378,6 +388,7 @@ export async function GET(request: NextRequest) {
         licenseUrl: resolved.licenseUrl || "",
         attribution: resolved.attribution,
         captions: resolved.captions || [],
+        audioLanguages: resolved.audioLanguages || ["it"],
         humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
       };
       return NextResponse.json({
@@ -387,20 +398,6 @@ export async function GET(request: NextRequest) {
         drm: resolved.drm || null,
         mediaType: resolved.mediaType === "tv" ? "tv" : mediaType,
         sourceId: resolvedSources[0].candidate.id
-      }, { headers: { "Cache-Control": "no-store" } });
-    }
-    if (resolved.delivery === "embed" && resolved.providerId === "vimeo-ott") {
-      return NextResponse.json({
-        kind: "vimeo",
-        film: {
-          id: resolved.itemId,
-          title: resolved.title,
-          year: resolved.year,
-          overview: resolved.overview,
-          poster: resolved.poster,
-          embedUrl: resolved.url,
-          source: "vimeo"
-        }
       }, { headers: { "Cache-Control": "no-store" } });
     }
   }
@@ -422,28 +419,6 @@ export async function GET(request: NextRequest) {
     type: group.label
   })));
 
-  // Keep the existing Streamly-compatible server list available to the player.
-  // JustWatch remains attached as an external-provider fallback in the result.
-  if (streamlyTmdbId) {
-    const servers = buildStreamlyServers(mediaType, streamlyTmdbId);
-    if (servers.length) {
-      return NextResponse.json({
-        kind: "streamly",
-        title,
-        mediaType,
-        region,
-        tmdbId: streamlyTmdbId,
-        servers,
-        providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
-        providers,
-        justWatchOffers,
-        message: "Select a server below. These are third-party embeds; a host response does not guarantee that this title is available or playable."
-      }, {
-        headers: { "Cache-Control": "no-store" }
-      });
-    }
-  }
-
   return NextResponse.json({
     kind: "providers",
     title,
@@ -453,8 +428,8 @@ export async function GET(request: NextRequest) {
     providers,
     justWatchOffers,
     message: (providers.length > 0 || justWatchOffers.length > 0)
-      ? "No verified in-player stream is connected for this title. Choose an official Italian streaming service below to open its own player."
-      : "This title is in the catalogue, but no compatible, verified playback source is currently connected."
+      ? "No compatible source with declared Italian audio is connected for this title. Official provider links open outside ALFAMVIES and may require checking the audio language there."
+      : "This title is in the catalogue, but ALFAMVIES could not verify an Italian audio source for it. It will not play in another language."
   }, {
     headers: { "Cache-Control": "no-store" }
   });
