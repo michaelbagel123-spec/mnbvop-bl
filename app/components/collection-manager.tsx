@@ -7,7 +7,7 @@ export type LibraryItem = {
   id: string;
   source?: "catalogue" | "vimeo" | "commons" | "partner";
   mediaType: "movie" | "tv" | "live";
-  titoli: string;
+  title: string;
   year: string;
   overview: string;
   poster: string | null;
@@ -16,14 +16,14 @@ export type LibraryItem = {
   progressPercent?: number;
 };
 
-type CollectionStato = "watchlist" | "owned" | "physical" | "digital" | "online" | "wanted" | "acquiring";
+type CollectionStatus = "watchlist" | "owned" | "physical" | "digital" | "online" | "wanted" | "acquiring";
 type CollectionSource = "Blu-ray" | "DVD" | "Digital copy" | "Streaming service" | "Other";
-type CollectionQualità = "4K" | "1080p" | "720p" | "480p" | "SD" | "Unknown";
+type CollectionQuality = "4K" | "1080p" | "720p" | "480p" | "SD" | "Unknown";
 
 type CollectionRecord = {
-  status: CollectionStato;
+  status: CollectionStatus;
   source: CollectionSource | "";
-  quality: CollectionQualità | "";
+  quality: CollectionQuality | "";
   owner: string;
   seasons: string;
   notes: string;
@@ -32,12 +32,12 @@ type CollectionRecord = {
 
 type Props = {
   items: LibraryItem[];
-  onRimuovi: (id: string) => void;
+  onRemove: (id: string) => void;
   onImportItems: (items: LibraryItem[]) => void;
 };
 
 const STORAGE_KEY = "alfamvies:collection-records:v1";
-const STATUSES: Array<{ value: CollectionStato; label: string }> = [
+const STATUSES: Array<{ value: CollectionStatus; label: string }> = [
   { value: "watchlist", label: "Da guardare" },
   { value: "owned", label: "Posseduto" },
   { value: "physical", label: "Copia fisica" },
@@ -47,7 +47,7 @@ const STATUSES: Array<{ value: CollectionStato; label: string }> = [
   { value: "acquiring", label: "In acquisizione" }
 ];
 const SOURCES: CollectionSource[] = ["Blu-ray", "DVD", "Digital copy", "Streaming service", "Other"];
-const QUALITIES: CollectionQualità[] = ["4K", "1080p", "720p", "480p", "SD", "Unknown"];
+const QUALITIES: CollectionQuality[] = ["4K", "1080p", "720p", "480p", "SD", "Unknown"];
 const SOURCE_LABELS: Record<CollectionSource, string> = {
   "Blu-ray": "Blu-ray",
   "DVD": "DVD",
@@ -71,10 +71,10 @@ function emptyRecord(): CollectionRecord {
 function normaliseRecord(value: unknown): CollectionRecord {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const status = STATUSES.some((option) => option.value === raw.status)
-    ? raw.status as CollectionStato
+    ? raw.status as CollectionStatus
     : "watchlist";
   const source = SOURCES.includes(raw.source as CollectionSource) ? raw.source as CollectionSource : "";
-  const quality = QUALITIES.includes(raw.quality as CollectionQualità) ? raw.quality as CollectionQualità : "";
+  const quality = QUALITIES.includes(raw.quality as CollectionQuality) ? raw.quality as CollectionQuality : "";
   const clean = (entry: unknown, max: number) => typeof entry === "string" ? entry.slice(0, max) : "";
   return {
     status,
@@ -112,7 +112,7 @@ function normaliseImportedItem(value: unknown): LibraryItem | null {
     : undefined;
   return {
     id: raw.id,
-    titoli: raw.title.slice(0, 255),
+    title: raw.title.slice(0, 255),
     mediaType: raw.mediaType as LibraryItem["mediaType"],
     year: typeof raw.year === "string" ? raw.year.slice(0, 12) : "",
     overview: typeof raw.overview === "string" ? raw.overview.slice(0, 5000) : "",
@@ -126,11 +126,11 @@ function normaliseImportedItem(value: unknown): LibraryItem | null {
   };
 }
 
-export function CollectionManager({ items, onRimuovi, onImportItems }: Props) {
+export function CollectionManager({ items, onRemove, onImportItems }: Props) {
   const [records, setRecords] = useState<Record<string, CollectionRecord>>({});
   const [ready, setReady] = useState(false);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<CollectionStato | "all">("all");
+  const [filter, setFilter] = useState<CollectionStatus | "all">("all");
   const [notice, setNotice] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -165,10 +165,10 @@ export function CollectionManager({ items, onRimuovi, onImportItems }: Props) {
     const term = search.trim().toLocaleLowerCase();
     return items.filter((item) => {
       const record = records[item.id] || emptyRecord();
-      const matchesStato = filter === "all" || record.status === filter;
+      const matchesStatus = filter === "all" || record.status === filter;
       const matchesText = !term || (item.title + " " + item.year + " " + record.owner + " " + record.notes)
         .toLocaleLowerCase().includes(term);
-      return matchesStato && matchesText;
+      return matchesStatus && matchesText;
     });
   }, [items, records, search, filter]);
 
@@ -231,14 +231,14 @@ export function CollectionManager({ items, onRimuovi, onImportItems }: Props) {
       }
       setRecords((current) => ({ ...current, ...importedRecords }));
       onImportItems(importedItems);
-      setNotice("Importati " + importedItems.length + " titoli" + (importedItems.length === 1 ? "" : "s") + ". Existing titolis were kept.");
+      setNotice("Importati " + importedItems.length + (importedItems.length === 1 ? " titolo." : " titoli.") + " I titoli già presenti sono stati mantenuti.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Impossibile leggere il backup della libreria.");
     }
   }
 
   function removeItem(id: string) {
-    onRimuovi(id);
+    onRemove(id);
     setRecords((current) => {
       const next = { ...current };
       delete next[id];
@@ -262,23 +262,23 @@ export function CollectionManager({ items, onRimuovi, onImportItems }: Props) {
       </div>
 
       <div className="cl-collection-summary">
-        <span><strong>{items.length}</strong> saved titolis</span>
+        <span><strong>{items.length}</strong> titoli salvati</span>
         <span><strong>{ownedCount}</strong> segnati come posseduti</span>
         <span>Salvato solo in questo browser</span>
       </div>
 
       <div className="cl-collection-toolbar">
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cerca nella tua libreria" aria-label="Cerca nella tua libreria" />
-        <select value={filter} onChange={(event) => setFilter(event.target.value as CollectionStato | "all")} aria-label="Filtra per stato della collezione">
+        <select value={filter} onChange={(event) => setFilter(event.target.value as CollectionStatus | "all")} aria-label="Filtra per stato della collezione">
           <option value="all">Tutti gli stati</option>
           {STATUSES.map((status) => <option value={status.value} key={status.value}>{status.label}</option>)}
         </select>
       </div>
 
       {items.length === 0 ? (
-        <div className="cl-collection-empty">Save a titoli from the featured banner or search results to start your personal catalogue.</div>
+        <div className="cl-collection-empty">Salva un titolo dal banner in evidenza o dai risultati di ricerca per creare il tuo catalogo personale.</div>
       ) : filteredItems.length === 0 ? (
-        <div className="cl-collection-empty">No saved titolis match this filter.</div>
+        <div className="cl-collection-empty">No titoli salvati match this filter.</div>
       ) : (
         <div className="cl-collection-list">
           {filteredItems.map((item) => {
@@ -299,7 +299,7 @@ export function CollectionManager({ items, onRimuovi, onImportItems }: Props) {
                 <div className="cl-collection-fields">
                   <label>
                     <span>Stato</span>
-                    <select value={record.status} onChange={(event) => updateRecord(item.id, { status: event.target.value as CollectionStato })}>
+                    <select value={record.status} onChange={(event) => updateRecord(item.id, { status: event.target.value as CollectionStatus })}>
                       {STATUSES.map((status) => <option value={status.value} key={status.value}>{status.label}</option>)}
                     </select>
                   </label>
@@ -312,7 +312,7 @@ export function CollectionManager({ items, onRimuovi, onImportItems }: Props) {
                   </label>
                   <label>
                     <span>Qualità</span>
-                    <select value={record.quality} onChange={(event) => updateRecord(item.id, { quality: event.target.value as CollectionQualità | "" })}>
+                    <select value={record.quality} onChange={(event) => updateRecord(item.id, { quality: event.target.value as CollectionQuality | "" })}>
                       <option value="">Non impostato</option>
                       {QUALITIES.map((quality) => <option value={quality} key={quality}>{quality === "Unknown" ? "Non specificata" : quality}</option>)}
                     </select>
