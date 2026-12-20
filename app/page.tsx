@@ -1,7 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-servers";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { GenreBrowser } from "@/app/components/genre-browser";
 import { PWAInstallButton } from "@/app/components/pwa-install";
@@ -74,16 +73,6 @@ type OpenFilm = {
   audioLanguages?: string[];
 };
 
-type VimeoFilm = {
-  id: string;
-  title: string;
-  year: string;
-  overview: string;
-  poster: string | null;
-  embedUrl: string;
-  source: "vimeo";
-};
-
 type Provider = { id: number; name: string; logo: string | null; type: string };
 type AudioTrackOption = { id: number; name: string; rawName?: string; language?: string; source: "hls" | "native" | "dash" };
 type SubtitleTrackOption = { id: string; name: string; language?: string; source: "hls" | "native"; trackId: number };
@@ -92,7 +81,7 @@ type AuthorizedSourceOption = {
   id: string;
   providerId: string;
   name: string;
-  delivery: "file" | "hls" | "dash" | "embed";
+  delivery: "file" | "hls" | "dash";
 };
 type NativeAudioTrack = { label?: string; language?: string; enabled: boolean };
 type NativeAudioTrackList = {
@@ -183,8 +172,6 @@ type WatchResult =
   | { kind: "direct"; film: OpenFilm; mediaType?: "movie" | "tv"; sourceId?: string }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string; mediaType?: "movie" | "tv"; sourceId?: string }
   | { kind: "dash"; film: OpenFilm; manifestUrl: string; drm?: { system: "widevine"; licenseUrl: string } | null; mediaType?: "movie" | "tv"; sourceId?: string }
-  | { kind: "vimeo"; film: VimeoFilm }
-  | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; servers: StreamlyServer[]; providerPage: string | null; providers: Provider[]; justWatchOffers?: JustWatchOffer[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; justWatchOffers?: JustWatchOffer[]; message: string }
   | { kind: "alternative"; message?: string };
 
@@ -411,18 +398,13 @@ export default function Home() {
   const [authorizedSources, setAuthorizedSources] = useState<AuthorizedSourceOption[]>([]);
   const [activeAuthorizedSourceId, setActiveAuthorizedSourceId] = useState("");
   const [authorizedSourceMenuOpen, setAuthorizedSourceMenuOpen] = useState(false);
-  const [streamlyServerId, setStreamlyServerId] = useState(1);
-  const [streamlySeason, setStreamlySeason] = useState(1);
-  const [streamlyEpisode, setStreamlyEpisode] = useState(1);
-  const [streamlyReachability, setStreamlyReachability] = useState<Record<number, "checking" | "reachable" | "no-response">>({});
-  const [streamlyIframeError, setStreamlyIframeError] = useState(false);
-  const [streamlyServerMenuOpen, setStreamlyServerMenuOpen] = useState(false);
+  const [episodeSeason, setEpisodeSeason] = useState(1);
+  const [episodeNumberValue, setEpisodeNumberValue] = useState(1);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
   const playerShellRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const dashRef = useRef<DashPlayerHandle | null>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -505,12 +487,7 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
-  const streamlyServers = useMemo(() => {
-    if (watchResult?.kind !== "streamly") return [];
-    return buildStreamlyServers(watchResult.mediaType, watchResult.tmdbId, streamlySeason, streamlyEpisode);
-  }, [watchResult, streamlySeason, streamlyEpisode]);
 
-  const activeStreamlyServer = streamlyServers.find((server) => server.id === streamlyServerId) || streamlyServers[0] || null;
 
   useEffect(() => {
     if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || searched) return;
@@ -578,7 +555,6 @@ export default function Home() {
     setDubMenuOpen(false);
     setDubAvailability(null);
     setDubAvailabilityLoading(false);
-    setStreamlyServerMenuOpen(false);
     setWatchResult(null);
     setWatchLoading(false);
     setPlayerError(false);
@@ -669,8 +645,8 @@ export default function Home() {
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
     setStreamlyServerMenuOpen(false);
-    setStreamlySeason(1);
-    setStreamlyEpisode(1);
+    setEpisodeSeason(1);
+    setEpisodeNumberValue(1);
     setAuthorizedSources([]);
     setActiveAuthorizedSourceId("");
     setAuthorizedSourceMenuOpen(false);
@@ -747,7 +723,7 @@ export default function Home() {
 
     try {
       const episodeQuery = watching?.mediaType === "tv"
-        ? "&season=" + encodeURIComponent(String(streamlySeason)) + "&episode=" + encodeURIComponent(String(streamlyEpisode))
+        ? "&season=" + encodeURIComponent(String(episodeSeason)) + "&episode=" + encodeURIComponent(String(episodeNumberValue))
         : "";
       const response = await fetch("/api/watch?id=" + encodeURIComponent(source.id) + episodeQuery + audioLanguageQuery(), {
         cache: "no-store",
@@ -775,7 +751,7 @@ export default function Home() {
     }
   }
 
-  async function reloadAuthorizedEpisode(season = streamlySeason, episode = streamlyEpisode) {
+  async function reloadAuthorizedEpisode(season = episodeSeason, episode = episodeNumberValue) {
     const sourceId = activeAuthorizedSourceId ||
       ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") ? watchResult.sourceId || "" : "");
     if (!sourceId) return;
@@ -812,62 +788,6 @@ export default function Home() {
     }
   }
 
-  useEffect(() => {
-    if (watchResult?.kind !== "streamly") return;
-
-    setStreamlyServerId(watchResult.servers[0]?.id || 1);
-    setStreamlySeason(1);
-    setStreamlyEpisode(1);
-    
-    setStreamlyIframeError(false);
-    setStreamlyReachability(Object.fromEntries(watchResult.servers.map((server) => [server.id, "checking" as const])));
-
-    let cancelled = false;
-    const probe = async (server: StreamlyServer): Promise<"reachable" | "no-response"> => {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 6500);
-      try {
-        // Opaque cross-origin requests only reveal whether a host answered.
-        // They cannot confirm title availability or successful playback.
-        await fetch(server.url, {
-          method: "HEAD",
-          mode: "no-cors",
-          cache: "no-store",
-          signal: controller.signal
-        });
-        return "reachable";
-      } catch {
-        return "no-response";
-      } finally {
-        window.clearTimeout(timeout);
-      }
-    };
-
-    void Promise.all(watchResult.servers.map(async (server) => ({
-      id: server.id,
-      status: await probe(server)
-    }))).then((results) => {
-      if (cancelled) return;
-      setStreamlyReachability(Object.fromEntries(results.map((result) => [result.id, result.status])));
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [watchResult]);
-
-  function selectStreamlyServer(serverId: number) {
-    setStreamlyServerId(serverId);
-    
-    setStreamlyIframeError(false);
-  }
-
-  function handleStreamlyFrameError() {
-    setStreamlyIframeError(true);
-    const currentIndex = streamlyServers.findIndex((server) => server.id === activeStreamlyServer?.id);
-    const next = streamlyServers.slice(currentIndex + 1).find((server) => streamlyReachability[server.id] !== "no-response");
-    if (next) selectStreamlyServer(next.id);
-  }
 
   function selectAudioTrack(trackId: number) {
     const selected = audioTracks.find((track) => track.id === trackId);
@@ -1409,11 +1329,9 @@ export default function Home() {
     }
 
     const shell = playerShellRef.current;
-    const mediaElement = (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash")
+    const mediaElement = watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash"
       ? videoRef.current
-      : (watchResult?.kind === "vimeo" || watchResult?.kind === "streamly")
-        ? iframeRef.current
-        : null;
+      : null;
     const target = mediaElement || shell;
     if (!target) return;
 
@@ -1617,35 +1535,29 @@ export default function Home() {
                 <span className="watch-topbar-divider" />
                 <div className="watch-now-title">
                   <strong id="watch-title">{watching.title}</strong>
-                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "streamly" && watchResult.mediaType === "tv") || ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv")) ? " · S" + String(streamlySeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
+                  <small>{watching.year || "Feature"} · {watching.mediaType === "tv" ? "Series" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") ? " · S" + String(episodeSeason).padStart(2, "0") + " E" + String(streamlyEpisode).padStart(2, "0") : ""}</small>
                 </div>
               </div>
 
               <div className="watch-topbar-actions">
-                {(
-                  (watchResult?.kind === "streamly" && watchResult.mediaType === "tv") ||
-                  ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv")
-                ) && (
+                {((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
                     <label>SEASON
                       <input type="number" min="1" max="9999" value={streamlySeason} onChange={(event) => {
-                        setStreamlySeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
-                        setStreamlyIframeError(false);
-                      }} />
+                        setEpisodeSeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
+                                              }} />
                     </label>
                     <label>EPISODE
                       <input type="number" min="1" max="9999" value={streamlyEpisode} onChange={(event) => {
-                        setStreamlyEpisode(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
+                        setEpisodeNumberValue(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
                          setStreamlyIframeError(false);
                       }} />
                     </label>
-                    {watchResult?.kind !== "streamly" && (
-                      <button className="watch-icon-control" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
-                        void reloadAuthorizedEpisode(streamlySeason, streamlyEpisode);
-                      }}>
-                        Load
-                      </button>
-                    )}
+                    <button className="watch-icon-control" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
+                      void reloadAuthorizedEpisode(episodeSeason, episodeNumberValue);
+                    }}>
+                      Load
+                    </button>
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
                       const nextEpisode = streamlyEpisode + 1;
                       setStreamlyEpisode(nextEpisode);
@@ -1683,34 +1595,7 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                {watchResult?.kind === "streamly" && (
-                  <div className="watch-server-control">
-                    <button className="watch-icon-control watch-server-trigger" type="button" onClick={() => setStreamlyServerMenuOpen((open) => !open)} aria-expanded={streamlyServerMenuOpen}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
-                      <span>{activeStreamlyServer?.name || "Servers"}</span>
-                      <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
-                    </button>
-                    {streamlyServerMenuOpen && (
-                      <div className="watch-server-menu" role="menu" aria-label="Choose a playback server">
-                        <div className="watch-menu-heading">PLAYBACK SOURCE</div>
-                        {streamlyServers.map((server) => {
-                          const selected = server.id === activeStreamlyServer?.id;
-                          const status = streamlyReachability[server.id] || "checking";
-                          return (
-                            <button className={selected ? "watch-server-option is-active" : "watch-server-option"} type="button" key={server.id} onClick={() => {
-                              selectStreamlyServer(server.id);
-                              setStreamlyServerMenuOpen(false);
-                            }} role="menuitemradio" aria-checked={selected}>
-                              <span className="watch-server-option-name">{server.name}{selected && <i>SELECTED</i>}</span>
-                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Host responded" : "No network response"}</small>
-                            </button>
-                          );
-                        })}
-                        <p>A host response does not verify title access, playback, quality, audio tracks, or distribution rights.</p>
-                      </div>
-                    )}
-                  </div>
-                )}
+
                 <div className="watch-dub-control">
                   <button
                     className="watch-icon-control watch-dub-trigger"
@@ -1841,24 +1726,6 @@ export default function Home() {
                 </video>
               )}
 
-              {!watchLoading && watchResult?.kind === "vimeo" && (
-                <iframe ref={iframeRef} className="watch-iframe" src={watchResult.film.embedUrl + (watchResult.film.embedUrl.includes("?") ? "&" : "?") + "autoplay=1&muted=1"} title={watchResult.film.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
-              )}
-
-              {!watchLoading && watchResult?.kind === "streamly" && activeStreamlyServer && (
-                <iframe
-                  key={activeStreamlyServer.url}
-                  ref={iframeRef}
-                  className="watch-iframe"
-                  src={activeStreamlyServer.url}
-                  title={watching.title + " — " + activeStreamlyServer.name}
-                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                  onLoad={() => { setStreamlyIframeError(false); }}
-                  onError={handleStreamlyFrameError}
-                />
-              )}
 
               {!watchLoading && watchResult?.kind === "source-options" && (
                 <div className="watch-unavailable">
@@ -1869,7 +1736,7 @@ export default function Home() {
                     {authorizedSources.map((source) => (
                       <button className="watch-server-option" type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)}>
                         <span className="watch-server-option-name">{source.name}</span>
-                        <small>{source.delivery === "hls" ? "HLS stream" : source.delivery === "dash" ? "DASH stream" : source.delivery === "file" ? "Direct video" : "Authorised embed"}</small>
+                        <small>{source.delivery === "hls" ? "HLS stream" : source.delivery === "dash" ? "DASH stream" : "Direct video"}</small>
                       </button>
                     ))}
                   </div>
@@ -1891,15 +1758,9 @@ export default function Home() {
                 </div>
               )}
 
-              {!watchLoading && watchResult?.kind === "streamly" && !activeStreamlyServer && (
-                <div className="watch-unavailable"><h2>No playback source found</h2><p>No server could be prepared for this title.</p></div>
-              )}
 
               {playerError && <div className="watch-playback-error" role="alert">Playback failed or this source did not provide a verifiable Italian audio track. ALFAMVIES will not play it in another language.</div>}
-              {streamlyIframeError && <div className="watch-playback-error" role="alert">This source did not load. Choose another server.</div>}
-              {!watchLoading && streamlyIframeError && watchResult?.kind === "streamly" && (watchResult.justWatchOffers?.length ?? 0) > 0 && (
-                <JustWatchOffersPanel offers={watchResult.justWatchOffers || []} floating />
-              )}
+
 
               {watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash" ? (
                 <div className="watch-source-credit">
