@@ -76,7 +76,7 @@ try {
     cssSource.includes("flex-wrap:wrap") && cssSource.includes(".cl-footer>.wordmark"),
     "Player controls and the restored logo must remain responsive on narrow phones");
   assert.ok(!html.includes("CineLite"), "Homepage must not reuse the CineLite brand");
-  for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
+  for (const category of ["Tutti", "Film", "Serie TV", "Anime", "Cartoni", "Documentari", "TV in diretta", "Sport", "Musica", "Giochi"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
   assert.ok(!html.includes("Entertainment, all in one place"), "Homepage must not show the provider-directory headline");
