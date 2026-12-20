@@ -82,6 +82,7 @@ export async function GET(request: NextRequest) {
       licenseUrl: playback.licenseUrl || "",
       attribution: playback.attribution,
       captions: playback.captions || [],
+      audioLanguages: playback.audioLanguages || (playback.humanDubs || []).map((dub) => dub.language),
       humanDubs: (playback.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
     };
     return NextResponse.json({
@@ -131,21 +132,8 @@ export async function GET(request: NextRequest) {
         licenseUrl: playback.licenseUrl || "",
         attribution: playback.attribution,
         captions: playback.captions || [],
-      humanDubs: (playback.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
-      }
-    }, { headers: { "Cache-Control": "no-store" } });
-  }
-  if (playback?.delivery === "embed" && playback.providerId === "vimeo-ott") {
-    return NextResponse.json({
-      kind: "vimeo",
-      film: {
-        id: playback.itemId,
-        title: playback.title,
-        year: playback.year,
-        overview: playback.overview,
-        poster: playback.poster,
-        embedUrl: playback.url,
-        source: "vimeo"
+        audioLanguages: playback.audioLanguages || (playback.humanDubs || []).map((dub) => dub.language),
+        humanDubs: (playback.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
       }
     }, { headers: { "Cache-Control": "no-store" } });
   }
