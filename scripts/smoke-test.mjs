@@ -243,10 +243,12 @@ try {
     !watchSource.includes('kind: "vimeo"'),
     "Watch API must keep official provider links while refusing legacy unverified embed players");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
-    justWatchSource.includes('"FLATRATE" ? "Subscription"') &&
-    justWatchSource.includes('"RENT" ? "Rent"') &&
-    justWatchSource.includes('"BUY" ? "Buy"'),
-    "JustWatch lookup must cover Italian movie and series subscription, free, rent and buy offers");
+    justWatchSource.includes('monetization === "FREE" ? "Gratis"') &&
+    justWatchSource.includes('monetization === "ADS" ? "Con pubblicità"') &&
+    justWatchSource.includes('monetization === "FLATRATE" ? "Abbonamento"') &&
+    justWatchSource.includes('monetization === "RENT" ? "Noleggio"') &&
+    justWatchSource.includes('monetization === "BUY" ? "Acquisto"'),
+    "JustWatch lookup must cover Italian movie and series free, ad-supported, subscription, rent and buy offers");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
     pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
     "Playback must use the edge-to-edge cinematic player with compact overlay controls");
@@ -254,14 +256,14 @@ try {
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("reloadAuthorizedEpisode") &&
-    pageSource.includes("Official streaming services in Italy"),
+    pageSource.includes("Servizi di streaming ufficiali in Italia"),
     "The full-screen player must preserve episodic playback controls and display official Italian provider links");
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
     searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
     "Title alias provider requests must be deferred until the primary search has no strong match");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:continue-watching")') &&
     pageSource.includes('localStorage.setItem("alfamvies:continue-watching"') &&
-    pageSource.includes("Continue Watching") && pageSource.includes("cl-watch-progress"),
+    pageSource.includes("Continua a guardare") && pageSource.includes("cl-watch-progress"),
     "Playback progress must persist locally and appear in the Continue Watching shelf");
   assert.ok(pageSource.includes("Events.SUBTITLE_TRACKS_UPDATED") &&
     pageSource.includes("Events.SUBTITLE_TRACK_SWITCH") &&
@@ -292,16 +294,16 @@ try {
     pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-dub-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
-    pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Open DUB audio language menu"') &&
+    pageSource.includes('<span>AUDIO</span>') && pageSource.includes('aria-label="Apri il menu della lingua audio"') && pageSource.includes('aria-label="Solo audio italiano"') &&
     pageSource.includes("const DUB_LANGUAGE_OPTIONS") &&
-    dubOptions.includes('label: "Italian"') &&
+    dubOptions.includes('label: "Italiano"') &&
     !/label:\s*"(?:English|German|French|Spanish|Russian)"/.test(dubOptions) &&
     pageSource.includes("hasDeclaredItalianAudio") &&
     pageSource.includes("failItalianAudioPlayback") &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
     pageSource.includes('controls={italianAudioReady}') &&
-    pageSource.includes("Subtitles do not count as audio") &&
+    pageSource.includes("I sottotitoli non sono audio.") &&
     !pageSource.includes("autoPlay") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
     watchSource.includes('playback.delivery === "embed"') &&
@@ -329,7 +331,7 @@ try {
     watchSource.includes("playbackContext") &&
     watchSource.includes("resolveProviderPlayback(candidate.id, playbackContext)") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
-    pageSource.includes('title="Load episode"') &&
+    pageSource.includes('title="Carica episodio"') &&
     pageSource.includes('sourceId?: string'),
     "Movie/series playback must resolve the selected Stremio season and episode through the same provider contract");
   assert.ok(envExample.includes("ALFAMVIES_STREMIO_ADDONS_JSON") &&
@@ -337,7 +339,7 @@ try {
     "Stremio add-on configuration must be documented without shipping a default source");
 
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
-    pageSource.includes('title="Fullscreen (F)"'),
+    pageSource.includes('title="Schermo intero (F)"'),
     "The full-screen player must support the F keyboard shortcut");
   assert.ok(pageSource.includes("const videoRef = useRef<HTMLVideoElement>(null)") &&
     pageSource.includes("const target = mediaElement || shell") &&
@@ -364,10 +366,10 @@ try {
 
   assert.ok(watchSource.includes("getJustWatchOffers") && watchSource.includes("justWatchOffers") &&
     justWatchSource.includes("standardWebURL") && justWatchSource.includes('country: "IT"') &&
-    justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Subscription"'),
+    justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Abbonamento"') && justWatchSource.includes('"Noleggio"') && justWatchSource.includes('"Acquisto"'),
     "Official Italian movie and series provider links must be returned without relaying video streams");
   assert.ok(pageSource.includes("JustWatchOffersPanel") && pageSource.includes("watch-justwatch-offers") &&
-    pageSource.includes("ALFAMVIES does not host or relay the video"),
+    pageSource.includes("ALFAMVIES non ospita né ritrasmette i video"),
     "Official provider offers must be labelled as external links and not presented as in-player streams");
 
   console.log("PASS homepage navigation across all entertainment categories");
