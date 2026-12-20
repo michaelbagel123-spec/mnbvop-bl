@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
-import { GenreBrowser } from "@/app/components/genre-browser";
+import { DeferredGenreBrowser } from "@/app/components/deferred-genre-browser";
 import { PWAInstallButton } from "@/app/components/pwa-install";
 
 type MediaType = "movie" | "tv" | "live";
@@ -491,6 +491,8 @@ export default function Home() {
   useEffect(() => {
     if (!discovery?.featuredItems || discovery.featuredItems.length < 2 || watching || searched) return;
     const interval = window.setInterval(() => {
+      if (document.visibilityState !== "visible" ||
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       setFilmdIndex((current) => (current + 1) % discovery.featuredItems!.length);
     }, 7500);
     return () => window.clearInterval(interval);
@@ -1527,7 +1529,7 @@ export default function Home() {
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
         {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>Nessuna raccolta è disponibile al momento.</strong><span>Prova una ricerca qui sopra.</span></div>}
-        <GenreBrowser openTitle={openTitle} />
+        <DeferredGenreBrowser openTitle={openTitle} />
       </div>
 
       <footer className="cl-footer cl-gutter">
