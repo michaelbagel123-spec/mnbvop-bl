@@ -76,15 +76,15 @@ export function PWAInstallButton() {
         className="cl-header-install"
         type="button"
         onClick={() => void handleInstall()}
-        aria-label="Install ALFAMVIES"
+        aria-label="Installa ALFAMVIES"
         aria-haspopup="dialog"
         aria-expanded={showInstructions}
-        title="Install ALFAMVIES"
+        title="Installa ALFAMVIES"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" />
         </svg>
-        <span>Install</span>
+        <span>Installa</span>
       </button>
 
       {showInstructions && (
@@ -97,28 +97,28 @@ export function PWAInstallButton() {
         >
           <section className="cl-install-dialog" role="dialog" aria-modal="true" aria-labelledby="cl-install-title">
             <div className="cl-install-dialog-head">
-              <h2 id="cl-install-title">Install ALFAMVIES</h2>
+              <h2 id="cl-install-title">Installa ALFAMVIES</h2>
               <button
                 type="button"
                 className="cl-install-close"
                 onClick={() => setShowInstructions(false)}
-                aria-label="Close install instructions"
+                aria-label="Chiudi le istruzioni di installazione"
               >
                 ×
               </button>
             </div>
             {isIOS ? (
               <>
-                <p>On iPhone or iPad, open ALFAMVIES in Safari.</p>
-                <p>Tap the Share button, choose <strong>Add to Home Screen</strong>, then confirm with Add.</p>
+                <p>Su iPhone o iPad, apri ALFAMVIES in Safari.</p>
+                <p>Tocca il pulsante Condividi e scegli <strong>Aggiungi alla schermata Home</strong>, quindi conferma con Aggiungi.</p>
               </>
             ) : (
               <>
-                <p>Open your browser menu and choose <strong>Install ALFAMVIES</strong> or <strong>Add to Home Screen</strong>.</p>
-                <p>On desktop, look for the install icon in the address bar.</p>
+                <p>Apri il menu del browser e seleziona <strong>Installa ALFAMVIES</strong> or <strong>Aggiungi alla schermata Home</strong>.</p>
+                <p>Su computer, cerca l’icona di installazione nella barra degli indirizzi.</p>
               </>
             )}
-            <p className="cl-install-hint">The app shell can open offline after it has been loaded once. Searching and streaming still need an internet connection.</p>
+            <p className="cl-install-hint">Dopo il primo caricamento, l’app può aprirsi anche offline. La ricerca e lo streaming richiedono comunque una connessione Internet.</p>
           </section>
         </div>
       )}
