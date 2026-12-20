@@ -1380,7 +1380,7 @@ export default function Home() {
         <div className="cl-header-glass" />
         <div className="cl-header-inner cl-gutter">
           <a className="wordmark" href="#home" aria-label="Home ALFAMVIES">
-            <span className="wordmark-symbol">A</span>
+            <img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" />
             <span>ALFAMVIES<span className="wordmark-period">.</span></span>
           </a>
           <nav className="cl-primary-nav" aria-label="Navigazione principale">
@@ -1531,7 +1531,7 @@ export default function Home() {
       </div>
 
       <footer className="cl-footer cl-gutter">
-        <a className="wordmark" href="#home"><span className="wordmark-symbol">A</span><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
+        <a className="wordmark" href="#home"><img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" /><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
         <span>SCOPRI COSA GUARDARE DOPO.</span>
         <div><a href="/credits">Crediti e fonti</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
       </footer>
@@ -1747,7 +1747,7 @@ export default function Home() {
 
               {!watchLoading && watchResult?.kind === "source-options" && (
                 <div className="watch-unavailable">
-                  <div className="watch-unavailable-mark">A</div>
+                  <img className="watch-unavailable-mark brand-logo" src="/icon.svg" alt="ALFAMVIES" />
                   <h2>Scegli una fonte di riproduzione</h2>
                   <p>{watchResult.message}</p>
                   <div className="watch-source-choices">
@@ -1763,7 +1763,7 @@ export default function Home() {
 
               {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
                 <div className="watch-unavailable">
-                  <div className="watch-unavailable-mark">A</div>
+                  <img className="watch-unavailable-mark brand-logo" src="/icon.svg" alt="ALFAMVIES" />
                   <h2>{watchResult?.kind === "providers" ? "Nessuna fonte disponibile nel player" : watchResult?.kind === "alternative" ? "Questo titolo non è riproducibile al momento" : "Preparazione dello stream"}</h2>
                   <p>{watchResult?.message || "ALFAMVIES non è riuscito a verificare una fonte riproducibile per questo titolo."}</p>
                   {watchResult?.kind === "providers" && watchResult.providers.length > 0 && (
