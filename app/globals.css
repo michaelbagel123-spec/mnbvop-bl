@@ -3614,3 +3614,7 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
 @media(max-width:767px){
   .cl-primary-nav{display:none}
 }
+
+
+/* Use the uploaded ALFAMVIES logo asset without the former lettermark glass tile. */
+.brand-logo{display:block!important;object-fit:contain;border:0!important;border-radius:9px!important;background:none!important;box-shadow:none!important;padding:0!important}

@@ -43,7 +43,6 @@ try {
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   const pwaSource = await readFile(new URL("../app/components/pwa-install.tsx", import.meta.url), "utf8");
-  const collectionSource = await readFile(new URL("../app/components/collection-manager.tsx", import.meta.url), "utf8");
   const serviceWorkerSource = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
   assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
@@ -65,8 +64,8 @@ try {
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
   assert.ok(pageSource.includes("cl-topten-card") && pageSource.includes("cl-slider-controls"), "Homepage must include the ranked poster treatment and horizontal shelf controls");
   assert.ok(html.includes("ALFAMVIES"), "Homepage must use ALFAMVIES branding");
-  assert.ok(pageSource.includes('<a className="wordmark" href="#home" aria-label="ALFAMVIES home">') &&
-    pageSource.includes('<span className="wordmark-symbol">A</span>') &&
+  assert.ok(pageSource.includes('<a className="wordmark" href="#home" aria-label="Home ALFAMVIES">') &&
+    pageSource.includes('<img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" />') &&
     !pageSource.includes('className="cl-brand"'),
     "The exact previous ALFAMVIES glass wordmark must remain restored");
   assert.ok(pageSource.includes('fetchPriority="high"') && pageSource.includes('decoding="async"') &&
@@ -76,7 +75,7 @@ try {
     cssSource.includes("flex-wrap:wrap") && cssSource.includes(".cl-footer>.wordmark"),
     "Player controls and the restored logo must remain responsive on narrow phones");
   assert.ok(!html.includes("CineLite"), "Homepage must not reuse the CineLite brand");
-  for (const category of ["All", "Movies", "Series", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
+  for (const category of ["Tutti", "Film", "Serie TV", "Anime", "Cartoni", "Documentari", "TV in diretta", "Sport", "Musica", "Giochi"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
   assert.ok(!html.includes("Entertainment, all in one place"), "Homepage must not show the provider-directory headline");
@@ -85,13 +84,13 @@ try {
   assert.ok(html.includes("/credits"), "Homepage footer must link to the dedicated credits page");
   const credits = await request("/credits");
   assert.equal(credits.status, 200, "Credits page must return HTTP 200");
-  assert.ok((await credits.text()).includes("This product uses the TMDB API but is not endorsed or certified by TMDB."), "Credits page must retain the required TMDB attribution notice");
+  assert.ok((await credits.text()).includes("Questo prodotto utilizza le API di TMDB, ma non è approvato né certificato da TMDB."), "Credits page must retain the required TMDB attribution notice");
 
   const discoveryResponse = await request("/api/discover", 25000);
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
   const discovery = await discoveryResponse.json();
   assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
-  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "Top 10 on ALFAMVIES"),
+  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "Top 10 su ALFAMVIES"),
     "Discovery must supply the branded Top 10 shelf");
   if (!discovery.configured) {
     for (const shelf of discovery.shelves) {
@@ -200,20 +199,15 @@ try {
     "MANGO must read licensed MyDubList availability metadata through its AniList-to-MAL mapping");
   assert.ok(pageSource.includes("dubAvailability.note") &&
     pageSource.includes("dubAvailability.attribution") &&
-    pageSource.includes("ITALIAN AUDIO ONLY"),
+    pageSource.includes("SOLO AUDIO ITALIANO"),
     "The DUB menu must keep MyDubList as metadata while exposing Italian as the only playable language");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");
-  assert.ok(pageSource.includes("<CollectionManager") &&
-    pageSource.includes("onImportItems") &&
-    pageSource.includes("cl-search-save") &&
-    collectionSource.includes("alfamvies:collection-records:v1") &&
-    collectionSource.includes("Export backup") &&
-    collectionSource.includes("Import backup") &&
-    collectionSource.includes("Seasons held") &&
-    collectionSource.includes("Stored in this browser only"),
-    "Personal collection inventory must support saved-title metadata, search-result saving and local JSON backup/restore");
+  assert.ok(!pageSource.includes("<CollectionManager") &&
+    !pageSource.includes("onImportItems") &&
+    pageSource.includes('localStorage.getItem("alfamvies:my-list")'),
+    "The removed personal collection manager must stay out of the homepage while My List remains available");
   assert.ok(pageSource.includes('id={shelf.id}') && pageSource.includes("cl-button-icon"),
     "Library must be reachable by its shelf anchor and saveable from the hero and player");
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");

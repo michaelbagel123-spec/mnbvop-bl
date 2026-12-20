@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#05070b"/>
-  <rect x="22" y="22" width="468" height="468" rx="98" fill="none" stroke="#61d9ff" stroke-opacity=".42" stroke-width="8"/>
-  <path d="M157 382 256 120l99 262h-61l-38-104-39 104z" fill="#f7f7fb"/>
-  <path d="m256 120 99 262h-61l-38-104z" fill="#61d9ff"/>
-  <path d="M203 304h106" stroke="#05070b" stroke-width="17" stroke-linecap="round"/>
-</svg>
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' role='img' aria-label='ALFAMVIES'><defs><linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#151b36'/><stop offset='1' stop-color='#070b18'/></linearGradient><linearGradient id='mark' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#a8f3e8'/><stop offset='0.55' stop-color='#70b8ff'/><stop offset='1' stop-color='#b39cff'/></linearGradient></defs><rect x='4' y='4' width='120' height='120' rx='30' fill='url(#bg)'/><path d='M22 94 50 34h28l28 60H85L64 47 43 94Z' fill='url(#mark)'/><path d='M55 67h18L64 47Z' fill='#10172c'/><path d='M47 75h34' fill='none' stroke='#10172c' stroke-width='8' stroke-linecap='round'/><circle cx='98' cy='27' r='5' fill='#a8f3e8'/></svg>
