@@ -101,3 +101,30 @@ export function searchCinemetaMovies(query: string, limit = 12): Promise<Cinemet
 export function getCinemetaMovie(imdbId: string): Promise<CinemetaMovie | null> {
   return getCinemetaItem("movie", imdbId);
 }
+
+
+/**
+ * Returns a dedicated genre catalogue without requiring a text search.
+ * Cinemeta exposes separate movie and series feeds for the Animation genre.
+ */
+export async function getCinemetaGenre(
+  type: CinemetaType,
+  genre: string,
+  limit = 24
+): Promise<CinemetaMovie[]> {
+  const cleanGenre = genre.trim().slice(0, 50);
+  if (!cleanGenre) return [];
+
+  const url = new URL(
+    BASE_URL + "/catalog/" + type + "/top/genre=" + encodeURIComponent(cleanGenre) + ".json"
+  );
+  const data = await requestJson<CinemetaMetaResponse>(url);
+  return (data?.metas || [])
+    .filter((item) =>
+      item.type === type &&
+      typeof item.name === "string" &&
+      item.name.trim().length > 0 &&
+      validImdbId(item.imdb_id || item.id || "")
+    )
+    .slice(0, Math.max(1, Math.min(limit, 30)));
+}
