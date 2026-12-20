@@ -43,7 +43,6 @@ try {
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   const pwaSource = await readFile(new URL("../app/components/pwa-install.tsx", import.meta.url), "utf8");
-  const collectionSource = await readFile(new URL("../app/components/collection-manager.tsx", import.meta.url), "utf8");
   const serviceWorkerSource = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
   assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
@@ -205,15 +204,10 @@ try {
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");
-  assert.ok(pageSource.includes("<CollectionManager") &&
-    pageSource.includes("onImportItems") &&
-    pageSource.includes("cl-search-save") &&
-    collectionSource.includes("alfamvies:collection-records:v1") &&
-    collectionSource.includes("Export backup") &&
-    collectionSource.includes("Import backup") &&
-    collectionSource.includes("Seasons held") &&
-    collectionSource.includes("Stored in this browser only"),
-    "Personal collection inventory must support saved-title metadata, search-result saving and local JSON backup/restore");
+  assert.ok(!pageSource.includes("<CollectionManager") &&
+    !pageSource.includes("onImportItems") &&
+    pageSource.includes('localStorage.getItem("alfamvies:my-list")'),
+    "The removed personal collection manager must stay out of the homepage while My List remains available");
   assert.ok(pageSource.includes('id={shelf.id}') && pageSource.includes("cl-button-icon"),
     "Library must be reachable by its shelf anchor and saveable from the hero and player");
   const commonsSource = await readFile(new URL("../lib/wikimedia-commons.ts", import.meta.url), "utf8");
