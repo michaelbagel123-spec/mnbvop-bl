@@ -4,7 +4,6 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { GenreBrowser } from "@/app/components/genre-browser";
 import { PWAInstallButton } from "@/app/components/pwa-install";
-import { CollectionManager } from "@/app/components/collection-manager";
 
 type MediaType = "movie" | "tv" | "live";
 type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
@@ -1526,17 +1525,6 @@ export default function Home() {
         {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continua a guardare", eyebrow: "RIPRENDI DA DOVE HAI INTERROTTO", description: "I tuoi progressi di visione salvati in questo browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
         {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "La tua libreria", eyebrow: "SALVATI PER DOPO", description: "La tua lista personale", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
-        {!searched && <CollectionManager
-          items={myList}
-          onRemove={(id) => setMyList((current) => current.filter((item) => item.id !== id))}
-          onImportItems={(importedItems) => setMyList((current) => {
-            const byId = new Map(current.map((item) => [item.id, item]));
-            for (const item of importedItems) {
-              if (!byId.has(item.id)) byId.set(item.id, item);
-            }
-            return [...byId.values()];
-          })}
-        />}
         {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>Nessuna raccolta è disponibile al momento.</strong><span>Prova una ricerca qui sopra.</span></div>}
         <GenreBrowser openTitle={openTitle} />
