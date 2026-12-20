@@ -5,7 +5,6 @@ import type {
   ProviderDescriptor,
   ProviderStatus
 } from "@/lib/streaming/contracts";
-import { playbackAdapters } from "@/lib/streaming/adapters";
 import { partnerFeedConfigured, partnerFeedProviderId } from "@/lib/streaming/adapters/partner-feed";
 import { stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 
@@ -179,7 +178,7 @@ export function getProviderDirectory(): ProviderDescriptor[] {
       "FAST Channels TV",
       partnerReady && partnerId === "fast-channels-tv" ? "connected-unverified" : "partner-required",
       partnerReady && partnerId === "fast-channels-tv",
-      ["movie", "series", "documentary", "cartoon", "live-tv", "sports"],
+      ["movie", "series", "anime", "documentary", "cartoon", "live-tv", "sports"],
       ["catalogue", "playback", "live", "on-demand"],
       partnerReady && partnerId === "fast-channels-tv"
         ? "FAST Channels TV feed settings are present. The feed is not independently verified; rows appear only when they pass territory and rights checks."
