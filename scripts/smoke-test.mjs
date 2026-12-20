@@ -85,7 +85,7 @@ try {
   assert.ok(html.includes("/credits"), "Homepage footer must link to the dedicated credits page");
   const credits = await request("/credits");
   assert.equal(credits.status, 200, "Credits page must return HTTP 200");
-  assert.ok((await credits.text()).includes("This product uses the TMDB API but is not endorsed or certified by TMDB."), "Credits page must retain the required TMDB attribution notice");
+  assert.ok((await credits.text()).includes("Questo prodotto utilizza le API di TMDB, ma non è approvato né certificato da TMDB."), "Credits page must retain the required TMDB attribution notice");
 
   const discoveryResponse = await request("/api/discover", 25000);
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
