@@ -278,7 +278,7 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
       {items.length === 0 ? (
         <div className="cl-collection-empty">Salva un titolo dal banner in evidenza o dai risultati di ricerca per creare il tuo catalogo personale.</div>
       ) : filteredItems.length === 0 ? (
-        <div className="cl-collection-empty">No titoli salvati match this filter.</div>
+        <div className="cl-collection-empty">Nessun titolo salvato corrisponde a questo filtro.</div>
       ) : (
         <div className="cl-collection-list">
           {filteredItems.map((item) => {
@@ -338,7 +338,7 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
         </div>
       )}
       {notice && <p className="cl-collection-notice" role="status">{notice}</p>}
-      <p className="cl-collection-footnote">Dettagli della collezione and backups stay on this device unless you export or share the backup file. They are separate from playback and do not change MANGO audio settings.</p>
+      <p className="cl-collection-footnote">I dettagli della collezione e i backup restano su questo dispositivo, a meno che tu non esporti o condivida il file. Sono separati dalla riproduzione e non modificano le impostazioni audio di MANGO.</p>
     </section>
   );
 }
