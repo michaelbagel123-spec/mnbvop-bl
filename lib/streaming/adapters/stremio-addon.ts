@@ -276,19 +276,12 @@ function languageKey(value: string): string {
   return LANGUAGE_PRIMARY[clean] || LANGUAGE_PRIMARY[base] || base;
 }
 
-function preferredStreamScore(stream: StremioStream, preferredLanguage: string): number {
-  const preferred = languageKey(preferredLanguage || "it");
-  if (stream.language && languageKey(stream.language) === preferred) return 3;
-
-  const aliases = Object.entries(LANGUAGE_PRIMARY)
-    .filter((entry) => entry[1] === preferred)
-    .map((entry) => entry[0])
-    .filter((alias) => alias.length >= 3);
+function preferredStreamScore(stream: StremioStream): number {
+  if (stream.language && languageKey(stream.language) === "it") return 3;
   const hints = [stream.name, stream.title, stream.description]
     .filter((value): value is string => typeof value === "string")
-    .join(" ")
-    .toLowerCase();
-  return aliases.some((alias) => new RegExp("(^|[^a-z])" + alias + "([^a-z]|$)", "i").test(hints)) ? 2 : 0;
+    .join(" ");
+  return /(^|[^a-z])(?:ita|italian|italiano)([^a-z]|$)/i.test(hints) ? 2 : 0;
 }
 
 function mapCategory(category: EntertainmentCategory): "movie" | "series" | null {
@@ -370,7 +363,8 @@ export async function searchStremioAddonsByExternalIds(
 
       const value = await cachedJson(streamCache, "streams:" + url.toString(), url, addon.allowedHosts, 20_000);
       const streams = isRecord(value) && Array.isArray(value.streams) ? value.streams : [];
-      if (!streams.some((raw) => isRecord(raw) && getStreamUrl(raw as StremioStream, addon.allowedHosts))) continue;
+      if (!streams.some((raw) => isRecord(raw) && preferredStreamScore(raw as StremioStream) > 0 &&
+        getStreamUrl(raw as StremioStream, addon.allowedHosts))) continue;
 
       const id = makeItemId(addon.id, type, metaId);
       const item: StreamingCatalogueItem = {
@@ -514,10 +508,10 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
       .filter(isRecord)
       .map((rawStream, index) => ({
         index,
-        score: preferredStreamScore(rawStream as StremioStream, preferredLanguage),
+        score: preferredStreamScore(rawStream as StremioStream),
         resolved: getStreamUrl(rawStream as StremioStream, addon.allowedHosts)
       }))
-      .filter((entry) => entry.resolved !== null)
+      .filter((entry) => entry.score > 0 && entry.resolved !== null)
       .sort((a, b) => b.score - a.score || a.index - b.index);
 
     for (const entry of rankedStreams) {
@@ -537,7 +531,8 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
         rightsBasis: "operator-managed-catalogue",
         referenceUrl: addon.manifestUrl.toString(),
         licenseName: "Operator-reviewed source entitlement: " + addon.rightsReference,
-        mediaType: type === "series" ? "tv" : "movie"
+        mediaType: type === "series" ? "tv" : "movie",
+        audioLanguages: ["it"]
       };
     }
 
