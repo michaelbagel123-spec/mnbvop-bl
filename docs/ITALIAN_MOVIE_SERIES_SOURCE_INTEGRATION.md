@@ -1,6 +1,6 @@
 # Italian movie and series source integration
 
-This guide records the source projects reviewed for ALFAMVIES and the adapters they can actually use. The integration target is **movies and TV series/episodes**; anime sources are intentionally excluded from this source set.
+This guide records the source projects reviewed for ALFAMVIES and the adapters they can actually use. The ALFAMVIES catalogue covers **films, TV series/episodes, anime and cartoons**. This adapter comparison focuses on the reviewed movie/series projects; anime playback is available only through an authorised partner feed that explicitly declares Italian audio.
 
 ## What is now supported in ALFAMVIES
 
@@ -9,10 +9,11 @@ This guide records the source projects reviewed for ALFAMVIES and the adapters t
 - Browser-ready, unencrypted DASH manifests from configured Stremio add-ons.
 - DASH playback with a Widevine licence endpoint supplied by an authorised partner feed, using Shaka Player.
 - Exact partner-feed episode resolution by series ID, season and episode.
-- MANGO audio-language selection from the actual media tracks.
+- Italian-only playback: only sources that declare Italian audio are considered, and the player checks the exposed media audio tracks before enabling controls.
+- Partner-feed entries for anime and cartoons when the supplier declares Italian audio and the required title/territory rights.
 - A human dub is only labelled as a genuine human-recorded dub when the feed attests the recording and provides a rights reference, and the matching rendition exists in the media.
 
-The Stremio adapter deliberately rejects streams marked `notWebReady` and streams that require provider-specific `proxyHeaders`. It does not follow torrent hashes, magnets, opaque embeds or protected DASH streams from Stremio add-ons.
+The Stremio adapter deliberately rejects streams marked `notWebReady` and streams that require provider-specific `proxyHeaders`. It accepts only browser-ready allowlisted streams explicitly labelled Italian and never falls back to an unknown-language stream. It does not follow torrent hashes, magnets, opaque embeds or protected DASH streams from Stremio add-ons. The player then checks the HLS/native/DASH audio renditions and stops playback when Italian cannot be confirmed.
 
 ## Repository compatibility map
 
@@ -75,6 +76,7 @@ All manifest, media, reference and licence hosts must be explicitly allowlisted.
           "licenseUrl": "https://license.example/widevine"
         }
       },
+      "audioLanguages": ["it"],
       "humanDubs": [
         {
           "language": "it",
@@ -111,6 +113,7 @@ All manifest, media, reference and licence hosts must be explicitly allowlisted.
           "licenseUrl": "https://license.example/widevine"
         }
       },
+      "audioLanguages": ["it"],
       "humanDubs": [],
       "rights": {
         "reference": "sample-episode-rights-reference",
@@ -126,9 +129,11 @@ For a series, publish one feed row per episode. Rows for the same series share t
 
 The Widevine licence endpoint is passed to the browser's Shaka Player DRM interface. ALFAMVIES does not extract keys, remove DRM, defeat geo-restrictions, or bypass a provider's access controls. If the partner requires additional licence request headers, cookies, device attestation or a proprietary SDK, that flow needs a documented, authorised partner implementation before it can be connected.
 
-## MANGO Italian-audio rule
+## ALFAMVIES Italian-only playback rule
 
-A stream title containing `ITA`, a provider being Italian, or a country-specific playlist does not prove that the playable media contains an Italian dubbed audio track. MANGO checks the actual HLS/DASH/browser audio tracks. The feed may declare a human dub only when it also supplies:
+A stream title containing `ITA`, an Italian provider, or a country-specific playlist is only a provider declaration, not independent proof of the spoken audio. The partner feed must declare `audioLanguages: ["it"]` (or provide a supplier-attested Italian `humanDubs` rendition). MANGO checks the actual HLS/DASH/native audio tracks where the browser exposes them, selects the Italian rendition, and blocks the stream when the available tracks are non-Italian or contradictory. If the media exposes no separate audio-track list, playback is allowed only when the supplier declares a single Italian audio language for that media item.
+
+Subtitles do not count as Italian audio. The feed may identify a verified human dub only when it also supplies:
 
 - `language`, e.g. `it`.
 - `label`, e.g. `Italian`.
@@ -136,4 +141,4 @@ A stream title containing `ITA`, a provider being Italian, or a country-specific
 - `recordingType: "human-recorded"`.
 - A non-empty `rightsReference` for that audio recording.
 
-The UI must not present subtitles, an Italian source country, AI dubbing, or an unverified audio track as a human-recorded dub.
+The UI must never treat subtitles as audio, and must not present an Italian source country or an unverified track as proof of Italian spoken audio or as a supplier-verified human dub.

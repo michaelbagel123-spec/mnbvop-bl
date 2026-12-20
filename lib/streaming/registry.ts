@@ -1,12 +1,10 @@
 import { tmdbConfigured } from "@/lib/tmdb";
-import { vimeoOttConfigured } from "@/lib/vimeo-ott";
 import type {
   CategoryCoverage,
   EntertainmentCategory,
   ProviderDescriptor,
   ProviderStatus
 } from "@/lib/streaming/contracts";
-import { playbackAdapters } from "@/lib/streaming/adapters";
 import { partnerFeedConfigured, partnerFeedProviderId } from "@/lib/streaming/adapters/partner-feed";
 import { stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 
@@ -14,22 +12,22 @@ const allCategories: Array<{ id: EntertainmentCategory; title: string; summary: 
   {
     id: "movie",
     title: "Movies",
-    summary: "Broad metadata discovery. In-player playback is limited to verified open-licence files and any public catalogue the operator is authorised to connect."
+    summary: "Broad metadata discovery. In-player playback is restricted to title-level sources that declare Italian audio and pass the player track checks."
   },
   {
     id: "series",
     title: "TV series",
-    summary: "Series metadata is available. Full-season and episode playback needs an authorised episodic VOD feed."
+    summary: "Series metadata is available. Episode playback requires an authorised episodic feed with Italian audio declarations and matching media tracks."
   },
   {
     id: "anime",
     title: "Anime",
-    summary: "Anime discovery is available, but a dedicated licensed anime playback catalogue is not connected. Vidy's documented embed is held for rights and supplier review."
+    summary: "Anime discovery is available. Playback is limited to an authorised source that declares Italian audio; metadata-only dub listings are not playable streams."
   },
   {
     id: "cartoon",
     title: "Cartoons",
-    summary: "Animation metadata and a limited set of openly licensed videos can be found. A broad children's animation catalogue needs distribution rights."
+    summary: "Cartoon discovery is available. Playback requires an authorised title feed with Italian audio declarations and a browser-readable audio rendition."
   },
   {
     id: "documentary",
@@ -73,8 +71,6 @@ function provider(
 }
 
 export function getProviderDirectory(): ProviderDescriptor[] {
-  const commons = playbackAdapters.find((adapter) => adapter.id === "wikimedia-commons");
-  const vimeoReady = vimeoOttConfigured();
   const tmdbReady = tmdbConfigured();
   const partnerReady = partnerFeedConfigured();
   const partnerId = partnerFeedProviderId();
@@ -84,23 +80,23 @@ export function getProviderDirectory(): ProviderDescriptor[] {
     provider(
       "wikimedia-commons",
       "Wikimedia Commons",
-      commons?.configured() ? "integrated" : "needs-configuration",
-      Boolean(commons?.configured()),
+      "metadata-only",
+      true,
       ["movie", "anime", "cartoon", "documentary"],
-      ["catalogue", "playback", "on-demand"],
-      "Direct MP4/WebM playback for files that pass ALFAMVIES' licence, attribution, host and media checks. Uploader-supplied licence metadata still needs review.",
-      "No account setup is required for the public API; review each file's licence before commercial use.",
+      ["catalogue"],
+      "Open-licence media metadata only. Commons does not reliably declare spoken-audio language per file, so it is not enabled as an Italian-only playback source.",
+      "Use a reviewed supplier feed that declares Italian audio and exposes an inspectable media rendition before enabling playback.",
       "https://commons.wikimedia.org/"
     ),
     provider(
       "vimeo-ott",
       "Vimeo OTT",
-      vimeoReady ? "integrated" : "needs-configuration",
-      vimeoReady,
+      "review-required",
+      false,
       ["movie", "series"],
-      ["catalogue", "playback", "on-demand"],
-      "Search and in-page embeds for public videos in an operator-owned or authorised Vimeo OTT catalogue.",
-      vimeoReady ? "Only publish videos that the account holder is authorised to distribute." : "A Vimeo OTT API credential for an authorised catalogue is required.",
+      ["catalogue"],
+      "Vimeo OTT iframe embeds do not let ALFAMVIES verify or enforce the audio track, so they are disabled in the Italian-only player.",
+      "Only reconnect through an authorised media delivery interface that exposes Italian audio renditions to the ALFAMVIES player.",
       "https://vimeo.com/ott"
     ),
     provider(
@@ -152,7 +148,7 @@ export function getProviderDirectory(): ProviderDescriptor[] {
       "Pluto TV VOD",
       partnerReady && partnerId === "pluto-tv" ? "connected-unverified" : "partner-required",
       partnerReady && partnerId === "pluto-tv",
-      ["movie", "series"],
+      ["movie", "series", "anime", "cartoon"],
       ["catalogue", "playback", "on-demand"],
       partnerReady && partnerId === "pluto-tv"
         ? "A Pluto TV partner-feed configuration is present. Playback remains subject to title-level Italy rights, feed checks and browser DRM compatibility."
@@ -167,7 +163,7 @@ export function getProviderDirectory(): ProviderDescriptor[] {
       "SoFast",
       partnerReady && partnerId === "sofast" ? "connected-unverified" : "partner-required",
       partnerReady && partnerId === "sofast",
-      ["movie", "series", "documentary", "cartoon", "live-tv", "sports"],
+      ["movie", "series", "anime", "documentary", "cartoon", "live-tv", "sports"],
       ["catalogue", "playback", "live", "on-demand"],
       partnerReady && partnerId === "sofast"
         ? "SoFast feed settings are present. The feed is not independently verified; rows appear only when they pass territory and rights checks."
@@ -182,7 +178,7 @@ export function getProviderDirectory(): ProviderDescriptor[] {
       "FAST Channels TV",
       partnerReady && partnerId === "fast-channels-tv" ? "connected-unverified" : "partner-required",
       partnerReady && partnerId === "fast-channels-tv",
-      ["movie", "series", "documentary", "cartoon", "live-tv", "sports"],
+      ["movie", "series", "anime", "documentary", "cartoon", "live-tv", "sports"],
       ["catalogue", "playback", "live", "on-demand"],
       partnerReady && partnerId === "fast-channels-tv"
         ? "FAST Channels TV feed settings are present. The feed is not independently verified; rows appear only when they pass territory and rights checks."

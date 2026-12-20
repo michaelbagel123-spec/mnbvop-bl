@@ -17,11 +17,12 @@ type PartnerEntry = {
   referenceUrl: string;
   captions?: CaptionTrack[];
   humanDubs?: HumanDubTrack[];
+  audioLanguages?: string[];
   rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
 };
 type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
 const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity", "pluto-tv"]);
-const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "cartoon", "documentary", "live-tv", "sports"]);
+const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports"]);
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
 function config() {
@@ -139,6 +140,21 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     humanDubs.push({ language, label, renditionName, recordingType: "human-recorded", rightsReference });
   }
 
+  const rawAudioLanguages = raw.audioLanguages === undefined ? [] : raw.audioLanguages;
+  if (!Array.isArray(rawAudioLanguages) || rawAudioLanguages.length > 24) return null;
+  const audioLanguages = new Set<string>();
+  for (const value of rawAudioLanguages) {
+    if (typeof value !== "string" || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(value.trim())) return null;
+    audioLanguages.add(value.trim().toLowerCase().split("-")[0]);
+  }
+  for (const dub of humanDubs) {
+    audioLanguages.add(dub.language.trim().toLowerCase().split("-")[0]);
+  }
+  const hasItalianAudio = [...audioLanguages].some((language) =>
+    language === "it" || language === "ita" || language === "italian" || language === "italiano"
+  );
+  if (!hasItalianAudio) return null;
+
   if ((category === "live-tv" || category === "sports") && (mediaType !== "live" || delivery !== "hls")) return null;
   if (category !== "live-tv" && category !== "sports" && mediaType === "live") return null;
   return {
@@ -154,6 +170,7 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     referenceUrl,
     captions: captions.length ? captions : undefined,
     humanDubs: humanDubs.length ? humanDubs : undefined,
+    audioLanguages: [...audioLanguages],
     rights: {
       reference: rights.reference.trim(), territories, operatorApproved: true,
       validFrom: typeof rights.validFrom === "string" ? rights.validFrom : undefined,
@@ -240,7 +257,8 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
       rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
       licenseName: "Partner entitlement: " + entry.rights.reference, attribution: entry.rights.attribution,
       captions: entry.captions,
-      humanDubs: entry.humanDubs
+      humanDubs: entry.humanDubs,
+      audioLanguages: entry.audioLanguages
     };
   }
 };

@@ -5,14 +5,11 @@ import type {
   StreamingProviderAdapter,
   PlaybackContext
 } from "@/lib/streaming/contracts";
-import { commonsAdapter } from "@/lib/streaming/adapters/commons";
-import { vimeoOttAdapter } from "@/lib/streaming/adapters/vimeo-ott";
 import { partnerFeedAdapter } from "@/lib/streaming/adapters/partner-feed";
 import { stremioAddonAdapter } from "@/lib/streaming/adapters/stremio-addon";
 
 export const playbackAdapters: readonly StreamingProviderAdapter[] = [
-  commonsAdapter,
-  vimeoOttAdapter,
+  // In-player sources must declare Italian audio before they enter this registry.
   partnerFeedAdapter,
   stremioAddonAdapter
 ];
@@ -46,8 +43,6 @@ export async function searchPlayableCatalogue(
 
 export async function resolveProviderPlayback(id: string, context?: PlaybackContext): Promise<ResolvedPlayback | null> {
   const adapter = playbackAdapters.find((candidate) => {
-    if (candidate.id === "wikimedia-commons") return id.startsWith("commons:");
-    if (candidate.id === "vimeo-ott") return id.startsWith("vimeo:");
     if (candidate.id === "stremio-addons") return id.startsWith("stremio:");
     return candidate.id === "partner-feed" && id.startsWith("partner:");
   });

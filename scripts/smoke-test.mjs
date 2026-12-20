@@ -198,12 +198,10 @@ try {
     myDubListSource.includes("CC BY 4.0") &&
     dubApiSource.includes("getMyDubListAvailability"),
     "MANGO must read licensed MyDubList availability metadata through its AniList-to-MAL mapping");
-  assert.ok(pageSource.includes("MyDubList: very-high confidence report") &&
-    pageSource.includes("MyDubList: high confidence report") &&
-    pageSource.includes("audio not connected") &&
-    pageSource.includes("dubAvailability.note") &&
-    pageSource.includes("dubAvailability.attribution"),
-    "The DUB menu must display MyDubList as availability metadata, with attribution and no false playback claim");
+  assert.ok(pageSource.includes("dubAvailability.note") &&
+    pageSource.includes("dubAvailability.attribution") &&
+    pageSource.includes("ITALIAN AUDIO ONLY"),
+    "The DUB menu must keep MyDubList as metadata while exposing Italian as the only playable language");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
     "My List must hydrate from and persist to browser storage");
@@ -233,8 +231,8 @@ try {
     "Search and playback must not include Jellyfin");
   assert.ok(!envExample.includes("YOUTUBE_API_KEY") && !envExample.includes("JELLYFIN_SERVER_URL"),
     "The example environment must not request excluded provider credentials");
-  assert.ok(readme.includes("Wikimedia Commons") && readme.includes("CC BY-SA"),
-    "README must document the open-licence video source");
+  assert.ok(readme.includes("Wikimedia Commons") && readme.includes("metadata-only") && readme.includes("spoken-audio language"),
+    "README must document that Commons is metadata-only because it cannot reliably verify spoken-audio language");
   for (const serverName of [
     "VidFast Pro", "VidKing", "StreamFlix", "VidSrc To", "VidLink Pro",
     "Smashy Stream", "VidCore", "XPass", "VidRock", "VidNest", "PrimeSrc"
@@ -246,9 +244,10 @@ try {
     streamlyServers.includes("primesrc.me"),
     "Streamly adapter must use the source's external embed endpoints");
   assert.ok(watchSource.includes("getJustWatchOffers") &&
-    watchSource.includes("buildStreamlyServers") &&
-    watchSource.includes('kind: "streamly"'),
-    "Watch API must preserve the existing multi-server player and keep official Italian provider links as a fallback");
+    !watchSource.includes("buildStreamlyServers") &&
+    !watchSource.includes('kind: "streamly"') &&
+    !watchSource.includes('kind: "vimeo"'),
+    "Watch API must keep official provider links while refusing legacy unverified embed players");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
     justWatchSource.includes('"FLATRATE" ? "Subscription"') &&
     justWatchSource.includes('"RENT" ? "Rent"') &&
@@ -282,43 +281,41 @@ try {
     anilistSource.includes("MediaSeason") &&
     anilistSource.includes("status: RELEASING"),
     "Anime discovery must include a separate current-season AniList shelf");
-  assert.ok(pageSource.includes("Host responded") &&
-    pageSource.includes("A host response does not verify title access"),
-    "Third-party iframe status must not claim title availability or playback");
+  assert.ok(!pageSource.toLowerCase().includes("streamly") &&
+    !pageSource.toLowerCase().includes("iframeRef") &&
+    !pageSource.includes('kind: "vimeo"'),
+    "The player must not expose unverifiable third-party iframe sources");
   assert.ok(watchSource.includes('kind: "source-options"') &&
     watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
     pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
     "Multiple exact-match configured playback sources must be selectable and switchable in the player");
-  assert.ok(pageSource.includes('AUDIO_LANGUAGE_PRIMARY') &&
-    pageSource.includes('readPreference("alfamvies:preferred-audio-language") || "it"') &&
+  const dubOptions = pageSource.slice(
+    pageSource.indexOf("const DUB_LANGUAGE_OPTIONS"),
+    pageSource.indexOf("function matchesDubLanguage")
+  );
+  assert.ok(pageSource.includes('return "&audioLanguage=it"') &&
     pageSource.includes("audioLanguageQuery") &&
     pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-dub-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
     pageSource.includes('<span>DUB</span>') && pageSource.includes('aria-label="Open DUB audio language menu"') &&
-    pageSource.includes("No selectable audio tracks have been detected yet") &&
-    pageSource.includes("This embedded provider does not expose its audio-track list") &&
     pageSource.includes("const DUB_LANGUAGE_OPTIONS") &&
-    pageSource.includes('label: "Italian"') &&
-    pageSource.includes('label: "English"') &&
-    pageSource.includes('label: "German"') &&
-    pageSource.includes('label: "French"') &&
-    pageSource.includes('label: "Spanish"') &&
-    pageSource.includes('label: "Russian"') &&
+    dubOptions.includes('label: "Italian"') &&
+    !/label:\s*"(?:English|German|French|Spanish|Russian)"/.test(dubOptions) &&
+    pageSource.includes("hasDeclaredItalianAudio") &&
+    pageSource.includes("failItalianAudioPlayback") &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
-    pageSource.includes('"Supplier-attested human dub"') &&
-    pageSource.includes('"No verified human dub"') &&
-    pageSource.includes('"Detected audio track · dub provenance not verified"') &&
-    pageSource.includes('"Cannot verify"') &&
-    pageSource.includes("disabled={!track}") &&
-    watchSource.includes("humanDubs") &&
+    pageSource.includes('controls={italianAudioReady}') &&
+    pageSource.includes("Subtitles do not count as audio") &&
+    !pageSource.includes("autoPlay") &&
+    watchSource.includes("hasItalianAudioDeclaration") &&
+    watchSource.includes('playback.delivery === "embed"') &&
+    partnerAdapter.includes("if (!hasItalianAudio) return null") &&
     partnerAdapter.includes('dub.recordingType !== "human-recorded"') &&
     partnerAdapter.includes("rightsReference") &&
-    partnerAdapter.includes("renditionName") &&
-    partnerAdapter.includes('"vubiquity"') &&
-    partnerAdapter.includes("fast-channels-tv|vubiquity"),
-    "MANGO must distinguish verified human dubs from source-detected audio while retaining exact rendition checks for verified dubs");
+    partnerAdapter.includes("renditionName"),
+    "ALFAMVIES must select Italian only and block media that cannot verify Italian audio");
   assert.ok(stremioAdapter.includes("ALFAMVIES_STREMIO_ADDONS_REVIEWED") &&
     stremioAdapter.includes("allowedHosts") &&
     stremioAdapter.includes('redirect: "manual"') &&
@@ -348,10 +345,10 @@ try {
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
     pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
-  assert.ok(pageSource.includes("const iframeRef = useRef<HTMLIFrameElement>(null)") &&
+  assert.ok(pageSource.includes("const videoRef = useRef<HTMLVideoElement>(null)") &&
     pageSource.includes("const target = mediaElement || shell") &&
     pageSource.includes("void target.requestFullscreen()"),
-    "Fullscreen must target the actual video or embedded player before falling back to the shell");
+    "Fullscreen must target the verified video before falling back to the player shell");
   assert.ok(!pageSource.includes("EXTERNAL PLAYER ·") && !pageSource.includes("Open source ↗"),
     "The full-screen player must not show the external-player attribution strip");
 
@@ -389,8 +386,8 @@ try {
   console.log("PASS YouTube and Jellyfin playback paths are removed");
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
-  console.log("PASS allowlisted Stremio add-on adapter, Italian detected-audio selection and TV episode resolution");
-  console.log("PASS Streamly-compatible 11-server embed list, watch API wiring and episode/server controls");
+  console.log("PASS allowlisted Stremio adapter, Italian-only stream selection and TV episode resolution");
+  console.log("PASS legacy 11-server endpoints remain archived but are no longer exposed by the player");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
 } catch (error) {

@@ -20,12 +20,12 @@ The homepage's **Entertainment, all in one place** panel reports the difference 
 
 ## Provider architecture
 
-Adapters implement a shared contract in `lib/streaming/contracts.ts`. The current registry lives in `lib/streaming/registry.ts`; individual adapters are in `lib/streaming/adapters/`. Search returns normalized catalogue items. Playback resolution returns a typed delivery (direct file, HLS, DASH or embed) only when an enabled adapter can resolve the selected item.
+Adapters implement a shared contract in `lib/streaming/contracts.ts`. The current registry lives in `lib/streaming/registry.ts`; individual adapters are in `lib/streaming/adapters/`. Search returns normalized catalogue items. Playback resolution returns only browser-playable direct files, HLS manifests or DASH manifests. External iframe embeds are not accepted because ALFAMVIES cannot verify or enforce their audio language.
 
 ### Integrated or configurable sources
 
-- **Wikimedia Commons** — keyless discovery and direct MP4/WebM playback for files whose Commons metadata declares CC BY 3.0/4.0, CC BY-SA 3.0/4.0 or CC0 and supplies creator attribution. ALFAMVIES excludes items with YouTube or Internet Archive credit/source evidence. A Commons metadata declaration is not an independent legal opinion; review individual licences before commercial use.
-- **Vimeo OTT** — optional adapter for an operator-owned or explicitly authorised public catalogue. It requires the server-side `VIMEO_OTT_API_KEY`; it does not search arbitrary Vimeo accounts.
+- **Wikimedia Commons** — metadata-only in the Italian-only build. Although some files are directly downloadable under open licences, Commons does not reliably declare the spoken-audio language for each file, so the source is not registered for playback.
+- **Vimeo OTT** — review-required and disabled as an in-player source. Its iframe embed does not let ALFAMVIES inspect or enforce the Italian audio track. The old adapter code is retained but is not registered for playback.
 - **TMDB and Cinemeta** — metadata and discovery only. They do not provide video files or grant playback rights.
 - **MyDubList** — read-only anime dub-availability metadata from a CC BY 4.0 dataset. ALFAMVIES maps AniList IDs to MyAnimeList IDs and checks the English, Spanish, German, French, Italian and Russian listings. It does not provide audio files or playback links.
 
@@ -38,11 +38,13 @@ ALFAMVIES can connect an operator-reviewed Stremio add-on manifest for movies an
 - `territories` and `rightsReference` for the operator's title/territory entitlement review;
 - `operatorApproved: true`, with `ALFAMVIES_STREMIO_ADDONS_REVIEWED=true` set only after reviewing the source and applicable rights.
 
-The adapter supports both searchable Stremio movie/series catalogues and direct stream lookup by IMDb (`tt...`) or TMDB ID, so a reviewed add-on does not need to publish its own title catalogue. It checks the add-on manifest's supported media types and ID prefixes, then resolves the exact movie or requested season/episode. Only HTTPS MP4, WebM and HLS URLs on the configured host allowlist are accepted. Redirects, magnet/torrent hashes, external-page links, arbitrary embeds, DASH and unrecognized media URLs are ignored. Requests are time-limited, response-size-limited and cached briefly to avoid unnecessary upstream load.
+The adapter supports searchable Stremio movie/series catalogues and direct stream lookup by IMDb (`tt...`) or TMDB ID. It checks the add-on manifest's supported media types and ID prefixes, then resolves the exact movie or requested season/episode. Only HTTPS MP4, WebM, HLS and DASH URLs on the configured host allowlist are accepted. It filters out streams without an Italian language declaration, and ignores Italian-subtitle-only hints, redirects, magnet/torrent hashes, external-page links and arbitrary embeds. Requests are time-limited, response-size-limited and cached briefly to avoid unnecessary upstream load.
 
-MANGO sends the saved audio-language preference to the resolver and defaults to Italian (`it`). When a Stremio add-on labels multiple stream choices with language metadata (for example `ITA`, `Italian` or `Italiano`), ALFAMVIES prefers the requested language before resolving the media. This is only a provider label preference: MANGO still inspects the actual native/HLS audio tracks and does not infer a dub from an add-on title or label. If no Italian-labelled source is returned, the first permitted direct/HLS result remains available and the actual audio-track menu shows what the media exposes.
+ALFAMVIES is now **Italian-audio-only**. The requested audio language is fixed to Italian (`it`); it is not a user-selectable multi-language preference. The Stremio adapter only returns browser-ready sources whose stream metadata identifies Italian (`it`, `ITA`, `Italian` or `Italiano`). It never falls back to an unlabelled or non-Italian stream. The watch API rejects embedded sources and any resolved source that does not declare Italian audio.
 
-Stremio stream metadata is not a human-dubbing attestation. When the loaded HLS/native media exposes an Italian audio track, MANGO can now select it as **detected audio** and remembers the preference across playback. The menu labels this separately as unverified audio; it does not call it a verified human dub. A **verified human dub** still requires the existing supplier-attested `humanDubs` record with a matching rendition name and language-specific rights reference. No add-on credentials, manifest URL, title catalogue or content feed is included in this repository.
+Before enabling the player controls, MANGO checks the actual media tracks where the browser exposes them. For HLS and DASH, an Italian rendition must be present and selected; for native media, an Italian audio track must be present and enabled. If a source exposes no separate audio-track list, playback is allowed only when the source declares a single Italian audio language for that media item. If the detected tracks contradict the declaration or Italian audio cannot be verified, playback is stopped. Subtitles are separate and never count as Italian audio.
+
+A source's `language`/title metadata is a provider declaration, not independent proof of the spoken recording. A supplier-attested **human dub** remains a distinct status and still requires the exact matching `humanDubs` rendition and language-specific rights reference. No add-on credentials, manifest URL, title catalogue or content feed is included in this repository.
 
 ### MANGO dub-availability discovery
 
@@ -54,9 +56,9 @@ The current mapping and language data are fetched from the public MyDubList GitH
 
 ### Authorised commercial partner-feed adapter
 
-The optional `partner-feed` adapter is ready for a supplier-provided JSON feed after ALFAMVIES has a distribution agreement and credentials. It supports MP4/WebM files and HLS playlists for movies, series, anime, cartoons, documentaries, live TV and authorised sports events. It does not scrape unofficial hosts or infer playable streams from metadata.
+The optional `partner-feed` adapter is ready for a supplier-provided JSON feed after ALFAMVIES has a distribution agreement and credentials. It supports MP4/WebM files, HLS playlists and DASH manifests (including a supplier-provided Widevine licence endpoint) for movies, series, anime, cartoons, documentaries, live TV and authorised sports events. It does not scrape unofficial hosts or infer playable streams from metadata.
 
-The feed must use schema version `1` and identify its supplier as `sofast`, `fast-channels-tv`, or `vubiquity`. Each item supplies an ID, category, media type, title, playback URL and MIME type, a supplier reference URL, and rights evidence (an entitlement reference, territories, `operatorApproved: true`, and optional start/end dates). The operator must set `operatorApproved` only after independently reviewing the underlying agreement and title/event entitlement. Items without current rights for `STREAMING_REGION` are filtered out. Feed, media, poster and reference URLs must use HTTPS and an exact host listed in `ALFAMVIES_PARTNER_ALLOWED_HOSTS`. The feed requires a server-side bearer token. HLS delivery also requires supplier CORS permission for manifests and media segments. Encrypted HLS/DRM licence-server flows, DASH and arbitrary iframe embeds are intentionally not enabled by this generic adapter.
+The feed must use schema version `1` and identify its supplier as `sofast`, `fast-channels-tv`, `vubiquity`, or `pluto-tv`. Each item supplies an ID, category, media type, title, playback URL and MIME type, an `audioLanguages` declaration containing Italian (`it`) or a supplier-attested Italian `humanDubs` rendition, a supplier reference URL, and rights evidence (an entitlement reference, territories, `operatorApproved: true`, and optional start/end dates). The operator must set `operatorApproved` only after independently reviewing the underlying agreement and title/event entitlement. Items without current rights for `STREAMING_REGION` are filtered out. Feed, media, poster and reference URLs must use HTTPS and an exact host listed in `ALFAMVIES_PARTNER_ALLOWED_HOSTS`. The feed requires a server-side bearer token. HLS delivery also requires supplier CORS permission for manifests and media segments. Only the supplier-declared and allowlisted DRM flow is supported; ALFAMVIES does not extract keys or bypass DRM, cookies, device checks or geo restrictions. Arbitrary iframe embeds are not accepted.
 
 For MANGO, a feed may additionally include a `humanDubs` array. Every entry must identify `language`, a viewer-facing `label`, the exact `renditionName` exposed by the media audio track, `recordingType: "human-recorded"`, and a per-dub `rightsReference`. The HLS master playlist must contain the corresponding alternate-audio rendition (or a compatible media file must expose that native audio track). ALFAMVIES only enables a language when both the supplier attestation and the exact track are present. An ordinary detected audio track is not automatically treated as a dub. AI-generated tracks are not accepted by this MANGO contract. Supplier attestations and rights references must be checked against the signed agreement and title/territory avails; the field is not independent proof by itself.
 
@@ -97,13 +99,13 @@ Vidy publishes iframe routes for movies, TV and anime using TMDB/AniList identif
 
 ## Viewer features
 
-- **MANGO human dubbing:** the DUB selector only enables supplier-attested, rights-cleared human-recorded dubs when the exact language and rendition are present in the HLS/native media. Detected but unverified audio tracks are not offered as real dubs. MANGO does not generate AI replacement voices.
+- **Italian-only playback:** the DUB menu contains Italian only. ALFAMVIES selects an Italian audio rendition and blocks playback when the source does not declare Italian audio or the browser exposes conflicting/non-Italian tracks. Subtitle tracks never qualify as audio.
 - **Subtitles:** the player exposes subtitle tracks declared by an HLS manifest and WebVTT (.vtt) tracks supplied in an authorised partner-feed entry. Subtitle URLs must use HTTPS and a host explicitly listed in ALFAMVIES_PARTNER_ALLOWED_HOSTS. SRT/TTML subtitle files must be converted to WebVTT before they are supplied through this feed.
 - **Continue Watching:** playback position is saved in browser local storage and shown in a dedicated homepage shelf. It resumes on the same browser profile; it is not account-based or cross-device synchronised.
 - **Italian free-film offers:** when a movie has no in-player source (or a legacy embed fails), ALFAMVIES can show JustWatch-listed `FREE`/`ADS` provider links and the Prime Video subscription offer. Links open the provider website; they are not video streams and do not establish Italian audio availability. This uses JustWatch’s undocumented public-site GraphQL interface and is best-effort; it covers movies only, not series episodes. The original feature reference is [cinema-gratis/cinema-gratis](https://github.com/cinema-gratis/cinema-gratis).
 - **Anime discovery:** AniList powers anime search and trending discovery, with a separate current-season shelf limited to anime AniList marks as currently releasing. AniList is metadata only and does not supply playable video.
-- **Anime dub discovery:** MANGO shows MyDubList availability reports for six target languages. These reports are never presented as playable audio or proof of human recording; the actual media track and supplier verification are still required.
-- **Source selection and status:** when more than one configured playback adapter resolves an exact title match, the player offers a source picker and lets the viewer switch between those configured sources. Third-party iframe checks can only report whether a host answered a network request; they cannot verify the selected title, playback, stream quality, audio/subtitle availability or distribution rights. Such legacy external embeds remain explicitly unverified and are not treated as authorised partner feeds.
+- **Italian anime audio discovery:** MyDubList may provide Italian-dub availability metadata for anime, but that report is not a playable source or proof of the audio in a specific stream. ALFAMVIES still requires an Italian-declared source and checks the actual media tracks where exposed.
+- **Source selection and status:** when more than one Italian-audio-qualified playback adapter resolves an exact title match, the player offers a source picker. Legacy external iframe embeds are no longer returned by the watch API because ALFAMVIES cannot inspect or enforce their audio tracks.
 
 ## Progressive web app
 
@@ -113,7 +115,7 @@ The install flow and PWA approach are informed by the installable-app features i
 
 ## Playback truthfulness
 
-A metadata result is not a playable stream. A TMDB regional watch-provider listing is not permission or a video URL for ALFAMVIES. Cards are marked in-player only when a registered adapter returns a resolvable media item. Unsupported categories return an explicit provider-status message rather than fake Play buttons.
+A metadata result is not a playable stream. A TMDB regional watch-provider listing is not permission or a video URL for ALFAMVIES. Cards are marked in-player only when an active adapter returns an Italian-declared media item; the browser then verifies/selects the Italian track before enabling player controls. Unsupported categories return an explicit provider-status message rather than fake Play buttons.
 
 A universal commercial service needs multiple content agreements. Rights, territories, delivery manifests, DRM requirements, provider credentials and technical terms are controlled by each rights holder/distributor. This code supplies the integration framework; it cannot manufacture catalogue rights or provider access.
 
@@ -125,7 +127,7 @@ ALFAMVIES does not use YouTube playback, Internet Archive, Jellyfin or Streamber
 
 - Node.js 20.9 or newer.
 - `TMDB_API_KEY` or `TMDB_READ_ACCESS_TOKEN` is optional for broader metadata discovery. Review TMDB's current API terms before commercial use.
-- `VIMEO_OTT_API_KEY` is optional and should only be supplied for an account/catalogue the operator owns or is authorised to use.
+- The legacy `VIMEO_OTT_API_KEY` is not used by the Italian-only player; Vimeo iframe playback remains disabled because audio tracks cannot be verified.
 - The four `ALFAMVIES_PARTNER_*` values are optional and should only be supplied by an authorised VOD/FAST supplier after a distribution agreement.
 - `STREAMING_REGION` defaults to `IT`.
 

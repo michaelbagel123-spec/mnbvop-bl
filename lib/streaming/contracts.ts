@@ -75,6 +75,8 @@ export type ResolvedPlayback = {
   captions?: CaptionTrack[];
   humanDubs?: HumanDubTrack[];
   mediaType?: "movie" | "tv" | "live";
+  /** Provider-declared audio languages for this exact media item. */
+  audioLanguages?: string[];
 };
 
 export interface StreamingProviderAdapter {
