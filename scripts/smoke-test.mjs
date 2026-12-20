@@ -263,7 +263,7 @@ try {
     "Title alias provider requests must be deferred until the primary search has no strong match");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:continue-watching")') &&
     pageSource.includes('localStorage.setItem("alfamvies:continue-watching"') &&
-    pageSource.includes("Continue Watching") && pageSource.includes("cl-watch-progress"),
+    pageSource.includes("Continua a guardare") && pageSource.includes("cl-watch-progress"),
     "Playback progress must persist locally and appear in the Continue Watching shelf");
   assert.ok(pageSource.includes("Events.SUBTITLE_TRACKS_UPDATED") &&
     pageSource.includes("Events.SUBTITLE_TRACK_SWITCH") &&
