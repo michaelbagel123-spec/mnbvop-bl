@@ -200,7 +200,7 @@ try {
     "MANGO must read licensed MyDubList availability metadata through its AniList-to-MAL mapping");
   assert.ok(pageSource.includes("dubAvailability.note") &&
     pageSource.includes("dubAvailability.attribution") &&
-    pageSource.includes("ITALIAN AUDIO ONLY"),
+    pageSource.includes("SOLO AUDIO ITALIANO"),
     "The DUB menu must keep MyDubList as metadata while exposing Italian as the only playable language");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
