@@ -24,7 +24,7 @@ type AuthorizedSourceOption = {
   id: string;
   providerId: string;
   name: string;
-  delivery: "file" | "hls" | "dash" | "embed";
+  delivery: "file" | "hls" | "dash";
 };
 
 function normalizeTitle(value: string): string {
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
   const playbackContext = {
     season: episodeNumber(request.nextUrl.searchParams.get("season")),
     episode: episodeNumber(request.nextUrl.searchParams.get("episode")),
-    preferredAudioLanguage: preferredAudioLanguage || "it"
+    preferredAudioLanguage
   };
 
   const playback = await resolveProviderPlayback(id, playbackContext);
@@ -147,7 +147,7 @@ export async function GET(request: NextRequest) {
   const tmdbMatch = /^tmdb:(movie|tv):(\d+)$/.exec(id) || /^tmdb:(\d+)$/.exec(id);
   const tmdbType = tmdbMatch ? (tmdbMatch[1] === "tv" ? "tv" : "movie") : null;
   const tmdbId = tmdbMatch ? (tmdbMatch[2] || tmdbMatch[1]) : null;
-  let streamlyTmdbId: string | null = tmdbId;
+  let tmdbMediaId: string | null = tmdbId;
   const cinemetaMatch = /^cinemeta:(movie|series):(tt\d{5,12})$/.exec(id) || /^cinemeta:(tt\d{5,12})$/.exec(id);
   const anilistMatch = /^anilist:(\d+)$/.exec(id);
   let sourceCategory: "movie" | "series" | "anime" = "movie";
@@ -300,8 +300,6 @@ export async function GET(request: NextRequest) {
   );
 
   const sourceNames: Record<string, string> = {
-    "wikimedia-commons": "Wikimedia Commons",
-    "vimeo-ott": "Vimeo OTT",
     "partner-feed": "Authorised content partner",
     "stremio-addons": "Configured Stremio add-on"
   };
