@@ -71,6 +71,7 @@ type OpenFilm = {
   attribution?: string;
   captions?: CaptionTrack[];
   humanDubs?: HumanDubOption[];
+  audioLanguages?: string[];
 };
 
 type VimeoFilm = {
@@ -143,26 +144,17 @@ function matchesPreferredLanguage(values: Array<string | undefined>, preferred: 
 }
 
 function getPreferredAudioLanguage(): string {
-  try {
-    return languagePrimary(window.localStorage.getItem("alfamvies:preferred-audio-language") || "it");
-  } catch {
-    return "it";
-  }
+  return "it";
 }
 
 function audioLanguageQuery(): string {
-  return "&audioLanguage=" + encodeURIComponent(getPreferredAudioLanguage());
+  return "&audioLanguage=it";
 }
 
 type DubLanguageOption = { code: string; label: string; flag: string; aliases: string[] };
 
 const DUB_LANGUAGE_OPTIONS: DubLanguageOption[] = [
-  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] },
-  { code: "en", label: "English", flag: "🇬🇧", aliases: ["eng", "english"] },
-  { code: "de", label: "German", flag: "🇩🇪", aliases: ["deu", "ger", "german", "deutsch"] },
-  { code: "fr", label: "French", flag: "🇫🇷", aliases: ["fra", "fre", "french", "français", "francais"] },
-  { code: "es", label: "Spanish", flag: "🇪🇸", aliases: ["spa", "spanish", "español", "espanol"] },
-  { code: "ru", label: "Russian", flag: "🇷🇺", aliases: ["rus", "russian", "русский"] }
+  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] }
 ];
 
 function matchesDubLanguage(track: AudioTrackOption, option: DubLanguageOption): boolean {
@@ -407,6 +399,7 @@ export default function Home() {
   const [playerMuted, setPlayerMuted] = useState(true);
   const [audioTracks, setAudioTracks] = useState<AudioTrackOption[]>([]);
   const [activeAudioTrack, setActiveAudioTrack] = useState(-1);
+  const [italianAudioReady, setItalianAudioReady] = useState(false);
   const [dubMenuOpen, setDubMenuOpen] = useState(false);
   const [dubAvailability, setDubAvailability] = useState<MyDubListAvailability | null>(null);
   const [dubAvailabilityLoading, setDubAvailabilityLoading] = useState(false);
@@ -881,7 +874,7 @@ export default function Home() {
 
   function selectAudioTrack(trackId: number) {
     const selected = audioTracks.find((track) => track.id === trackId);
-    if (!selected) return;
+    if (!selected || !matchesPreferredLanguage([selected.language, selected.name, selected.rawName], "it")) return;
 
     if (selected.source === "native") {
       const nativeTracks = (videoRef.current as VideoWithNativeAudioTracks | null)?.audioTracks;
@@ -903,10 +896,7 @@ export default function Home() {
     setActiveAudioTrack(trackId);
     setDubMenuOpen(false);
     try {
-      window.localStorage.setItem(
-        "alfamvies:preferred-audio-language",
-        selected.language || selected.name
-      );
+      window.localStorage.setItem("alfamvies:preferred-audio-language", "it");
     } catch {
       // Audio selection still works for this playback session when storage is unavailable.
     }
@@ -1375,7 +1365,7 @@ export default function Home() {
 
   function enableSound() {
     const player = videoRef.current;
-    if (!player) return;
+    if (!player || !italianAudioReady || playerError) return;
     player.muted = false;
     setPlayerMuted(false);
     void player.play().catch(() => setPlayerError(true));
@@ -1393,9 +1383,6 @@ export default function Home() {
   const humanDubs = watchResult && (watchResult.kind === "direct" || watchResult.kind === "hls" || watchResult.kind === "dash")
     ? watchResult.film.humanDubs || []
     : [];
-  const additionalHumanDubs = humanDubs.filter((dub) =>
-    !DUB_LANGUAGE_OPTIONS.some((language) => matchesPreferredLanguage([dub.language], language.code))
-  );
   return (
      <main className="streaming-app cl-home" data-search-categories={categoryLabels.map((item) => item.label).join(" ")}>
       <header className="cl-header">
@@ -1678,71 +1665,50 @@ export default function Home() {
                     <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
                   </button>
                   {dubMenuOpen && (
-                    <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Available audio languages">
-                      <div className="watch-menu-heading">DUB / AUDIO LANGUAGE</div>
+                    <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Italian audio only">
+                      <div className="watch-menu-heading">ITALIAN AUDIO ONLY</div>
                       <div className="watch-dub-language-list">
                         {DUB_LANGUAGE_OPTIONS.map((language) => {
                           const declaredDub = humanDubs.find((candidate) =>
-                            matchesPreferredLanguage([candidate.language], language.code)
+                            matchesPreferredLanguage([candidate.language], "it")
                           );
-                          const detectedTrack = audioTracks.find((candidate) => matchesDubLanguage(candidate, language));
+                          const track = audioTracks.find((candidate) =>
+                            matchesDubLanguage(candidate, language)
+                          );
                           const verifiedTrack = declaredDub
                             ? audioTracks.find((candidate) => matchesHumanDubRendition(candidate, declaredDub))
                             : undefined;
-                          const track = verifiedTrack || detectedTrack;
-                          const verifiedHumanDub = Boolean(verifiedTrack);
-                          const selected = Boolean(track && track.id === activeAudioTrack);
-                          const embeddedProvider = watchResult?.kind === "streamly" || watchResult?.kind === "vimeo";
-                          const listedDub = dubAvailability?.languages.find((candidate) => candidate.code === language.code);
-                          const listedStatus = listedDub?.confidence === "very-high"
-                            ? "MyDubList: very-high confidence report"
-                            : listedDub?.confidence === "high"
-                              ? "MyDubList: high confidence report"
-                              : listedDub?.confidence === "normal"
-                                ? "MyDubList: multiple-source report"
-                                : listedDub?.confidence === "low"
-                                  ? "MyDubList: single-source report"
-                                  : listedDub?.confidence === "partial"
-                                    ? "MyDubList: partial listing"
-                                    : null;
-                          const status = track
-                            ? verifiedHumanDub
-                              ? "Supplier-attested human dub"
-                              : declaredDub
-                                ? "Detected audio track · supplier mapping not matched"
-                                : "Detected audio track · dub provenance not verified"
-                            : declaredDub
-                              ? "Declared, media track missing"
-                              : listedStatus
-                                  ? listedStatus + " — audio not connected"
-                                  : dubAvailabilityLoading
-                                    ? "Checking dub listings…"
-                                    : watchLoading
-                                      ? "Checking…"
-                                      : embeddedProvider
-                                        ? "Cannot verify"
-                                        : "No verified human dub";
+                          const selectedTrack = verifiedTrack || track;
+                          const selected = Boolean(selectedTrack && selectedTrack.id === activeAudioTrack);
+                          const status = selectedTrack
+                            ? verifiedTrack
+                              ? "Italian human dub · supplier-attested"
+                              : "Italian audio track detected"
+                            : watchLoading
+                              ? "Checking for Italian audio…"
+                              : "Italian audio not verified · playback blocked";
 
                           return (
                             <button
                               className={selected ? "watch-server-option watch-dub-option is-active" : "watch-server-option watch-dub-option"}
                               type="button"
                               key={language.code}
-                              onClick={() => track && selectAudioTrack(track.id)}
+                              onClick={() => selectedTrack && selectAudioTrack(selectedTrack.id)}
                               role="menuitemradio"
                               aria-checked={selected}
-                              disabled={!track}
+                              disabled={!selectedTrack}
                             >
                               <span className="watch-server-option-name">
                                 <span className="watch-dub-flag" aria-hidden="true">{language.flag}</span>
-                                {declaredDub?.label || language.label}
+                                {declaredDub?.label || "Italian"}
                                 {selected && <i>SELECTED</i>}
                               </span>
-                              <small className={track ? "watch-dub-status is-available" : "watch-dub-status"}>{status}</small>
+                              <small className={selectedTrack ? "watch-dub-status is-available" : "watch-dub-status"}>{status}</small>
                             </button>
                           );
                         })}
                       </div>
+                      <p className="watch-dub-note">ALFAMVIES only starts playback after Italian audio is declared by the source and confirmed in the media, or the source declares a single Italian audio stream. Subtitles do not count as audio.</p>
                       {dubAvailability && (
                         <p className="watch-dub-note">
                           {dubAvailability.note}{" "}
@@ -1750,54 +1716,6 @@ export default function Home() {
                             {dubAvailability.attribution}
                           </a>
                         </p>
-                      )}
-                      {dubAvailabilityLoading && (
-                        <p className="watch-dub-note">Checking MyDubList's anime dub-availability database…</p>
-                      )}
-                      {additionalHumanDubs.length > 0 && (
-                        <>
-                          <div className="watch-menu-heading">MORE HUMAN DUB LANGUAGES</div>
-                          {additionalHumanDubs.map((dub) => {
-                            const track = audioTracks.find((candidate) => matchesHumanDubRendition(candidate, dub));
-                            const selected = Boolean(track && track.id === activeAudioTrack);
-                            return (
-                              <button
-                                className={selected ? "watch-server-option watch-dub-option is-active" : "watch-server-option watch-dub-option"}
-                                type="button"
-                                key={dub.language + ":" + dub.renditionName}
-                                onClick={() => track && selectAudioTrack(track.id)}
-                                role="menuitemradio"
-                                aria-checked={selected}
-                                disabled={!track}
-                              >
-                                <span className="watch-server-option-name">
-                                  {dub.label}
-                                  {selected && <i>SELECTED</i>}
-                                </span>
-                                <small className={track ? "watch-dub-status is-available" : "watch-dub-status"}>
-                                  {track ? "Supplier-attested human dub" : "Declared, media track missing"}
-                                </small>
-                              </button>
-                            );
-                          })}
-                        </>
-                      )}
-                      {audioTracks.length === 0 ? (
-                        <p className="watch-dub-note">
-                          {watchLoading
-                            ? "Checking this source for audio languages…"
-                            : watchResult?.kind === "streamly" || watchResult?.kind === "vimeo"
-                              ? "This embedded provider does not expose its audio-track list to ALFAMVIES. Its own player may provide language controls."
-                              : humanDubs.length > 0
-                                ? "The supplier declares human-recorded dubs, but the browser did not detect their matching audio tracks in this media."
-                                : watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash"
-                                  ? "No selectable audio tracks have been detected yet. This does not prove that other dubs exist; ALFAMVIES can only switch tracks exposed by the source."
-                                  : "No playable source is connected for this title yet."}
-                        </p>
-                      ) : humanDubs.length === 0 ? (
-                        <p className="watch-dub-note">Audio tracks were detected, but this source has not supplied verified human-recorded dub records for them. MANGO will not present unverified audio as a genuine human dub.</p>
-                      ) : (
-                        <p className="watch-dub-note">Only supplier-attested, human-recorded dubs matched to an actual media rendition are selectable in MANGO.</p>
                       )}
                     </div>
                   )}
