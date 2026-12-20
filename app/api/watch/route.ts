@@ -399,11 +399,11 @@ export async function GET(request: NextRequest) {
 
   const regionProviders = availability?.results?.[region];
   const groups = [
-    { label: "Free", items: regionProviders?.free || [] },
-    { label: "With ads", items: regionProviders?.ads || [] },
-    { label: "Subscription", items: regionProviders?.flatrate || [] },
-    { label: "Rent", items: regionProviders?.rent || [] },
-    { label: "Buy", items: regionProviders?.buy || [] }
+    { label: "Gratis", items: regionProviders?.free || [] },
+    { label: "Con pubblicità", items: regionProviders?.ads || [] },
+    { label: "Abbonamento", items: regionProviders?.flatrate || [] },
+    { label: "Noleggio", items: regionProviders?.rent || [] },
+    { label: "Acquisto", items: regionProviders?.buy || [] }
   ];
   const providers = groups.flatMap((group) => group.items.map((provider) => ({
     id: provider.provider_id,
