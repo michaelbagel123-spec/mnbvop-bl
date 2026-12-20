@@ -588,6 +588,7 @@ export default function Home() {
     setPlayerError(false);
     setAudioTracks([]);
     setActiveAudioTrack(-1);
+    setItalianAudioReady(false);
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
   }, [savePlaybackProgress]);
@@ -985,59 +986,99 @@ export default function Home() {
       }
     };
 
+    const hasDeclaredItalianAudio =
+      (result.film.audioLanguages || []).some((language) => matchesPreferredLanguage([language], "it")) ||
+      (result.film.humanDubs || []).some((dub) => matchesPreferredLanguage([dub.language], "it"));
+
+    const failItalianAudioPlayback = () => {
+      if (!active) return;
+      player.pause();
+      setItalianAudioReady(false);
+      setPlayerError(true);
+    };
+
+    const startItalianAudioPlayback = () => {
+      if (!active) return;
+      setItalianAudioReady(true);
+      void player.play().catch(() => {
+        if (active) setPlayerError(true);
+      });
+    };
+
     const observeNativeAudioTracks = (): (() => void) => {
       const nativeTracks = (player as VideoWithNativeAudioTracks).audioTracks;
-      if (!nativeTracks) return () => {};
+      let metadataLoaded = false;
 
       const syncNativeAudioTracks = () => {
         if (!active) return;
         const options: AudioTrackOption[] = [];
-        for (let index = 0; index < nativeTracks.length; index += 1) {
-          const track = nativeTracks[index];
-          options.push({
-            id: index,
-            name: audioTrackLabel(track.label, track.language, index),
-            rawName: track.label || track.language || "",
-            language: track.language || undefined,
-            source: "native"
-          });
+        if (nativeTracks) {
+          for (let index = 0; index < nativeTracks.length; index += 1) {
+            const track = nativeTracks[index];
+            options.push({
+              id: index,
+              name: audioTrackLabel(track.label, track.language, index),
+              rawName: track.label || track.language || "",
+              language: track.language || undefined,
+              source: "native"
+            });
+          }
         }
-        setAudioTracks(options);
 
-        const preferredLanguage = readPreference("alfamvies:preferred-audio-language") || "it";
-        if (preferredLanguage) {
-          const preferredTrack = options.find((track) =>
-            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
-          );
-          if (preferredTrack) {
+        const italianOptions = options.filter((track) =>
+          matchesPreferredLanguage([track.language, track.name, track.rawName], "it")
+        );
+        setAudioTracks(italianOptions);
+
+        if (nativeTracks && nativeTracks.length > 0) {
+          let selectedTrack = italianOptions[0];
+          if (!selectedTrack && nativeTracks.length === 1 && hasDeclaredItalianAudio) {
+            selectedTrack = {
+              id: 0, name: "Italian", rawName: "Italian", language: "it", source: "native"
+            };
+            setAudioTracks([selectedTrack]);
+          }
+          if (!selectedTrack) {
             for (let index = 0; index < nativeTracks.length; index += 1) {
-              nativeTracks[index].enabled = index === preferredTrack.id;
+              nativeTracks[index].enabled = false;
             }
+            setActiveAudioTrack(-1);
+            if (metadataLoaded) failItalianAudioPlayback();
+            return;
           }
+          for (let index = 0; index < nativeTracks.length; index += 1) {
+            nativeTracks[index].enabled = index === selectedTrack.id;
+          }
+          setActiveAudioTrack(selectedTrack.id);
+          startItalianAudioPlayback();
+          return;
         }
 
-        let enabledTrack = -1;
-        for (let index = 0; index < nativeTracks.length; index += 1) {
-          if (nativeTracks[index].enabled) {
-            enabledTrack = index;
-            break;
-          }
+        setActiveAudioTrack(-1);
+        if (metadataLoaded) {
+          if (hasDeclaredItalianAudio) startItalianAudioPlayback();
+          else failItalianAudioPlayback();
         }
-        setActiveAudioTrack(enabledTrack);
       };
 
       const onTrackListChange: EventListener = () => syncNativeAudioTracks();
-      nativeTracks.addEventListener("addtrack", onTrackListChange);
-      nativeTracks.addEventListener("removetrack", onTrackListChange);
-      nativeTracks.addEventListener("change", onTrackListChange);
-      player.addEventListener("loadedmetadata", onTrackListChange);
-      syncNativeAudioTracks();
-
+      if (nativeTracks) {
+        nativeTracks.addEventListener("addtrack", onTrackListChange);
+        nativeTracks.addEventListener("removetrack", onTrackListChange);
+        nativeTracks.addEventListener("change", onTrackListChange);
+      }
+      const onLoadedMetadata: EventListener = () => {
+        metadataLoaded = true;
+        syncNativeAudioTracks();
+      };
+      player.addEventListener("loadedmetadata", onLoadedMetadata);
       return () => {
-        nativeTracks.removeEventListener("addtrack", onTrackListChange);
-        nativeTracks.removeEventListener("removetrack", onTrackListChange);
-        nativeTracks.removeEventListener("change", onTrackListChange);
-        player.removeEventListener("loadedmetadata", onTrackListChange);
+        if (nativeTracks) {
+          nativeTracks.removeEventListener("addtrack", onTrackListChange);
+          nativeTracks.removeEventListener("removetrack", onTrackListChange);
+          nativeTracks.removeEventListener("change", onTrackListChange);
+        }
+        player.removeEventListener("loadedmetadata", onLoadedMetadata);
       };
     };
 
@@ -1091,9 +1132,6 @@ export default function Home() {
       detachNativeAudioTrackListeners = observeNativeAudioTracks();
       detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
       player.load();
-      void player.play().catch(() => {
-        if (active) setPlayerError(true);
-      });
       return () => {
         active = false;
         detachNativeAudioTrackListeners();
@@ -1134,8 +1172,7 @@ export default function Home() {
           await shakaPlayer.load(result.manifestUrl);
           if (!active) return;
 
-          const syncDashAudioTracks = () => {
-            if (!active) return;
+          const syncDashAudioTracks = (): boolean => {
             const tracks = shakaPlayer.getAudioTracks().filter(
               (track): track is typeof track & { id: number } => typeof track.id === "number"
             );
@@ -1146,30 +1183,37 @@ export default function Home() {
               language: track.language || undefined,
               source: "dash"
             }));
-            setAudioTracks(options);
-
-            const preferred = readPreference("alfamvies:preferred-audio-language") || "it";
-            const preferredTrack = options.find((track) =>
-              matchesPreferredLanguage([track.language, track.name], preferred)
+            const italianOptions = options.filter((track) =>
+              matchesPreferredLanguage([track.language, track.name, track.rawName], "it")
             );
-            if (preferredTrack?.language) {
-              const activeTrack = shakaPlayer.getAudioTracks().find((track) => track.active);
-              if (!activeTrack || languagePrimary(activeTrack.language) !== languagePrimary(preferredTrack.language)) {
-                const matchingTrack = shakaPlayer.getAudioTracks().find((track) => track.id === preferredTrack.id);
-                if (matchingTrack) shakaPlayer.selectAudioTrack(matchingTrack);
-              }
+            setAudioTracks(italianOptions);
+
+            if (tracks.length > 0 && italianOptions.length === 0) {
+              failItalianAudioPlayback();
+              return false;
             }
-            const currentTrack = shakaPlayer.getAudioTracks().find((track) => track.active);
-            setActiveAudioTrack(currentTrack?.id ?? -1);
+            const preferredTrack = italianOptions[0];
+            if (preferredTrack) {
+              const matchingTrack = shakaPlayer.getAudioTracks().find((track) => track.id === preferredTrack.id);
+              if (matchingTrack) shakaPlayer.selectAudioTrack(matchingTrack);
+              setActiveAudioTrack(preferredTrack.id);
+              setItalianAudioReady(true);
+              return true;
+            }
+            if (tracks.length === 0 && hasDeclaredItalianAudio) {
+              setActiveAudioTrack(-1);
+              setItalianAudioReady(true);
+              return true;
+            }
+            failItalianAudioPlayback();
+            return false;
           };
 
-          shakaPlayer.addEventListener("trackschanged", syncDashAudioTracks);
-          shakaPlayer.addEventListener("variantchanged", syncDashAudioTracks);
-          syncDashAudioTracks();
+          shakaPlayer.addEventListener("trackschanged", () => { syncDashAudioTracks(); });
+          shakaPlayer.addEventListener("variantchanged", () => { syncDashAudioTracks(); });
+          if (!syncDashAudioTracks()) return;
           detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
-          void player.play().catch(() => {
-            if (active) setPlayerError(true);
-          });
+          startItalianAudioPlayback();
         } catch {
           failDashPlayback();
         }
@@ -1198,9 +1242,6 @@ export default function Home() {
           detachNativeSubtitleTrackListeners = observeNativeSubtitleTracks();
           player.src = result.playlistUrl;
           player.load();
-          void player.play().catch(() => {
-            if (active) setPlayerError(true);
-          });
         } else {
           failHlsPlayback();
         }
@@ -1215,8 +1256,8 @@ export default function Home() {
       });
       hlsRef.current = hls;
 
-      const syncAudioTracks = () => {
-        if (!active || !hls) return;
+      const syncAudioTracks = (enforceItalian = false): boolean => {
+        if (!active || !hls) return false;
         const availableTracks = hls.audioTracks;
         const options = availableTracks.map((track, index) => ({
           id: track.id,
@@ -1225,18 +1266,30 @@ export default function Home() {
           language: track.lang || undefined,
           source: "hls" as const
         }));
-        setAudioTracks(options);
+        const italianOptions = options.filter((track) =>
+          matchesPreferredLanguage([track.language, track.name, track.rawName], "it")
+        );
+        setAudioTracks(italianOptions);
 
-        const preferredLanguage = readPreference("alfamvies:preferred-audio-language") || "it";
-        if (preferredLanguage) {
-          const preferredTrack = options.find((track) =>
-            matchesPreferredLanguage([track.language, track.name], preferredLanguage)
-          );
-          if (preferredTrack && hls.audioTrack !== preferredTrack.id) {
-            hls.audioTrack = preferredTrack.id;
+        if (availableTracks.length > 0) {
+          const preferredTrack = italianOptions[0];
+          if (!preferredTrack) {
+            if (enforceItalian) failItalianAudioPlayback();
+            return false;
           }
+          if (hls.audioTrack !== preferredTrack.id) hls.audioTrack = preferredTrack.id;
+          setActiveAudioTrack(preferredTrack.id);
+          setItalianAudioReady(true);
+          return true;
         }
-        setActiveAudioTrack(hls.audioTrack);
+
+        if (hasDeclaredItalianAudio) {
+          setActiveAudioTrack(-1);
+          setItalianAudioReady(true);
+          return true;
+        }
+        if (enforceItalian) failItalianAudioPlayback();
+        return false;
       };
 
       const syncSubtitleTracks = () => {
@@ -1263,9 +1316,15 @@ export default function Home() {
       };
 
       hls.on(HlsModule.Events.MEDIA_ATTACHED, () => hls?.loadSource(result.playlistUrl));
-      hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
+      hls.on(HlsModule.Events.AUDIO_TRACKS_UPDATED, () => { syncAudioTracks(false); });
       hls.on(HlsModule.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
-        if (active) setActiveAudioTrack(data.id);
+        if (!active) return;
+        const selectedTrack = hls?.audioTracks.find((track) => track.id === data.id);
+        if (!selectedTrack || !matchesPreferredLanguage([selectedTrack.lang, selectedTrack.name], "it")) {
+          failItalianAudioPlayback();
+          return;
+        }
+        setActiveAudioTrack(data.id);
       });
       hls.on(HlsModule.Events.SUBTITLE_TRACKS_UPDATED, syncSubtitleTracks);
       hls.on(HlsModule.Events.SUBTITLE_TRACK_SWITCH, (_event, data) => {
@@ -1278,11 +1337,9 @@ export default function Home() {
         setActiveSubtitleTrack("off");
       });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
-        if (active) {
-          syncAudioTracks();
-          syncSubtitleTracks();
-          void player.play().catch(() => setPlayerError(true));
-        }
+        if (!active || !syncAudioTracks(true)) return;
+        syncSubtitleTracks();
+        startItalianAudioPlayback();
       });
       hls.on(HlsModule.Events.ERROR, (_event, data) => {
         if (data.fatal) {
@@ -1761,7 +1818,6 @@ export default function Home() {
                   controls
                   playsInline
                   preload="auto"
-                  autoPlay
                   muted={playerMuted}
                   onLoadedMetadata={resumePlayback}
                   onTimeUpdate={() => savePlaybackProgress(false)}
@@ -1836,7 +1892,7 @@ export default function Home() {
                 <div className="watch-unavailable"><h2>No playback source found</h2><p>No server could be prepared for this title.</p></div>
               )}
 
-              {playerError && <div className="watch-playback-error" role="alert">This stream could not start. Try another source from the server menu.</div>}
+              {playerError && <div className="watch-playback-error" role="alert">Playback failed or this source did not provide a verifiable Italian audio track. ALFAMVIES will not play it in another language.</div>}
               {streamlyIframeError && <div className="watch-playback-error" role="alert">This source did not load. Choose another server.</div>}
               {!watchLoading && streamlyIframeError && watchResult?.kind === "streamly" && (watchResult.justWatchOffers?.length ?? 0) > 0 && (
                 <JustWatchOffersPanel offers={watchResult.justWatchOffers || []} floating />
