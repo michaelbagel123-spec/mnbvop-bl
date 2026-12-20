@@ -11,48 +11,48 @@ import { stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 const allCategories: Array<{ id: EntertainmentCategory; title: string; summary: string }> = [
   {
     id: "movie",
-    title: "Movies",
-    summary: "Broad metadata discovery. In-player playback is restricted to title-level sources that declare Italian audio and pass the player track checks."
+    title: "Film",
+    summary: "Disponibili metadati per la scoperta dei film. La riproduzione nel player è limitata alle fonti che dichiarano l’audio italiano e superano i controlli sulle tracce."
   },
   {
     id: "series",
-    title: "TV series",
-    summary: "Series metadata is available. Episode playback requires an authorised episodic feed with Italian audio declarations and matching media tracks."
+    title: "Serie TV",
+    summary: "Sono disponibili i metadati delle serie TV. La riproduzione degli episodi richiede un feed autorizzato che dichiari l’audio italiano e offra tracce corrispondenti."
   },
   {
     id: "anime",
     title: "Anime",
-    summary: "Anime discovery is available. Playback is limited to an authorised source that declares Italian audio; metadata-only dub listings are not playable streams."
+    summary: "La scoperta degli anime è disponibile. La riproduzione è limitata alle fonti autorizzate che dichiarano l’audio italiano; i soli elenchi di doppiaggi nei metadati non sono stream riproducibili."
   },
   {
     id: "cartoon",
-    title: "Cartoons",
-    summary: "Cartoon discovery is available. Playback requires an authorised title feed with Italian audio declarations and a browser-readable audio rendition."
+    title: "Cartoni",
+    summary: "La scoperta dei cartoni è disponibile. La riproduzione richiede un feed autorizzato che dichiari l’audio italiano e fornisca una traccia audio leggibile dal browser."
   },
   {
     id: "documentary",
-    title: "Documentaries",
-    summary: "Metadata discovery and some openly licensed documentary videos are available. Larger factual-entertainment catalogues need a distributor."
+    title: "Documentari",
+    summary: "Sono disponibili metadati e alcuni documentari con licenza aperta. Per cataloghi più ampi di contenuti documentaristici serve un distributore."
   },
   {
     id: "live-tv",
-    title: "Live TV",
-    summary: "The platform has a live-channel provider slot, but no authorised channel feed is connected yet."
+    title: "TV in diretta",
+    summary: "La piattaforma supporta provider di canali in diretta, ma non è ancora collegato alcun feed autorizzato."
   },
   {
     id: "sports",
-    title: "Sports",
-    summary: "Live and replay sports require competition, territory and event-specific rights. No sports feed is connected."
+    title: "Sport",
+    summary: "Gli eventi sportivi in diretta e on demand richiedono diritti specifici per competizione, territorio ed evento. Non è collegato alcun feed sportivo."
   },
   {
     id: "music",
-    title: "Music & concerts",
-    summary: "Music-video and concert playback needs label, publisher, performer or distributor permissions. No external music rights feed is connected."
+    title: "Musica e concerti",
+    summary: "La riproduzione di videoclip e concerti richiede autorizzazioni di etichette, editori, artisti o distributori. Non è collegato alcun feed con diritti musicali."
   },
   {
     id: "games",
-    title: "Games",
-    summary: "Game discovery and cloud-play delivery are a separate provider integration. No game-streaming provider is connected."
+    title: "Giochi",
+    summary: "La scoperta dei giochi e il cloud gaming richiedono un’integrazione separata. Non è collegato alcun provider di streaming per i giochi."
   }
 ];
 
