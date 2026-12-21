@@ -8,6 +8,7 @@
     "start": "bash scripts/launch-local.sh start",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke-test.mjs",
+    "test:streamarrfs-gateway": "node --test services/streamarrfs-gateway/server.test.mjs",
     "dev:next": "next dev",
     "start:next": "next start"
   },

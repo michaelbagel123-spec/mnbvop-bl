@@ -159,6 +159,21 @@ export function getProviderDirectory(): ProviderDescriptor[] {
       "https://pluto.tv/"
     ),
     provider(
+      "streamarrfs-gateway",
+      "Streamarrfs HTTP gateway",
+      partnerReady && partnerId === "streamarrfs-gateway" ? "connected-unverified" : "partner-required",
+      partnerReady && partnerId === "streamarrfs-gateway",
+      ["movie", "series", "anime", "cartoon", "documentary"],
+      ["catalogue", "playback", "on-demand"],
+      partnerReady && partnerId === "streamarrfs-gateway"
+        ? "The Streamarrfs gateway feed is configured. It exposes only reviewed files from a mounted filesystem; rights, Italian audio and browser playback still require verification."
+        : "A read-only HTTP Range bridge can expose reviewed MP4/WebM files already mounted by Streamarrfs. It does not discover titles, grant rights or configure torrent indexers.",
+      partnerReady && partnerId === "streamarrfs-gateway"
+        ? "Test an Italian film and exact episode, HTTP Range seeking, exposed audio tracks and title-level entitlement before launch."
+        : "Deploy services/streamarrfs-gateway beside a Streamarrfs host, supply a reviewed catalogue, and configure the ALFAMVIES partner-feed variables.",
+      "https://github.com/puttyman/streamarrfs"
+    ),
+    provider(
       "sofast",
       "SoFast",
       partnerReady && partnerId === "sofast" ? "connected-unverified" : "partner-required",

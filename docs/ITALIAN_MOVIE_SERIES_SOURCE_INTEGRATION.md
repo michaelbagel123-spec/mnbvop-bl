@@ -24,6 +24,7 @@ The Stremio adapter deliberately rejects streams marked `notWebReady` and stream
 | [Pezzottio / Pezz](https://github.com/manuel09/pezz) | Stremio movie/series resolver with HLS proxy logic | Browser-ready direct streams can fit the Stremio adapter. Proxy-dependent streams and provider-header flows remain unsupported here. |
 | [Stremify](https://github.com/stremify/stremify) | Archived Stremio add-on | Only direct, browser-ready streams can fit the current adapter. Archived status makes it a lower-priority source. |
 | [WebStreamrMBG](https://github.com/newman2x/WebStreamrMBG) | Stremio resolver | Direct web-ready HLS/MP4/clear DASH can fit. Results requiring MediaFlow, special headers or other proxy handling are rejected. |
+| [Streamarrfs](https://github.com/puttyman/streamarrfs) | WebTorrent-to-FUSE filesystem for Plex/Jellyfin | Not natively browser-playable; a new HTTP Range sidecar bridges only reviewed, authorised mounted MP4/WebM assets into the existing partner-feed adapter. It does not provide discovery, licensing or a torrent indexer. |
 | [OwnerPlugins Pluto TV M3U](https://github.com/OwnerPlugins/pluto-tv-m3u) | Regional Live TV and VOD M3U playlists | Confirms an Italian VOD listing exists, but an M3U playlist is not a stable title/episode API. The project states personal-use terms; its transient stream URLs are not imported as a public ALFAMVIES playback feed. |
 | [BuddyChewChew Pluto playlists](https://github.com/BuddyChewChew/pluto) | Regional Pluto live-channel M3U playlists | Live TV only. It is not a movie/episode resolver. |
 | [Pluto VOD Kodi add-on](https://github.com/wetdreams69/plugin.video.pluto_vod) | Kodi search, categories, series/season/episode selection, DASH and Widevine | Its Kodi UI/runtime is not imported. Its DASH + Widevine flow informed the generic Shaka playback support. ALFAMVIES needs an authorised feed and licence endpoint of its own. |
@@ -32,6 +33,12 @@ The Stremio adapter deliberately rejects streams marked `notWebReady` and stream
 | [Angelitto Kodi repository](https://github.com/angelitto2005/repository.angelitto) | Kodi movie/series scraper add-ons | Kodi plugin modules are not Stremio manifests or browser URLs. They are not imported into the web app. |
 | [Stream4Me Kodi add-on](https://github.com/Stream4me/addon) | Kodi channel/server modules | Kodi runtime and scraper code require a separate, source-by-source adapter; not a direct ALFAMVIES integration. |
 | [Italian HTTPS Stremio add-on](https://github.com/jappoman/stremio-italian-https) | Anime-focused Stremio add-on | Excluded from this movie/series source set because its resolvers are animation-only. |
+
+## Streamarrfs HTTP Range gateway
+
+`services/streamarrfs-gateway` is a separate Node sidecar that reads an existing Streamarrfs FUSE mount read-only and emits the existing partner-feed schema. `/feed.json` is bearer-authenticated; media URLs use short-lived HMAC signatures; `/media/:id` supports byte ranges and exact ALFAMVIES CORS. Only reviewed catalogue entries with current territory rights and an Italian-audio declaration are exposed. The gateway accepts MP4/WebM files inside the mount and rejects unsafe paths and symlinks.
+
+This is a transport bridge, not a provider: the supplier must provide the files and title/episode rights metadata. Torrent/P2P delivery is only appropriate where the title licence expressly permits it. See [`docs/STREAMARRFS_ALFAMVIES_BRIDGE.md`](STREAMARRFS_ALFAMVIES_BRIDGE.md).
 
 ## Stremio add-on configuration
 

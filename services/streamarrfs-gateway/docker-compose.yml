@@ -1,0 +1,28 @@
+services:
+  streamarrfs-gateway:
+    build: .
+    image: alfamvies/streamarrfs-gateway:local
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      NODE_ENV: production
+      PORT: "8787"
+      STREAMARRFS_GATEWAY_TOKEN: ${STREAMARRFS_GATEWAY_TOKEN:?set a 32+ character feed token}
+      STREAMARRFS_GATEWAY_SIGNING_SECRET: ${STREAMARRFS_GATEWAY_SIGNING_SECRET:?set a separate 32+ character signing secret}
+      STREAMARRFS_GATEWAY_PUBLIC_URL: ${STREAMARRFS_GATEWAY_PUBLIC_URL:?set the public HTTPS gateway origin}
+      ALFAMVIES_ORIGIN: ${ALFAMVIES_ORIGIN:-https://alfamvies.vercel.app}
+      STREAMARRFS_REGION: ${STREAMARRFS_REGION:-IT}
+      STREAMARRFS_GATEWAY_URL_TTL_SECONDS: ${STREAMARRFS_GATEWAY_URL_TTL_SECONDS:-21600}
+      STREAMARRFS_MOUNT_ROOT: /media
+      STREAMARRFS_CATALOG_PATH: /config/catalog.json
+    volumes:
+      - ${STREAMARRFS_HOST_MOUNT:?set the host path of the Streamarrfs FUSE mount}:/media:ro
+      - ./catalog.json:/config/catalog.json:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
