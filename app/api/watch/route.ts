@@ -6,6 +6,7 @@ import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/t
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 import { getJustWatchOffers } from "@/lib/justwatch-offers";
+import { buildStreamlyServers } from "@/lib/streamly-servers";
 import type { ResolvedPlayback } from "@/lib/streaming/contracts";
 
 export const dynamic = "force-dynamic";
@@ -411,6 +412,24 @@ export async function GET(request: NextRequest) {
     logo: provider.logo_path ? "https://image.tmdb.org/t/p/w92" + provider.logo_path : null,
     type: group.label
   })));
+
+  // Preserve the historical server selector as a fallback after configured,
+  // Italian-audio-qualified playback sources have been checked above.
+  // External iframe players cannot expose audio tracks to ALFAMVIES, so the UI
+  // labels them as unverified and asks viewers to check the spoken language.
+  if (tmdbMediaId && buildStreamlyServers(mediaType, tmdbMediaId).length > 0) {
+    return NextResponse.json({
+      kind: "streamly",
+      title,
+      mediaType,
+      region,
+      tmdbId: tmdbMediaId,
+      providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
+      providers,
+      justWatchOffers,
+      message: "Choose an external playback server. ALFAMVIES cannot verify its audio tracks or distribution rights; check that the host provides spoken Italian audio."
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   return NextResponse.json({
     kind: "providers",
