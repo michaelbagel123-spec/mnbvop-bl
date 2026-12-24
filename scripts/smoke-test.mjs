@@ -270,7 +270,7 @@ try {
   assert.ok(pageSource.includes("buildStreamlyServers") &&
     pageSource.includes("streamlyServerMenuOpen") &&
     pageSource.includes("iframeRef") &&
-    pageSource.includes("Host responded") &&
+    pageSource.includes("Page responded") &&
     pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
     !pageSource.includes('kind: "vimeo"'),
     "The player must expose the legacy server menu and clearly mark external audio as unverified");
