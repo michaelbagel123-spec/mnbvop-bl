@@ -11,8 +11,8 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "ALFAMVIES — Film, serie TV e anime",
-  description: "Scopri film, serie TV e anime su ALFAMVIES.",
+  title: "ALFAMVIES — Movies, TV Shows & Anime",
+  description: "Discover movies, TV shows and anime on ALFAMVIES.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/icon.svg",
@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="it">
+    <html lang="en">
       <body className={geist.variable}>{children}</body>
     </html>
   );
