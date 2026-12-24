@@ -39,11 +39,53 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "true"
           GITLEAKS_VERSION: "8.30.1"
 
-      - name: Explicitly scan all Git history and current files
+      - name: Scan complete Git history and current files
         shell: bash
         run: |
-          gitleaks git --redact --exit-code 2 --log-opts="--all" .
-          gitleaks dir --redact --exit-code 2 .
+          set +e
+          gitleaks git --redact --exit-code 0 --report-format sarif --report-path=gitleaks-history.sarif --log-opts="--all" .
+          history_status=$?
+          gitleaks dir --redact --exit-code 0 --report-format sarif --report-path=gitleaks-working-tree.sarif .
+          working_status=$?
+          set -e
+          if [ "$history_status" -ne 0 ] || [ "$working_status" -ne 0 ]; then
+            echo "Gitleaks could not complete one or more scans."
+            exit 1
+          fi
+
+      - name: Report redacted finding locations only
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const reports = ["gitleaks-history.sarif", "gitleaks-working-tree.sarif"];
+          let total = 0;
+          for (const file of reports) {
+            const sarif = JSON.parse(fs.readFileSync(file, "utf8"));
+            for (const run of sarif.runs || []) {
+              for (const finding of run.results || []) {
+                total += 1;
+                const location = finding.locations?.[0]?.physicalLocation;
+                const path = location?.artifactLocation?.uri || "unknown file";
+                const line = location?.region?.startLine || "?";
+                console.log("Potential secret:", finding.ruleId, path + ":" + line);
+              }
+            }
+          }
+          console.log("Redacted Gitleaks findings:", total);
+          if (total > 0) process.exitCode = 2;
+          NODE
+
+      - name: Upload redacted full-history reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gitleaks-full-history-reports
+          path: |
+            gitleaks-history.sarif
+            gitleaks-working-tree.sarif
+          if-no-files-found: warn
+          retention-days: 30
 
   passive-web-scan:
     name: OWASP ZAP passive baseline against production
