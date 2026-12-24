@@ -1,7 +1,7 @@
 export type JustWatchOffer = {
   provider: string;
   url: string;
-  availability: "Gratis" | "Con pubblicità" | "Abbonamento" | "Noleggio" | "Acquisto";
+  availability: "Free" | "With ads" | "Subscription" | "Rent" | "Buy";
 };
 
 type JustWatchContent = {
@@ -39,7 +39,7 @@ function searchQuery(mediaType: "movie" | "tv"): string {
   const objectType = mediaType === "tv" ? "SHOW" : "MOVIE";
   const fragment = mediaType === "tv" ? "Show" : "Movie";
   return [
-    "query SearchItalianTitleOffers($country: Country!, $language: Language!, $search: String!) {",
+    "query SearchTitleOffers($country: Country!, $language: Language!, $search: String!) {",
     `popularTitles(country: $country, first: 12, filter: { searchQuery: $search, objectTypes: [${objectType}] }) {`,
     `edges { node { ... on ${fragment} {`,
     "content(country: $country, language: $language) { title originalTitle originalReleaseYear }",
@@ -95,7 +95,7 @@ export async function getJustWatchOffers(
       },
       body: JSON.stringify({
         query: searchQuery(mediaType),
-        variables: { country: "IT", language: "it", search: cleanTitle }
+        variables: { country: "IT", language: "en", search: cleanTitle }
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -137,22 +137,22 @@ export async function getJustWatchOffers(
 
       const provider = packageName;
       const availability: JustWatchOffer["availability"] | null =
-        monetization === "FREE" ? "Gratis"
-          : monetization === "ADS" ? "Con pubblicità"
-          : monetization === "FLATRATE" ? "Abbonamento"
-          : monetization === "RENT" ? "Noleggio"
-          : monetization === "BUY" ? "Acquisto"
+        monetization === "FREE" ? "Free"
+          : monetization === "ADS" ? "With ads"
+          : monetization === "FLATRATE" ? "Subscription"
+          : monetization === "RENT" ? "Rent"
+          : monetization === "BUY" ? "Buy"
           : null;
       if (!availability || byProvider.has(provider)) continue;
       byProvider.set(provider, { provider, url, availability });
     }
 
     const order: Record<JustWatchOffer["availability"], number> = {
-      Gratis: 0,
-      "Con pubblicità": 1,
-      Abbonamento: 2,
-      Noleggio: 3,
-      Acquisto: 4
+      Free: 0,
+      "With ads": 1,
+      Subscription: 2,
+      Rent: 3,
+      Buy: 4
     };
     const offers = [...byProvider.values()]
       .sort((a, b) => order[a.availability] - order[b.availability] || a.provider.localeCompare(b.provider))
