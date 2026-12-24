@@ -217,10 +217,15 @@ try {
   ]) {
     assert.ok(streamlyServers.includes(serverName), "Streamly adapter must include " + serverName);
   }
-  assert.ok(streamlyServers.includes("vidfast.pro") && streamlyServers.includes("vidking.net") &&
-    streamlyServers.includes("vidsrc.to") && streamlyServers.includes("vidlink.pro") &&
-    streamlyServers.includes("primesrc.me"),
-    "Streamly adapter must use the source's external embed endpoints");
+  assert.ok(streamlyServers.includes("vidfast.vc") && !streamlyServers.includes("vidfast.pro") &&
+    streamlyServers.includes("vidking.net") && streamlyServers.includes("vidsrc.to") &&
+    streamlyServers.includes("vidlink.pro") && streamlyServers.includes("primesrc.me"),
+    "Streamly adapter must use the current canonical VidFast host and the configured external embed endpoints");
+  assert.ok(!streamlyServers.includes("server=alpha") && !streamlyServers.includes("hideServerControls=true"),
+    "VidFast must not pin playback to a single backend or hide its provider server picker");
+  assert.ok(pageSource.includes('aria-label="Open provider player in a new tab"') &&
+    pageSource.includes("href={activeStreamlyServer.url}"),
+    "The player must provide a direct-tab fallback when a provider blocks or fails inside an iframe");
   assert.ok(watchSource.includes("getJustWatchOffers") &&
     watchSource.includes("buildStreamlyServers") &&
     watchSource.includes('kind: "streamly"') &&
@@ -265,7 +270,7 @@ try {
   assert.ok(pageSource.includes("buildStreamlyServers") &&
     pageSource.includes("streamlyServerMenuOpen") &&
     pageSource.includes("iframeRef") &&
-    pageSource.includes("Host responded") &&
+    pageSource.includes("Page responded") &&
     pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
     !pageSource.includes('kind: "vimeo"'),
     "The player must expose the legacy server menu and clearly mark external audio as unverified");

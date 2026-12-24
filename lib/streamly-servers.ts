@@ -4,7 +4,6 @@ export type StreamlyServer = {
   id: number;
   name: string;
   url: string;
-  hideServerControls?: boolean;
 };
 
 function numericId(value: string | number): string | null {
@@ -41,8 +40,9 @@ export function buildStreamlyServers(
     {
       id: 1,
       name: "VidFast Pro",
-      hideServerControls: true,
-      url: `https://vidfast.pro/${kind}/${id}${episodePath}?server=alpha&hideServerControls=true&autoPlay=true&theme=9165FF`
+      // Use the provider's canonical host and leave its internal server picker enabled.
+      // Forcing one backend ("alpha") and hiding the picker can strand playback on a failed node.
+      url: `https://vidfast.vc/${kind}/${id}${episodePath}?autoPlay=true&theme=9165FF`
     },
     {
       id: 2,
