@@ -223,6 +223,8 @@ try {
     "Playback must not call or embed YouTube");
   assert.ok(!pageSource.toLowerCase().includes("youtube") && !pageSource.toLowerCase().includes("jellyfin"),
     "The player must not contain YouTube or Jellyfin UI");
+  assert.ok(!pageSource.includes("Navigazione rapida"),
+    "Homepage accessibility labels must be in English");
   assert.ok(!searchSource.toLowerCase().includes("jellyfin") && !watchSource.toLowerCase().includes("jellyfin"),
     "Search and playback must not include Jellyfin");
   assert.ok(!envExample.includes("YOUTUBE_API_KEY") && !envExample.includes("JELLYFIN_SERVER_URL"),
