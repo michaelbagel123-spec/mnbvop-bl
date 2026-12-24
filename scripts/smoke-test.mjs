@@ -68,7 +68,7 @@ try {
   assert.ok(ciSource.includes("npm audit --audit-level=high"),
     "CI must fail when npm reports high or critical dependency vulnerabilities");
   assert.ok(watchRouteSource.includes("isSupportedTitleId") &&
-    watchRouteSource.includes("value.length > 1600"),
+    watchRouteSource.includes("value.length > 4700"),
     "Playback IDs must be rejected before external provider resolution when malformed or oversized");
   assert.ok(partnerFeedSource.includes("readLimitedBody") &&
     partnerFeedSource.includes("reader.read()") &&
@@ -140,7 +140,7 @@ try {
     "/api/watch",
     "/api/watch?id=invalid",
     "/api/watch?id=tmdb%3Amovie%3A1234567890123",
-    "/api/watch?id=" + "a".repeat(1601)
+    "/api/watch?id=" + "a".repeat(4701)
   ]) {
     const invalidResponse = await request(invalidPath, 5000);
     assert.equal(invalidResponse.status, 400, "Invalid playback IDs must be rejected without provider lookups: " + invalidPath.slice(0, 100));
