@@ -291,9 +291,9 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
                   </div>
                   <div className="cl-collection-item-title">
                     <strong>{item.title}</strong>
-                    <span>{item.year || "Film"} · {item.mediaType === "tv" ? "Serie TV" : item.mediaType === "live" ? "In diretta" : "Film"}</span>
+                    <span>{item.year || "Movie"} · {item.mediaType === "tv" ? "TV Shows" : item.mediaType === "live" ? "Live" : "Movie"}</span>
                   </div>
-                  <button type="button" className="cl-collection-remove" onClick={() => removeItem(item.id)} aria-label={"Remove " + item.title + " dalla tua libreria"}>Remove</button>
+                  <button type="button" className="cl-collection-remove" onClick={() => removeItem(item.id)} aria-label={"Remove " + item.title + " from your library"}>Remove</button>
                 </div>
 
                 <div className="cl-collection-fields">
