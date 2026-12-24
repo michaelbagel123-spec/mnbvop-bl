@@ -83,7 +83,13 @@ try {
     "Primary and mobile navigation must resolve missing anchors and exit search before navigating");
   assert.ok(pageSource.includes('fetchPriority="high"') && pageSource.includes('decoding="async"') &&
     pageSource.includes('loading="lazy"'),
-    "Hero art must be prioritized and catalogue images must decode asynchronously and load lazily");
+    "Hero art must be prioritized and search/featured images must decode asynchronously and load lazily");
+  assert.ok(pageSource.includes('img[data-src]') &&
+    pageSource.includes('root: track') &&
+    pageSource.includes('rootMargin: "0px 320px"') &&
+    pageSource.includes('image.src = source') &&
+    cssSource.includes('content-visibility: auto'),
+    "Horizontal catalogue shelves must defer off-screen posters and browser layout/paint work");
   assert.ok(cssSource.includes("@media(max-width:560px){" + String.fromCharCode(10) + "  .watch-topbar") &&
     cssSource.includes("flex-wrap:wrap") && cssSource.includes(".cl-footer>.wordmark"),
     "Player controls and the restored logo must remain responsive on narrow phones");
