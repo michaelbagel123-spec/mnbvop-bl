@@ -1498,7 +1498,7 @@ export default function Home() {
         )}
       </header>
 
-      <aside className="cl-rail" aria-label="Navigazione rapida">
+      <aside className="cl-rail" aria-label="Quick navigation">
         <a className="is-current" href="#home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
         <a href="#discover" aria-label="Discover titles" title="Discover"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4M11 7v8M7 11h8"/></svg></a>
         <a href="#genres" aria-label="Genres" title="Genres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-8.8-9.1C2.1 7.1 4.4 4 7.7 4c1.9 0 3.4 1 4.3 2.4C12.9 5 14.4 4 16.3 4c3.3 0 5.6 3.1 4.5 6.9C19.5 15.4 12 20 12 20z"/></svg></a>
