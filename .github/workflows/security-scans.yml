@@ -40,7 +40,7 @@ jobs:
 
   passive-web-scan:
     name: OWASP ZAP passive baseline against production
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/security/add-pinned-security-scanners')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
