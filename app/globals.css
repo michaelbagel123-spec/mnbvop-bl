@@ -2458,7 +2458,7 @@ body{background:#080808;color:#f5f5f1}
  .watch-audio-control>span{display:none}
  .watch-audio-control select{max-width:82px;height:27px;font-size:8px}
  .watch-server-trigger .watch-chevron{width:11px}
- .watch-close{width:35px;font-size:22px}
+ 
  .watch-episode-picker{gap:4px;padding:3px 4px;border-radius:9px}
  .watch-episode-picker label{gap:3px;font-size:6px}
  .watch-episode-picker input{width:31px;height:25px;padding:0 2px;font-size:9px}
