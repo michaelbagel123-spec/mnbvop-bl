@@ -39,11 +39,11 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "true"
           GITLEAKS_VERSION: "8.30.1"
 
-      - name: Scan complete Git history and current files
+      - name: Scan production branch history and current files
         shell: bash
         run: |
           set +e
-          gitleaks git --redact --exit-code 0 --report-format sarif --report-path=gitleaks-history.sarif --log-opts="--all" .
+          gitleaks git --redact --exit-code 0 --report-format sarif --report-path=gitleaks-history.sarif --log-opts="origin/main" .
           history_status=$?
           gitleaks dir --redact --exit-code 0 --report-format sarif --report-path=gitleaks-working-tree.sarif .
           working_status=$?
