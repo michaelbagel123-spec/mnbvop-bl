@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { DeferredGenreBrowser } from "@/app/components/deferred-genre-browser";
 import { PWAInstallButton } from "@/app/components/pwa-install";
+import { UniversalEntertainmentHub } from "@/app/components/universal-entertainment-hub";
 
 type MediaType = "movie" | "tv" | "live";
 type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
@@ -1392,6 +1393,7 @@ export default function Home() {
             <a href="#animation-films">Animazione</a>
             <a href="#continue-watching">Cronologia</a>
             <a href="#my-list">La mia lista</a>
+            <a href="#universal-entertainment">Fonti</a>
           </nav>
           <div className="cl-header-actions">
             <button className="cl-header-search" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Cerca nel catalogo">
@@ -1415,6 +1417,7 @@ export default function Home() {
             <a href="#current-tv" onClick={() => setMobileNavOpen(false)}>Serie TV</a>
             <a href="#animation-films" onClick={() => setMobileNavOpen(false)}>Animazione</a>
             <a href="#my-list" onClick={() => setMobileNavOpen(false)}>La mia lista</a>
+            <a href="#universal-entertainment" onClick={() => setMobileNavOpen(false)}>Fonti</a>
           </nav>
         )}
       </header>
@@ -1531,6 +1534,8 @@ export default function Home() {
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>Nessuna raccolta è disponibile al momento.</strong><span>Prova una ricerca qui sopra.</span></div>}
         <DeferredGenreBrowser openTitle={openTitle} />
       </div>
+
+      <UniversalEntertainmentHub />
 
       <footer className="cl-footer cl-gutter">
         <a className="wordmark" href="#home"><img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" /><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
