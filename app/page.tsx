@@ -398,6 +398,7 @@ export default function Home() {
   const [continueWatching, setContinueWatching] = useState<WatchProgress[]>([]);
   const [progressReady, setProgressReady] = useState(false);
   const [authorizedSources, setAuthorizedSources] = useState<AuthorizedSourceOption[]>([]);
+  const authorizedSourcesRef = useRef<AuthorizedSourceOption[]>([]);
   const [activeAuthorizedSourceId, setActiveAuthorizedSourceId] = useState("");
   const [authorizedSourceMenuOpen, setAuthorizedSourceMenuOpen] = useState(false);
   const attemptedAuthorizedSourcesRef = useRef(new Set<string>());
@@ -430,7 +431,7 @@ export default function Home() {
     if (!playerError) return;
     if (watchResult?.kind !== "direct" && watchResult?.kind !== "hls" && watchResult?.kind !== "dash") return;
 
-    const nextSource = authorizedSources.find((candidate) =>
+    const nextSource = authorizedSourcesRef.current.find((candidate) =>
       !attemptedAuthorizedSourcesRef.current.has(candidate.id)
     );
     if (nextSource) {
@@ -723,6 +724,7 @@ export default function Home() {
     setEpisodeSeason(1);
     setEpisodeNumberValue(1);
     setAuthorizedSources([]);
+    authorizedSourcesRef.current = [];
     setActiveAuthorizedSourceId("");
     setAuthorizedSourceMenuOpen(false);
     attemptedAuthorizedSourcesRef.current.clear();
@@ -767,6 +769,7 @@ export default function Home() {
       if (!controller.signal.aborted) {
         if (result.kind === "source-options") {
           setAuthorizedSources(result.sources);
+          authorizedSourcesRef.current = result.sources;
           setActiveAuthorizedSourceId("");
           attemptedAuthorizedSourcesRef.current.clear();
           setWatchResult(result);
@@ -776,6 +779,7 @@ export default function Home() {
           return;
         } else {
           setAuthorizedSources([]);
+          authorizedSourcesRef.current = [];
           setActiveAuthorizedSourceId(
             result.kind === "direct" || result.kind === "hls" || result.kind === "dash" ? result.sourceId || "" : ""
           );
@@ -832,7 +836,7 @@ export default function Home() {
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       if (!controller.signal.aborted) {
-        const nextSource = authorizedSources.find((candidate) =>
+        const nextSource = authorizedSourcesRef.current.find((candidate) =>
           !attemptedAuthorizedSourcesRef.current.has(candidate.id)
         );
         if (nextSource) {
