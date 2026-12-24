@@ -368,10 +368,10 @@ try {
 
   assert.ok(watchSource.includes("getJustWatchOffers") && watchSource.includes("justWatchOffers") &&
     justWatchSource.includes("standardWebURL") && justWatchSource.includes('country: "IT"') &&
-    justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Abbonamento"') && justWatchSource.includes('"Noleggio"') && justWatchSource.includes('"Acquisto"'),
-    "Official Italian movie and series provider links must be returned without relaying video streams");
+    justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Subscription"') && justWatchSource.includes('"Rent"') && justWatchSource.includes('"Buy"'),
+    "Official Italy-region movie and TV provider links must be returned without relaying video streams");
   assert.ok(pageSource.includes("JustWatchOffersPanel") && pageSource.includes("watch-justwatch-offers") &&
-    pageSource.includes("ALFAMVIES non ospita né ritrasmette i video"),
+    pageSource.includes("ALFAMVIES does not host or retransmit videos"),
     "Official provider offers must be labelled as external links and not presented as in-player streams");
 
   console.log("PASS homepage navigation across all entertainment categories");
