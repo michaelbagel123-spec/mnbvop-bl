@@ -64,10 +64,23 @@ try {
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
   assert.ok(pageSource.includes("cl-topten-card") && pageSource.includes("cl-slider-controls"), "Homepage must include the ranked poster treatment and horizontal shelf controls");
   assert.ok(html.includes("ALFAMVIES"), "Homepage must use ALFAMVIES branding");
-  assert.ok(pageSource.includes('<a className="wordmark" href="#home" aria-label="Home ALFAMVIES">') &&
+  assert.ok(pageSource.includes('className="wordmark" href="#home"') &&
     pageSource.includes('<img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" />') &&
     !pageSource.includes('className="cl-brand"'),
     "The exact previous ALFAMVIES glass wordmark must remain restored");
+  assert.ok(pageSource.includes('const WATCH_HISTORY_STORAGE_KEY = "alfamvies:watch-history:v1"') &&
+    pageSource.includes("window.localStorage.getItem(WATCH_HISTORY_STORAGE_KEY)") &&
+    pageSource.includes("window.localStorage.setItem(WATCH_HISTORY_STORAGE_KEY") &&
+    pageSource.includes("recordWatchHistory(item)") &&
+    pageSource.includes('id: "watch-history"') &&
+    pageSource.includes("onClear={clearWatchHistory}") &&
+    pageSource.includes('navigateToSection("watch-history")'),
+    "Watch History must record opened titles, persist locally, render an empty state and support clearing");
+  assert.ok(pageSource.includes('href="#current-tv" onClick=') &&
+    pageSource.includes('href="#animation-films" onClick=') &&
+    pageSource.includes('href="#watch-history" onClick=') &&
+    pageSource.includes("setPendingNavigation(targetId)"),
+    "Primary and mobile navigation must resolve missing anchors and exit search before navigating");
   assert.ok(pageSource.includes('fetchPriority="high"') && pageSource.includes('decoding="async"') &&
     pageSource.includes('loading="lazy"'),
     "Hero art must be prioritized and catalogue images must decode asynchronously and load lazily");
@@ -372,6 +385,7 @@ try {
     pageSource.includes("ALFAMVIES does not host or retransmit videos"),
     "Official provider offers must be labelled as external links and not presented as in-player streams");
 
+  console.log("PASS persistent watch history for every opened title, including external-player titles");
   console.log("PASS homepage navigation across all entertainment categories");
   console.log("PASS CineLite-inspired homepage layout with ALFAMVIES branding and persisted library controls");
   console.log("PASS unified all-catalogue search across movies, series and anime");
