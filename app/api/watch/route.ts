@@ -46,7 +46,7 @@ function isSupportedTitleId(value: string): boolean {
   if (!value || value.length > 4700 || /[\u0000-\u001f]/.test(value)) return false;
   return /^(?:tmdb:(?:(?:movie|tv):)?\d{1,12}|cinemeta:(?:(?:movie|series):)?tt\d{5,12}|anilist:\d{1,10})$/.test(value) ||
     /^partner:(?:sofast|fast-channels-tv|vubiquity|pluto-tv):[A-Za-z0-9._:-]{1,128}$/.test(value) ||
-    /^stremio:[A-Za-z0-9._-]{1,48}:(?:movie|series) :.{1,4608}$/.test(value);
+    /^stremio:[A-Za-z0-9._-]{1,48}:(?:movie|series):.{1,4608}$/.test(value);
 }
 
 function episodeNumber(value: string | null): number {
