@@ -20,7 +20,7 @@ The homepage's **Entertainment, all in one place** panel reports the difference 
 
 ## Provider architecture
 
-Adapters implement a shared contract in `lib/streaming/contracts.ts`. The current registry lives in `lib/streaming/registry.ts`; individual adapters are in `lib/streaming/adapters/`. Search returns normalized catalogue items. Playback resolution returns only browser-playable direct files, HLS manifests or DASH manifests. External iframe embeds are not accepted because ALFAMVIES cannot verify or enforce their audio language.
+Adapters implement a shared contract in `lib/streaming/contracts.ts`. The current registry lives in `lib/streaming/registry.ts`; individual adapters are in `lib/streaming/adapters/`. Search returns normalized catalogue items. The primary playback path uses browser-playable direct files, HLS manifests or DASH manifests from configured providers. If none is available, the watch API also exposes a separate legacy external-server fallback; those embeds are clearly marked unverified and are not counted as Italian-audio-verified playback.
 
 ### Integrated or configurable sources
 
@@ -28,6 +28,12 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 - **Vimeo OTT** — review-required and disabled as an in-player source. Its iframe embed does not let ALFAMVIES inspect or enforce the Italian audio track. The old adapter code is retained but is not registered for playback.
 - **TMDB and Cinemeta** — metadata and discovery only. They do not provide video files or grant playback rights.
 - **MyDubList** — read-only anime dub-availability metadata from a CC BY 4.0 dataset. ALFAMVIES maps AniList IDs to MyAnimeList IDs and checks the English, Spanish, German, French, Italian and Russian listings. It does not provide audio files or playback links.
+
+### Legacy external player fallback
+
+The player retains the 11 historical Streamly-compatible external server entries from `lib/streamly-servers.ts`: VidFast Pro, VidKing, StreamFlix, VidSrc To, VidLink Pro, Smashy Stream, VidCore, XPass, VidRock, VidNest and PrimeSrc. They are a fallback after configured direct/HLS/DASH sources, not the 13-entry homepage provider directory.
+
+These are third-party iframe players. ALFAMVIES does not host or proxy their media and cannot inspect their audio tracks, title availability, playback quality or distribution rights. The player therefore labels them as external and audio-unverified. A network response only means the host answered; check that the external player actually offers spoken Italian audio. Subtitles do not count as Italian audio.
 
 ### Stremio add-on playback adapter
 
@@ -115,7 +121,7 @@ The install flow and PWA approach are informed by the installable-app features i
 
 ## Playback truthfulness
 
-A metadata result is not a playable stream. A TMDB regional watch-provider listing is not permission or a video URL for ALFAMVIES. Cards are marked in-player only when an active adapter returns an Italian-declared media item; the browser then verifies/selects the Italian track before enabling player controls. Unsupported categories return an explicit provider-status message rather than fake Play buttons.
+A metadata result is not a playable stream. A TMDB regional watch-provider listing is not permission or a video URL for ALFAMVIES. Cards are marked as verified in-player only when an active adapter returns an Italian-declared media item; the browser then verifies/selects the Italian track before enabling player controls. When no such source exists, the watch screen may show the separate historical external-server menu. Those iframe players are explicitly marked audio-unverified and do not satisfy ALFAMVIES' Italian-audio verification checks. Unsupported titles still show an explicit provider-status message rather than a fake verified Play button.
 
 A universal commercial service needs multiple content agreements. Rights, territories, delivery manifests, DRM requirements, provider credentials and technical terms are controlled by each rights holder/distributor. This code supplies the integration framework; it cannot manufacture catalogue rights or provider access.
 
