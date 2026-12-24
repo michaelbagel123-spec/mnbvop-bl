@@ -65,6 +65,9 @@ try {
   ]) {
     assert.equal(home.headers.get(header), expected, "Homepage must send " + header);
   }
+  assert.ok(home.headers.get("cache-control")?.includes("private") &&
+    home.headers.get("cache-control")?.includes("no-store"),
+    "Nonce-bearing HTML must be private and non-cacheable");
   const csp = home.headers.get("content-security-policy") || "";
   assert.ok(csp.includes("default-src 'self'") && csp.includes("frame-ancestors 'none'") &&
     csp.includes("object-src 'none'") && csp.includes("base-uri 'self'") &&
