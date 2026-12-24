@@ -47,6 +47,10 @@ try {
   const partnerFeedSource = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
   const ciSource = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const proxySource = await readFile(new URL("../proxy.ts", import.meta.url), "utf8");
+  const robotsSource = await readFile(new URL("../app/robots.ts", import.meta.url), "utf8");
+  const sitemapSource = await readFile(new URL("../app/sitemap.ts", import.meta.url), "utf8");
+  const creditsSource = await readFile(new URL("../app/credits/page.tsx", import.meta.url), "utf8");
   const pwaSource = await readFile(new URL("../app/components/pwa-install.tsx", import.meta.url), "utf8");
   const serviceWorkerSource = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   for (const [header, expected] of [
@@ -56,12 +60,45 @@ try {
     ["referrer-policy", "strict-origin-when-cross-origin"],
     ["permissions-policy", "camera=(), microphone=(), geolocation=()"],
     ["x-permitted-cross-domain-policies", "none"],
-    ["content-security-policy", "frame-ancestors 'none'"]
+    ["access-control-allow-origin", "https://alfamvies.vercel.app"],
+    ["cross-origin-opener-policy", "same-origin"]
   ]) {
     assert.equal(home.headers.get(header), expected, "Homepage must send " + header);
   }
-  assert.ok(configSource.includes('source: "/:path*"') && configSource.includes("securityHeaders"),
-    "Next.js must apply hardened response headers to every route");
+  assert.ok(home.headers.get("cache-control")?.includes("private") &&
+    home.headers.get("cache-control")?.includes("no-store"),
+    "Nonce-bearing HTML must be private and non-cacheable");
+  const csp = home.headers.get("content-security-policy") || "";
+  assert.ok(csp.includes("default-src 'self'") && csp.includes("frame-ancestors 'none'") &&
+    csp.includes("object-src 'none'") && csp.includes("base-uri 'self'") &&
+    csp.includes("form-action 'self'") && csp.includes("manifest-src 'self'") &&
+    csp.includes("worker-src 'self' blob:"),
+    "CSP must explicitly define all directives without dangerous fallbacks");
+  const scriptPolicy = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("script-src ")) || "";
+  const stylePolicy = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("style-src ")) || "";
+  const nonce = scriptPolicy.match(/'nonce-([^']+)'/)?.[1];
+  assert.ok(nonce && html.includes('nonce="' + nonce + '"'),
+    "Next.js script tags must receive the per-response CSP nonce");
+  assert.ok(/'nonce-[^']+'/.test(scriptPolicy) && scriptPolicy.includes("'strict-dynamic'") &&
+    !scriptPolicy.includes("'unsafe-inline'") && /'nonce-[^']+'/.test(stylePolicy) &&
+    !stylePolicy.includes("'unsafe-inline'"),
+    "CSP scripts/styles must use a per-request nonce instead of unsafe-inline");
+  assert.ok(csp.includes("https://vidfast.vc") && csp.includes("https://www.vidking.net") &&
+    csp.includes("https://vidsrc.to") && csp.includes("https://vidlink.pro") &&
+    csp.includes("https://primesrc.me"),
+    "CSP must retain the ALFAMVIES external playback server allowlist");
+  assert.ok(proxySource.includes("randomBytes(16)") &&
+    proxySource.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
+    proxySource.includes("ALFAMVIES_STREMIO_ADDONS_JSON") &&
+    configSource.includes("Cross-Origin-Opener-Policy"),
+    "CSP must use a fresh nonce and support only configured authorised media hosts");
+  assert.ok(configSource.includes('source: "/:path*"') && configSource.includes("Access-Control-Allow-Origin"),
+    "Next.js must apply restrictive response headers and same-origin CORS to every route");
+  assert.ok(!home.headers.has("cross-origin-embedder-policy"),
+    "Do not enable COEP require-corp because the player embeds independent cross-origin media servers");
+  assert.ok(!creditsSource.includes('href="https://www.themoviedb.org/assets') &&
+    creditsSource.includes('loading="lazy"') && creditsSource.includes('fetchPriority="low"'),
+    "Third-party TMDB artwork must not be preloaded without SRI");
   assert.ok(packageConfig.dependencies.next.startsWith("^16.5.3") &&
     packageConfig.dependencies["shaka-player"].startsWith("^5.3.10"),
     "Runtime dependencies must retain the audited security and playback-fix minimum versions");
@@ -89,6 +126,15 @@ try {
     const assetResponse = await request(asset);
     assert.equal(assetResponse.status, 200, "PWA asset must return HTTP 200: " + asset);
   }
+  const robotsResponse = await request("/robots.txt");
+  assert.equal(robotsResponse.status, 200, "robots.txt must be available");
+  assert.ok(robotsSource.includes("sitemap:") && (await robotsResponse.text()).includes("sitemap.xml"),
+    "robots.txt must advertise the XML sitemap");
+  const sitemapResponse = await request("/sitemap.xml");
+  assert.equal(sitemapResponse.status, 200, "sitemap.xml must be available");
+  const sitemapXml = await sitemapResponse.text();
+  assert.ok(sitemapXml.includes("https://alfamvies.vercel.app/credits"),
+    "XML sitemap must include the credits page");
   assert.ok(html.includes("cl-primary-nav"), "Homepage must render the centered pill navigation");
   assert.ok(html.includes("cl-hero"), "Homepage must render the full-bleed carousel hero");
   assert.ok(pageSource.includes("cl-up-next") && pageSource.includes("cl-hero-progress"), "Homepage must include the Up next rail and carousel progress controls");
@@ -134,7 +180,13 @@ try {
   assert.ok(html.includes("/credits"), "Homepage footer must link to the dedicated credits page");
   const credits = await request("/credits");
   assert.equal(credits.status, 200, "Credits page must return HTTP 200");
-  assert.ok((await credits.text()).includes("This product uses the TMDB API but is not endorsed or certified by TMDB."), "Credits page must retain the required TMDB attribution notice");
+  assert.ok(credits.headers.get("cache-control")?.includes("no-store"),
+    "Nonce-bearing credits HTML must not be shared-cached");
+  const creditsHtml = await credits.text();
+  assert.ok(creditsHtml.includes("This product uses the TMDB API but is not endorsed or certified by TMDB."),
+    "Credits page must retain the required TMDB attribution notice");
+  assert.ok(!creditsHtml.includes('<link rel="preload" href="https://www.themoviedb.org/assets'),
+    "Credits page must not preload a third-party image without SRI");
 
   for (const invalidPath of [
     "/api/watch",
