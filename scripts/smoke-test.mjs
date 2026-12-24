@@ -90,7 +90,7 @@ try {
     cssSource.includes("@media (max-width:400px)") &&
     cssSource.includes("safe-area-inset-bottom") &&
     cssSource.includes("transform:none!important") &&
-    cssSource.includes("width:min(340px,calc(100% - 24px))"),
+    cssSource.includes("width:min(340px,calc(100vw - 44px))"),
     "Phone/tablet layouts must keep catalogue shelves horizontal, fit header controls and respect device safe areas");
   assert.ok(csp.includes("https://images.metahub.space") && csp.includes("https://live.metahub.space"),
     "CSP must allow both the canonical MetaHub image host and its live image redirect host");
