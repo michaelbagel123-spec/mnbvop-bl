@@ -1759,7 +1759,7 @@ export default function Home() {
                               }}
                               role="menuitemradio" aria-checked={selected}>
                               <span className="watch-server-option-name">{server.name}{selected && <i>SELECTED</i>}</span>
-                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Host responded" : "No network response"}</small>
+                              <small className={status}>{status === "checking" ? "Checking" : status === "reachable" ? "Page responded" : "No network response"}</small>
                             </button>
                           );
                         })}
@@ -1770,6 +1770,19 @@ export default function Home() {
                 )}
                 {watchResult?.kind === "streamly" && (
                   <span className="watch-external-audio-note" title="ALFAMVIES cannot inspect audio tracks inside external players">EXTERNAL PLAYER · AUDIO UNVERIFIED</span>
+                )}
+                {watchResult?.kind === "streamly" && activeStreamlyServer && (
+                  <a
+                    className="watch-icon-control watch-open-player"
+                    href={activeStreamlyServer.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open the provider player in a new tab"
+                    aria-label="Open provider player in a new tab"
+                  >
+                    <span>Open player</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
+                  </a>
                 )}
                 <div className="watch-dub-control" hidden={watchResult?.kind === "streamly"}>
                   <button
