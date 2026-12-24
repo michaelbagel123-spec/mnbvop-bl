@@ -38,22 +38,22 @@ type Props = {
 
 const STORAGE_KEY = "alfamvies:collection-records:v1";
 const STATUSES: Array<{ value: CollectionStatus; label: string }> = [
-  { value: "watchlist", label: "Da guardare" },
-  { value: "owned", label: "Posseduto" },
-  { value: "physical", label: "Copia fisica" },
-  { value: "digital", label: "Copia digitale" },
-  { value: "online", label: "Accesso streaming" },
-  { value: "wanted", label: "Da acquistare" },
-  { value: "acquiring", label: "In acquisizione" }
+  { value: "watchlist", label: "Watchlist" },
+  { value: "owned", label: "Owned" },
+  { value: "physical", label: "Physical copy" },
+  { value: "digital", label: "Digital copy" },
+  { value: "online", label: "Streaming access" },
+  { value: "wanted", label: "Want to buy" },
+  { value: "acquiring", label: "Acquiring" }
 ];
 const SOURCES: CollectionSource[] = ["Blu-ray", "DVD", "Digital copy", "Streaming service", "Other"];
 const QUALITIES: CollectionQuality[] = ["4K", "1080p", "720p", "480p", "SD", "Unknown"];
 const SOURCE_LABELS: Record<CollectionSource, string> = {
   "Blu-ray": "Blu-ray",
   "DVD": "DVD",
-  "Digital copy": "Copia digitale",
-  "Streaming service": "Servizio streaming",
-  "Other": "Altro"
+  "Digital copy": "Digital copy",
+  "Streaming service": "Streaming service",
+  "Other": "Other"
 };
 
 function emptyRecord(): CollectionRecord {
@@ -157,7 +157,7 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
     } catch {
-      setNotice("Lo spazio di archiviazione del browser è esaurito: le modifiche potrebbero non essere salvate dopo questa sessione.");
+      setNotice("Browser storage is full. Changes may not be saved after this session.");
     }
   }, [records, ready]);
 
@@ -201,7 +201,7 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice("Backup della libreria scaricato.");
+    setNotice("Library backup downloaded.");
   }
 
   async function importBackup(event: ChangeEvent<HTMLInputElement>) {
@@ -209,18 +209,18 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
     event.target.value = "";
     if (!file) return;
     if (file.size > 3 * 1024 * 1024) {
-      setNotice("Il backup è troppo grande. Scegli un file inferiore a 3 MB.");
+      setNotice("The backup is too large. Choose a file smaller than 3 MB.");
       return;
     }
     try {
       const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
       if (parsed.format !== "alfamvies-library" || parsed.version !== 1 ||
           !Array.isArray(parsed.items) || parsed.items.length > 2000) {
-        throw new Error("Formato di backup non supportato.");
+        throw new Error("Unsupported backup format.");
       }
       const importedItems = parsed.items.map(normaliseImportedItem).filter((item): item is LibraryItem => Boolean(item));
       if (importedItems.length === 0 && parsed.items.length > 0) {
-        throw new Error("Nessun titolo valido trovato nel backup.");
+        throw new Error("No valid titles were found in the backup.");
       }
       const importedIds = new Set(importedItems.map((item) => item.id));
       const importedRecords: Record<string, CollectionRecord> = {};
@@ -231,9 +231,9 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
       }
       setRecords((current) => ({ ...current, ...importedRecords }));
       onImportItems(importedItems);
-      setNotice("Importati " + importedItems.length + (importedItems.length === 1 ? " titolo." : " titoli.") + " I titoli già presenti sono stati mantenuti.");
+      setNotice("Importati " + importedItems.length + (importedItems.length === 1 ? " title." : " titles.") + " Existing titles were kept.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Impossibile leggere il backup della libreria.");
+      setNotice(error instanceof Error ? error.message : "Could not read the library backup.");
     }
   }
 
@@ -250,35 +250,35 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
     <section className="cl-collection-manager" aria-labelledby="cl-collection-title">
       <div className="cl-collection-heading">
         <div>
-          <div className="cl-eyebrow">CATALOGO PERSONALE</div>
-          <h2 id="cl-collection-title">Dettagli della collezione</h2>
-          <p>Tieni traccia dei titoli che possiedi, del formato, della qualità, del proprietario e delle stagioni disponibili.</p>
+          <div className="cl-eyebrow">PERSONAL CATALOGUE</div>
+          <h2 id="cl-collection-title">Collection Details</h2>
+          <p>Track the titles you own, their format, quality, owner and available seasons.</p>
         </div>
         <div className="cl-collection-actions">
-          <button type="button" onClick={exportBackup} disabled={items.length === 0}>Esporta backup</button>
-          <button type="button" onClick={() => importRef.current?.click()}>Importa backup</button>
+          <button type="button" onClick={exportBackup} disabled={items.length === 0}>Export Backup</button>
+          <button type="button" onClick={() => importRef.current?.click()}>Import Backup</button>
           <input ref={importRef} className="cl-collection-file" type="file" accept="application/json,.json" onChange={(event) => void importBackup(event)} />
         </div>
       </div>
 
       <div className="cl-collection-summary">
-        <span><strong>{items.length}</strong> titoli salvati</span>
-        <span><strong>{ownedCount}</strong> segnati come posseduti</span>
-        <span>Salvato solo in questo browser</span>
+        <span><strong>{items.length}</strong> saved titles</span>
+        <span><strong>{ownedCount}</strong> marked as owned</span>
+        <span>Saved in this browser only</span>
       </div>
 
       <div className="cl-collection-toolbar">
-        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cerca nella tua libreria" aria-label="Cerca nella tua libreria" />
-        <select value={filter} onChange={(event) => setFilter(event.target.value as CollectionStatus | "all")} aria-label="Filtra per stato della collezione">
-          <option value="all">Tutti gli stati</option>
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your library" aria-label="Search your library" />
+        <select value={filter} onChange={(event) => setFilter(event.target.value as CollectionStatus | "all")} aria-label="Filter by collection status">
+          <option value="all">All statuses</option>
           {STATUSES.map((status) => <option value={status.value} key={status.value}>{status.label}</option>)}
         </select>
       </div>
 
       {items.length === 0 ? (
-        <div className="cl-collection-empty">Salva un titolo dal banner in evidenza o dai risultati di ricerca per creare il tuo catalogo personale.</div>
+        <div className="cl-collection-empty">Save a title from the featured banner or search results to build your personal catalogue.</div>
       ) : filteredItems.length === 0 ? (
-        <div className="cl-collection-empty">Nessun titolo salvato corrisponde a questo filtro.</div>
+        <div className="cl-collection-empty">No saved titles match this filter.</div>
       ) : (
         <div className="cl-collection-list">
           {filteredItems.map((item) => {
@@ -293,43 +293,43 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
                     <strong>{item.title}</strong>
                     <span>{item.year || "Film"} · {item.mediaType === "tv" ? "Serie TV" : item.mediaType === "live" ? "In diretta" : "Film"}</span>
                   </div>
-                  <button type="button" className="cl-collection-remove" onClick={() => removeItem(item.id)} aria-label={"Rimuovi " + item.title + " dalla tua libreria"}>Rimuovi</button>
+                  <button type="button" className="cl-collection-remove" onClick={() => removeItem(item.id)} aria-label={"Remove " + item.title + " dalla tua libreria"}>Remove</button>
                 </div>
 
                 <div className="cl-collection-fields">
                   <label>
-                    <span>Stato</span>
+                    <span>Status</span>
                     <select value={record.status} onChange={(event) => updateRecord(item.id, { status: event.target.value as CollectionStatus })}>
                       {STATUSES.map((status) => <option value={status.value} key={status.value}>{status.label}</option>)}
                     </select>
                   </label>
                   <label>
-                    <span>Formato / fonte</span>
+                    <span>Format / source</span>
                     <select value={record.source} onChange={(event) => updateRecord(item.id, { source: event.target.value as CollectionSource | "" })}>
-                      <option value="">Non impostato</option>
+                      <option value="">Not set</option>
                       {SOURCES.map((source) => <option value={source} key={source}>{SOURCE_LABELS[source]}</option>)}
                     </select>
                   </label>
                   <label>
                     <span>Qualità</span>
                     <select value={record.quality} onChange={(event) => updateRecord(item.id, { quality: event.target.value as CollectionQuality | "" })}>
-                      <option value="">Non impostato</option>
-                      {QUALITIES.map((quality) => <option value={quality} key={quality}>{quality === "Unknown" ? "Non specificata" : quality}</option>)}
+                      <option value="">Not set</option>
+                      {QUALITIES.map((quality) => <option value={quality} key={quality}>{quality === "Unknown" ? "Not specified" : quality}</option>)}
                     </select>
                   </label>
                   <label>
-                    <span>Proprietario / condiviso con</span>
-                    <input value={record.owner} maxLength={120} onChange={(event) => updateRecord(item.id, { owner: event.target.value })} placeholder="Nome facoltativo" />
+                    <span>Owner / shared with</span>
+                    <input value={record.owner} maxLength={120} onChange={(event) => updateRecord(item.id, { owner: event.target.value })} placeholder="Optional name" />
                   </label>
                   {item.mediaType === "tv" && (
                     <label>
-                      <span>Stagioni disponibili</span>
-                      <input value={record.seasons} maxLength={160} onChange={(event) => updateRecord(item.id, { seasons: event.target.value })} placeholder="es. Stagioni 1–3" />
+                      <span>Available seasons</span>
+                      <input value={record.seasons} maxLength={160} onChange={(event) => updateRecord(item.id, { seasons: event.target.value })} placeholder="e.g. Seasons 1–3" />
                     </label>
                   )}
                   <label className="cl-collection-notes">
-                    <span>Note</span>
-                    <textarea value={record.notes} maxLength={1000} onChange={(event) => updateRecord(item.id, { notes: event.target.value })} placeholder="Note facoltative" rows={2} />
+                    <span>Notes</span>
+                    <textarea value={record.notes} maxLength={1000} onChange={(event) => updateRecord(item.id, { notes: event.target.value })} placeholder="Optional notes" rows={2} />
                   </label>
                 </div>
               </article>
@@ -338,7 +338,7 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
         </div>
       )}
       {notice && <p className="cl-collection-notice" role="status">{notice}</p>}
-      <p className="cl-collection-footnote">I dettagli della collezione e i backup restano su questo dispositivo, a meno che tu non esporti o condivida il file. Sono separati dalla riproduzione e non modificano le impostazioni audio di MANGO.</p>
+      <p className="cl-collection-footnote">Collection details and backups stay on this device unless you export or share the file. They are separate from playback and do not change MANGO's audio settings.</p>
     </section>
   );
 }
