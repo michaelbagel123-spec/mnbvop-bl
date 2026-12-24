@@ -311,7 +311,7 @@ export function CollectionManager({ items, onRemove, onImportItems }: Props) {
                     </select>
                   </label>
                   <label>
-                    <span>Qualità</span>
+                    <span>Quality</span>
                     <select value={record.quality} onChange={(event) => updateRecord(item.id, { quality: event.target.value as CollectionQuality | "" })}>
                       <option value="">Not set</option>
                       {QUALITIES.map((quality) => <option value={quality} key={quality}>{quality === "Unknown" ? "Not specified" : quality}</option>)}
