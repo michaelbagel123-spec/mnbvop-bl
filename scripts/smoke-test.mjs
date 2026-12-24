@@ -90,7 +90,7 @@ try {
   assert.ok(proxySource.includes("randomBytes(16)") &&
     proxySource.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     proxySource.includes("ALFAMVIES_STREMIO_ADDONS_JSON") &&
-    proxySource.includes("Cross-Origin-Opener-Policy"),
+    configSource.includes("Cross-Origin-Opener-Policy"),
     "CSP must use a fresh nonce and support only configured authorised media hosts");
   assert.ok(configSource.includes('source: "/:path*"') && configSource.includes("Access-Control-Allow-Origin"),
     "Next.js must apply restrictive response headers and same-origin CORS to every route");
@@ -180,7 +180,13 @@ try {
   assert.ok(html.includes("/credits"), "Homepage footer must link to the dedicated credits page");
   const credits = await request("/credits");
   assert.equal(credits.status, 200, "Credits page must return HTTP 200");
-  assert.ok((await credits.text()).includes("This product uses the TMDB API but is not endorsed or certified by TMDB."), "Credits page must retain the required TMDB attribution notice");
+  assert.ok(credits.headers.get("cache-control")?.includes("no-store"),
+    "Nonce-bearing credits HTML must not be shared-cached");
+  const creditsHtml = await credits.text();
+  assert.ok(creditsHtml.includes("This product uses the TMDB API but is not endorsed or certified by TMDB."),
+    "Credits page must retain the required TMDB attribution notice");
+  assert.ok(!creditsHtml.includes('<link rel="preload" href="https://www.themoviedb.org/assets'),
+    "Credits page must not preload a third-party image without SRI");
 
   for (const invalidPath of [
     "/api/watch",
