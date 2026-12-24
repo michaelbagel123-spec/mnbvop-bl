@@ -88,7 +88,9 @@ try {
     cssSource.includes(".cl-slider-track,.cl-results-grid,.cl-search-results .title-grid,.genre-title-grid") &&
     cssSource.includes("flex-wrap:nowrap!important") &&
     cssSource.includes("@media (max-width:400px)") &&
-    cssSource.includes("safe-area-inset-bottom"),
+    cssSource.includes("safe-area-inset-bottom") &&
+    cssSource.includes("transform:none!important") &&
+    cssSource.includes("width:min(340px,calc(100% - 24px))"),
     "Phone/tablet layouts must keep catalogue shelves horizontal, fit header controls and respect device safe areas");
   assert.ok(csp.includes("https://images.metahub.space") && csp.includes("https://live.metahub.space"),
     "CSP must allow both the canonical MetaHub image host and its live image redirect host");
