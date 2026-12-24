@@ -41,9 +41,39 @@ try {
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const configSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
+  const packageConfig = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const watchRouteSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const partnerFeedSource = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
+  const ciSource = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   const pwaSource = await readFile(new URL("../app/components/pwa-install.tsx", import.meta.url), "utf8");
   const serviceWorkerSource = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
+  for (const [header, expected] of [
+    ["strict-transport-security", "max-age=63072000; includeSubDomains"],
+    ["x-content-type-options", "nosniff"],
+    ["x-frame-options", "DENY"],
+    ["referrer-policy", "strict-origin-when-cross-origin"],
+    ["permissions-policy", "camera=(), microphone=(), geolocation=()"],
+    ["x-permitted-cross-domain-policies", "none"],
+    ["content-security-policy", "frame-ancestors 'none'"]
+  ]) {
+    assert.equal(home.headers.get(header), expected, "Homepage must send " + header);
+  }
+  assert.ok(configSource.includes('source: "/:path*"') && configSource.includes("securityHeaders"),
+    "Next.js must apply hardened response headers to every route");
+  assert.ok(packageConfig.dependencies.next.startsWith("^16.5.3") &&
+    packageConfig.dependencies["shaka-player"].startsWith("^5.3.10"),
+    "Runtime dependencies must retain the audited security and playback-fix minimum versions");
+  assert.ok(ciSource.includes("npm audit --audit-level=high"),
+    "CI must fail when npm reports high or critical dependency vulnerabilities");
+  assert.ok(watchRouteSource.includes("isSupportedTitleId") &&
+    watchRouteSource.includes("value.length > 4700"),
+    "Playback IDs must be rejected before external provider resolution when malformed or oversized");
+  assert.ok(partnerFeedSource.includes("readLimitedBody") &&
+    partnerFeedSource.includes("reader.read()") &&
+    partnerFeedSource.includes("MAX_FEED_BYTES"),
+    "Partner feed response size must be capped while streaming, not after buffering");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
   assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
   assert.ok(html.includes('rel="manifest" href="/manifest.webmanifest"'), "Homepage must link its installable web manifest");
@@ -105,6 +135,17 @@ try {
   const credits = await request("/credits");
   assert.equal(credits.status, 200, "Credits page must return HTTP 200");
   assert.ok((await credits.text()).includes("This product uses the TMDB API but is not endorsed or certified by TMDB."), "Credits page must retain the required TMDB attribution notice");
+
+  for (const invalidPath of [
+    "/api/watch",
+    "/api/watch?id=invalid",
+    "/api/watch?id=tmdb%3Amovie%3A1234567890123",
+    "/api/watch?id=" + "a".repeat(4701)
+  ]) {
+    const invalidResponse = await request(invalidPath, 5000);
+    assert.equal(invalidResponse.status, 400, "Invalid playback IDs must be rejected without provider lookups: " + invalidPath.slice(0, 100));
+    assert.equal(invalidResponse.headers.get("cache-control"), "no-store", "Invalid playback ID responses must not be cached");
+  }
 
   const discoveryResponse = await request("/api/discover", 25000);
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");

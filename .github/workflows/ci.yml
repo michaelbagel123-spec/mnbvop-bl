@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - name: Audit production and development dependencies
+        run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm run build
       - name: Smoke-test routes and verify Archive has been removed

@@ -42,6 +42,13 @@ function justWatchSearchUrl(title: string, region: string): string {
   return url.toString();
 }
 
+function isSupportedTitleId(value: string): boolean {
+  if (!value || value.length > 4700 || /[\u0000-\u001f]/.test(value)) return false;
+  return /^(?:tmdb:(?:(?:movie|tv):)?\d{1,12}|cinemeta:(?:(?:movie|series):)?tt\d{5,12}|anilist:\d{1,10})$/.test(value) ||
+    /^partner:(?:sofast|fast-channels-tv|vubiquity|pluto-tv):[A-Za-z0-9._:-]{1,128}$/.test(value) ||
+    /^stremio:[A-Za-z0-9._-]{1,48}:(?:movie|series):.{1,4608}$/.test(value);
+}
+
 function episodeNumber(value: string | null): number {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 && parsed <= 9999 ? parsed : 1;
@@ -57,6 +64,12 @@ function hasItalianAudioDeclaration(playback: ResolvedPlayback): boolean {
 
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") || "";
+  if (!isSupportedTitleId(id)) {
+    return NextResponse.json(
+      { kind: "alternative", message: "The title identifier is invalid or too long." },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
   const region = regionCode();
   const preferredAudioLanguage = "it";
   const playbackContext = {
