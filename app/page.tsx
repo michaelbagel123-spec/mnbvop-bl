@@ -77,6 +77,8 @@ type Provider = { id: number; name: string; logo: string | null; type: string };
 type AudioTrackOption = { id: number; name: string; rawName?: string; language?: string; source: "hls" | "native" | "dash" };
 type SubtitleTrackOption = { id: string; name: string; language?: string; source: "hls" | "native"; trackId: number };
 type WatchProgress = { item: CatalogueItem; position: number; duration: number; updatedAt: number };
+type WatchHistoryEntry = { item: CatalogueItem; openedAt: number };
+const WATCH_HISTORY_STORAGE_KEY = "alfamvies:watch-history:v1";
 type AuthorizedSourceOption = {
   id: string;
   providerId: string;
@@ -281,11 +283,13 @@ function TitleCard({
 function BrowseShelf({
   shelf,
   number,
-  openTitle
+  openTitle,
+  onClear
 }: {
   shelf: Shelf;
   number: number;
   openTitle: (item: CatalogueItem) => void;
+  onClear?: () => void;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const isTopTen = shelf.id === "top10";
@@ -306,6 +310,7 @@ function BrowseShelf({
           <p>{shelf.description || shelf.eyebrow}</p>
         </div>
         <div className="cl-slider-controls">
+          {onClear && <button className="cl-history-clear" type="button" onClick={onClear} aria-label="Clear watch history">Clear history</button>}
           <button type="button" onClick={() => scrollTrack(-1)} aria-label={"Scroll " + shelf.title + " left"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
           </button>
@@ -396,6 +401,9 @@ export default function Home() {
   const [myListReady, setMyListReady] = useState(false);
   const [continueWatching, setContinueWatching] = useState<WatchProgress[]>([]);
   const [progressReady, setProgressReady] = useState(false);
+  const [watchHistory, setWatchHistory] = useState<WatchHistoryEntry[]>([]);
+  const [watchHistoryReady, setWatchHistoryReady] = useState(false);
+  const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
   const [authorizedSources, setAuthorizedSources] = useState<AuthorizedSourceOption[]>([]);
   const authorizedSourcesRef = useRef<AuthorizedSourceOption[]>([]);
   const [activeAuthorizedSourceId, setActiveAuthorizedSourceId] = useState("");
@@ -544,6 +552,49 @@ export default function Home() {
   }, [continueWatching, progressReady]);
 
   useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(WATCH_HISTORY_STORAGE_KEY);
+      const parsed = stored ? JSON.parse(stored) as unknown : [];
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((value): value is WatchHistoryEntry => {
+          if (!value || typeof value !== "object") return false;
+          const entry = value as Partial<WatchHistoryEntry>;
+          const item = entry.item as Partial<CatalogueItem> | undefined;
+          return Boolean(item && typeof item.id === "string" && typeof item.title === "string" &&
+            (item.mediaType === "movie" || item.mediaType === "tv" || item.mediaType === "live") &&
+            typeof entry.openedAt === "number" && Number.isFinite(entry.openedAt));
+        });
+        setWatchHistory(valid.sort((a, b) => b.openedAt - a.openedAt).slice(0, 50));
+      }
+    } catch {
+      setWatchHistory([]);
+    } finally {
+      setWatchHistoryReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!watchHistoryReady) return;
+    try {
+      window.localStorage.setItem(WATCH_HISTORY_STORAGE_KEY, JSON.stringify(watchHistory.slice(0, 50)));
+    } catch {
+      // History remains available for the current session when browser storage is unavailable.
+    }
+  }, [watchHistory, watchHistoryReady]);
+
+  useEffect(() => {
+    if (!pendingNavigation || searched || discoveryLoading) return;
+    const target = document.getElementById(pendingNavigation);
+    const destination = target || document.getElementById("discover");
+    if (destination) {
+      const fragment = target ? pendingNavigation : "discover";
+      window.history.replaceState(null, "", "#" + fragment);
+      destination.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    setPendingNavigation(null);
+  }, [pendingNavigation, searched, discoveryLoading]);
+
+  useEffect(() => {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -646,6 +697,45 @@ export default function Home() {
       : [item, ...current]);
   }
 
+  function recordWatchHistory(item: CatalogueItem) {
+    setWatchHistory((current) => [
+      { item, openedAt: Date.now() },
+      ...current.filter((entry) => entry.item.id !== item.id)
+    ].slice(0, 50));
+  }
+
+  function clearWatchHistory() {
+    setWatchHistory([]);
+    setContinueWatching([]);
+  }
+
+  function navigateToSection(targetId: string) {
+    setMobileNavOpen(false);
+    setSearchOpen(false);
+    if (searched) {
+      setPendingNavigation(targetId);
+      setSearched(false);
+      setSearchItems([]);
+      setSearchError("");
+      setSearchMessage("");
+      setQuery("");
+      return;
+    }
+
+    const target = document.getElementById(targetId);
+    if (target) {
+      window.history.replaceState(null, "", "#" + targetId);
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (discoveryLoading) {
+      setPendingNavigation(targetId);
+      return;
+    }
+    window.history.replaceState(null, "", "#discover");
+    document.getElementById("discover")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   async function searchTitles(term: string, selectedCategory = category) {
     const value = term.trim();
     if (!value) {
@@ -702,6 +792,7 @@ export default function Home() {
 
   async function openTitle(item: CatalogueItem) {
     savePlaybackProgress(true);
+    recordWatchHistory(item);
     lastProgressWriteRef.current = 0;
     resumeAppliedRef.current = "";
     requestRef.current?.abort();
@@ -1485,6 +1576,13 @@ export default function Home() {
     ...entry.item,
     progressPercent: Math.min(100, Math.max(1, Math.round((entry.position / entry.duration) * 100)))
   }));
+  const watchHistoryItems = watchHistory.map((entry) => {
+    const progress = continueWatching.find((candidate) => candidate.item.id === entry.item.id);
+    return {
+      ...entry.item,
+      ...(progress ? { progressPercent: Math.min(100, Math.max(1, Math.round((progress.position / progress.duration) * 100))) } : {})
+    };
+  });
 
   const humanDubs = watchResult && (watchResult.kind === "direct" || watchResult.kind === "hls" || watchResult.kind === "dash")
     ? watchResult.film.humanDubs || []
@@ -1494,17 +1592,17 @@ export default function Home() {
       <header className="cl-header">
         <div className="cl-header-glass" />
         <div className="cl-header-inner cl-gutter">
-          <a className="wordmark" href="#home" aria-label="Home ALFAMVIES">
+          <a className="wordmark" href="#home" aria-label="Home ALFAMVIES" onClick={(event) => { event.preventDefault(); navigateToSection("home"); }}>
             <img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" />
             <span>ALFAMVIES<span className="wordmark-period">.</span></span>
           </a>
           <nav className="cl-primary-nav" aria-label="Main navigation">
-            <a className="is-active" href="#home">Home</a>
-            <a href="#discover">Movies</a>
-            <a href="#current-tv">TV Shows</a>
-            <a href="#animation-films">Animation</a>
-            <a href="#continue-watching">Watch History</a>
-            <a href="#my-list">My List</a>
+            <a className="is-active" href="#home" onClick={(event) => { event.preventDefault(); navigateToSection("home"); }}>Home</a>
+            <a href="#discover" onClick={(event) => { event.preventDefault(); navigateToSection("discover"); }}>Movies</a>
+            <a href="#current-tv" onClick={(event) => { event.preventDefault(); navigateToSection("current-tv"); }}>TV Shows</a>
+            <a href="#animation-films" onClick={(event) => { event.preventDefault(); navigateToSection("animation-films"); }}>Animation</a>
+            <a href="#watch-history" onClick={(event) => { event.preventDefault(); navigateToSection("watch-history"); }}>Watch History</a>
+            <a href="#my-list" onClick={(event) => { event.preventDefault(); navigateToSection("my-list"); }}>My List</a>
           </nav>
           <div className="cl-header-actions">
             <button className="cl-header-search" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Search the catalogue">
@@ -1512,7 +1610,7 @@ export default function Home() {
               <span>Search</span><kbd>Ctrl K</kbd>
             </button>
             <PWAInstallButton />
-            <a className="cl-header-library" href="#my-list" aria-label="Open library" title="Library">
+            <a className="cl-header-library" href="#my-list" aria-label="Open library" title="Library" onClick={(event) => { event.preventDefault(); navigateToSection("my-list"); }}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.5L6 21z" /></svg>
               {myList.length > 0 && <span>{myList.length}</span>}
             </a>
@@ -1523,20 +1621,21 @@ export default function Home() {
         </div>
         {mobileNavOpen && (
           <nav className="cl-mobile-nav" aria-label="Mobile navigation">
-            <a href="#home" onClick={() => setMobileNavOpen(false)}>Home</a>
-            <a href="#discover" onClick={() => setMobileNavOpen(false)}>Movies</a>
-            <a href="#current-tv" onClick={() => setMobileNavOpen(false)}>TV Shows</a>
-            <a href="#animation-films" onClick={() => setMobileNavOpen(false)}>Animation</a>
-            <a href="#my-list" onClick={() => setMobileNavOpen(false)}>My List</a>
+            <a href="#home" onClick={(event) => { event.preventDefault(); navigateToSection("home"); }}>Home</a>
+            <a href="#discover" onClick={(event) => { event.preventDefault(); navigateToSection("discover"); }}>Movies</a>
+            <a href="#current-tv" onClick={(event) => { event.preventDefault(); navigateToSection("current-tv"); }}>TV Shows</a>
+            <a href="#animation-films" onClick={(event) => { event.preventDefault(); navigateToSection("animation-films"); }}>Animation</a>
+            <a href="#watch-history" onClick={(event) => { event.preventDefault(); navigateToSection("watch-history"); }}>Watch History</a>
+            <a href="#my-list" onClick={(event) => { event.preventDefault(); navigateToSection("my-list"); }}>My List</a>
           </nav>
         )}
       </header>
 
       <aside className="cl-rail" aria-label="Quick navigation">
-        <a className="is-current" href="#home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
-        <a href="#discover" aria-label="Discover titles" title="Discover"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4M11 7v8M7 11h8"/></svg></a>
-        <a href="#genres" aria-label="Genres" title="Genres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-8.8-9.1C2.1 7.1 4.4 4 7.7 4c1.9 0 3.4 1 4.3 2.4C12.9 5 14.4 4 16.3 4c3.3 0 5.6 3.1 4.5 6.9C19.5 15.4 12 20 12 20z"/></svg></a>
-        <a href="#my-list" aria-label="My List" title="My List"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.6L6 21z"/></svg></a>
+        <a className="is-current" href="#home" aria-label="Home" title="Home" onClick={(event) => { event.preventDefault(); navigateToSection("home"); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
+        <a href="#discover" aria-label="Discover titles" title="Discover" onClick={(event) => { event.preventDefault(); navigateToSection("discover"); }}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4M11 7v8M7 11h8"/></svg></a>
+        <a href="#genres" aria-label="Genres" title="Genres" onClick={(event) => { event.preventDefault(); navigateToSection("genres"); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-8.8-9.1C2.1 7.1 4.4 4 7.7 4c1.9 0 3.4 1 4.3 2.4C12.9 5 14.4 4 16.3 4c3.3 0 5.6 3.1 4.5 6.9C19.5 15.4 12 20 12 20z"/></svg></a>
+        <a href="#my-list" aria-label="My List" title="My List" onClick={(event) => { event.preventDefault(); navigateToSection("my-list"); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.6L6 21z"/></svg></a>
         <a href="/credits" aria-label="Credits and data sources" title="Credits and sources"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.8 1.4c-1.1 1.2-2.3 1.5-2.3 3.1M12 17.5h.01"/></svg></a>
       </aside>
 
@@ -1637,16 +1736,25 @@ export default function Home() {
         )}
         {!searched && discoveryLoading && <div className="cl-gutter cl-loading-rows"><div className="loading-shelf"><span /><span /><span /><span /><span /></div><div className="loading-shelf"><span /><span /><span /><span /><span /></div></div>}
         {!searched && !discoveryLoading && discoveryError && <div className="cl-gutter"><div className="catalogue-error" role="alert"><strong>Catalogue temporarily unavailable</strong><p>{discoveryError}</p></div></div>}
-        {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continue Watching", eyebrow: "PICK UP WHERE YOU LEFT OFF", description: "Your viewing progress saved in this browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
-        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
+        {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continue Watching", eyebrow: "PICK UP WHERE YOU LEFT OFF", description: "Playback progress saved in this browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
+        {!searched && watchHistoryItems.length > 0 && <BrowseShelf shelf={{ id: "watch-history", title: "Watch History", eyebrow: "RECENTLY OPENED", description: "Titles opened on this device. Progress is shown when in-player playback supports it.", items: watchHistoryItems }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} onClear={clearWatchHistory} />}
+        {!searched && watchHistoryItems.length === 0 && (
+          <section id="watch-history" className="cl-section cl-history-empty">
+            <div className="cl-section-heading cl-gutter">
+              <div className="cl-section-heading-copy"><div className="cl-eyebrow cl-section-number">RECENTLY OPENED</div><h2>Watch History</h2><p>Titles you open appear here on this device.</p></div>
+            </div>
+            <div className="cl-gutter cl-no-results"><strong>Your watch history is empty.</strong><span>Open any movie, TV show or anime to add it here automatically.</span></div>
+          </section>
+        )}
+        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={Number(continueWatchingItems.length > 0) + Number(watchHistoryItems.length > 0) + 1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
-        {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
+        {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0) + (watchHistoryItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
         {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>No collections are available right now.</strong><span>Try a search above.</span></div>}
         <DeferredGenreBrowser openTitle={openTitle} />
       </div>
 
       <footer className="cl-footer cl-gutter">
-        <a className="wordmark" href="#home"><img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" /><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
+        <a className="wordmark" href="#home" onClick={(event) => { event.preventDefault(); navigateToSection("home"); }}><img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" /><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
         <span>DISCOVER WHAT TO WATCH NEXT.</span>
         <div><a href="/credits">Credits & Sources</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
       </footer>
