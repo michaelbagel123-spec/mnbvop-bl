@@ -321,7 +321,7 @@ export async function GET(request: NextRequest) {
       title,
       mediaType,
       sources: sourceOptions,
-      message: "Multiple ALFAMVIES sources with configured rights checks match this title. Choose a source."
+      message: "Multiple ALFAMVIES sources passed the configured rights and Italian-audio checks. The player will try the first source and automatically switch if playback fails."
     }, { headers: { "Cache-Control": "no-store" } });
   }
 

@@ -293,6 +293,12 @@ try {
     watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
     pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
     "Multiple exact-match configured playback sources must be selectable and switchable in the player");
+  assert.ok(pageSource.includes("attemptedAuthorizedSourcesRef") &&
+    pageSource.includes("selectAuthorizedSource(nextSource, true)") &&
+    pageSource.includes("Automatically selecting a playback source") &&
+    watchSource.includes("hasItalianAudioDeclaration") &&
+    watchSource.includes('playback.delivery !== "embed"'),
+    "The player must automatically try the next rights-checked, Italian-audio-declared direct/HLS/DASH source after a failure");
   const dubOptions = pageSource.slice(
     pageSource.indexOf("const DUB_LANGUAGE_OPTIONS"),
     pageSource.indexOf("function matchesDubLanguage")

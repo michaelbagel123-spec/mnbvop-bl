@@ -398,8 +398,10 @@ export default function Home() {
   const [continueWatching, setContinueWatching] = useState<WatchProgress[]>([]);
   const [progressReady, setProgressReady] = useState(false);
   const [authorizedSources, setAuthorizedSources] = useState<AuthorizedSourceOption[]>([]);
+  const authorizedSourcesRef = useRef<AuthorizedSourceOption[]>([]);
   const [activeAuthorizedSourceId, setActiveAuthorizedSourceId] = useState("");
   const [authorizedSourceMenuOpen, setAuthorizedSourceMenuOpen] = useState(false);
+  const attemptedAuthorizedSourcesRef = useRef(new Set<string>());
   const [episodeSeason, setEpisodeSeason] = useState(1);
   const [episodeNumberValue, setEpisodeNumberValue] = useState(1);
   const [streamlyServerId, setStreamlyServerId] = useState(1);
@@ -424,6 +426,18 @@ export default function Home() {
     ? buildStreamlyServers(watchResult.mediaType, watchResult.tmdbId, streamlySeason, streamlyEpisode)
     : [];
   const activeStreamlyServer = streamlyServers.find((server) => server.id === streamlyServerId) || streamlyServers[0] || null;
+
+  useEffect(() => {
+    if (!playerError) return;
+    if (watchResult?.kind !== "direct" && watchResult?.kind !== "hls" && watchResult?.kind !== "dash") return;
+
+    const nextSource = authorizedSourcesRef.current.find((candidate) =>
+      !attemptedAuthorizedSourcesRef.current.has(candidate.id)
+    );
+    if (nextSource) {
+      void selectAuthorizedSource(nextSource, true);
+    }
+  }, [playerError, watchResult, authorizedSources]);
 
   useEffect(() => {
     if (watchResult?.kind !== "streamly") {
@@ -710,8 +724,10 @@ export default function Home() {
     setEpisodeSeason(1);
     setEpisodeNumberValue(1);
     setAuthorizedSources([]);
+    authorizedSourcesRef.current = [];
     setActiveAuthorizedSourceId("");
     setAuthorizedSourceMenuOpen(false);
+    attemptedAuthorizedSourcesRef.current.clear();
     setStreamlyServerId(1);
     setStreamlySeason(1);
     setStreamlyEpisode(1);
@@ -753,9 +769,17 @@ export default function Home() {
       if (!controller.signal.aborted) {
         if (result.kind === "source-options") {
           setAuthorizedSources(result.sources);
+          authorizedSourcesRef.current = result.sources;
           setActiveAuthorizedSourceId("");
+          attemptedAuthorizedSourcesRef.current.clear();
+          setWatchResult(result);
+          if (result.sources.length > 0) {
+            void selectAuthorizedSource(result.sources[0], true);
+          }
+          return;
         } else {
           setAuthorizedSources([]);
+          authorizedSourcesRef.current = [];
           setActiveAuthorizedSourceId(
             result.kind === "direct" || result.kind === "hls" || result.kind === "dash" ? result.sourceId || "" : ""
           );
@@ -773,7 +797,9 @@ export default function Home() {
     }
   }
 
-  async function selectAuthorizedSource(source: AuthorizedSourceOption) {
+  async function selectAuthorizedSource(source: AuthorizedSourceOption, automatic = false) {
+    if (!automatic) attemptedAuthorizedSourcesRef.current.clear();
+    attemptedAuthorizedSourcesRef.current.add(source.id);
     savePlaybackProgress(true);
     requestRef.current?.abort();
     const controller = new AbortController();
@@ -798,7 +824,9 @@ export default function Home() {
         signal: controller.signal
       });
       const result = await response.json() as WatchResult;
-      if (!response.ok || result.kind === "source-options") throw new Error("Source resolution failed.");
+      if (!response.ok || (result.kind !== "direct" && result.kind !== "hls" && result.kind !== "dash")) {
+        throw new Error("Source resolution failed.");
+      }
       if (!controller.signal.aborted) {
         setWatchResult(result);
         if (result.kind === "direct" || result.kind === "hls" || result.kind === "dash") {
@@ -808,10 +836,17 @@ export default function Home() {
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       if (!controller.signal.aborted) {
+        const nextSource = authorizedSourcesRef.current.find((candidate) =>
+          !attemptedAuthorizedSourcesRef.current.has(candidate.id)
+        );
+        if (nextSource) {
+          void selectAuthorizedSource(nextSource, true);
+          return;
+        }
         setPlayerError(true);
         setWatchResult({
           kind: "alternative",
-          message: "Could not resolve this authorised source. Choose another configured source."
+          message: "All configured authorised sources failed. ALFAMVIES could not verify another playable Italian-audio source."
         });
       }
     } finally {
@@ -823,6 +858,8 @@ export default function Home() {
     const sourceId = activeAuthorizedSourceId ||
       ((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") ? watchResult.sourceId || "" : "");
     if (!sourceId) return;
+    attemptedAuthorizedSourcesRef.current.clear();
+    attemptedAuthorizedSourcesRef.current.add(sourceId);
 
     requestRef.current?.abort();
     const controller = new AbortController();
@@ -1892,8 +1929,8 @@ export default function Home() {
               {!watchLoading && watchResult?.kind === "source-options" && (
                 <div className="watch-unavailable">
                   <img className="watch-unavailable-mark brand-logo" src="/icon.svg" alt="ALFAMVIES" />
-                  <h2>Choose a playback source</h2>
-                  <p>{watchResult.message}</p>
+                  <h2>Automatically selecting a playback source</h2>
+                  <p>{watchResult.message} ALFAMVIES will try the next configured source automatically if playback fails. You can still choose a source manually.</p>
                   <div className="watch-source-choices">
                     {authorizedSources.map((source) => (
                       <button className="watch-server-option" type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)}>
