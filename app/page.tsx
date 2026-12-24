@@ -334,7 +334,7 @@ function BrowseShelf({
                 </span>
                 <span className="cl-wide-copy">
                   <strong>{item.title}</strong>
-                  <span>{item.rating !== null ? "★ " + item.rating.toFixed(1) + "  ·  " : ""}{item.year || "Movie"} / Serie TV</span>
+                  <span>{item.rating !== null ? "★ " + item.rating.toFixed(1) + "  ·  " : ""}{item.year || "Movie"} / TV Shows</span>
                 </span>
               </>
             ) : (
@@ -1528,7 +1528,7 @@ export default function Home() {
         {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
         {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
-        {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>Nessuna raccolta è disponibile al momento.</strong><span>Prova una ricerca qui sopra.</span></div>}
+        {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>No collections are available right now.</strong><span>Try a search above.</span></div>}
         <DeferredGenreBrowser openTitle={openTitle} />
       </div>
 
