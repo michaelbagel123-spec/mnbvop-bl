@@ -85,8 +85,7 @@ try {
     pageSource.includes('loading="lazy"'),
     "Hero art must be prioritized and search/featured images must decode asynchronously and load lazily");
   assert.ok(pageSource.includes('img[data-src]') &&
-    pageSource.includes('root: track') &&
-    pageSource.includes('rootMargin: "0px 320px"') &&
+    pageSource.includes('rootMargin: "320px 320px"') &&
     pageSource.includes('image.src = source') &&
     cssSource.includes('content-visibility: auto'),
     "Horizontal catalogue shelves must defer off-screen posters and browser layout/paint work");
