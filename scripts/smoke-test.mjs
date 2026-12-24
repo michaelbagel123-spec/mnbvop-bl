@@ -78,9 +78,10 @@ try {
   for (const category of ["All", "Movies", "TV Shows", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
-  assert.ok(html.includes("Entertainment, all in one place"), "Homepage must show the restored provider directory");
-  assert.ok(html.includes("PROVIDER DIRECTORY"), "Homepage must include the provider directory section");
-  assert.ok(html.includes("Sources") && html.includes("universal-entertainment"), "Navigation must link to the provider directory");
+  assert.ok(!html.includes("Entertainment, all in one place") && !html.includes("Connected sources & supplier slots"),
+    "Homepage must not display the removed provider directory");
+  assert.ok(!html.includes('href="#universal-entertainment"'),
+    "Navigation must not link to the removed provider directory");
   assert.ok(!html.includes("This product uses the TMDB API"), "TMDB attribution must not clutter the homepage footer");
   assert.ok(html.includes("/credits"), "Homepage footer must link to the dedicated credits page");
   const credits = await request("/credits");
@@ -143,28 +144,7 @@ try {
     "Search metadata must not advertise Internet Archive as a source");
 
   const providersResponse = await request("/api/providers");
-  assert.equal(providersResponse.status, 200, "Provider directory must return HTTP 200");
-  const providerDirectory = await providersResponse.json();
-  assert.ok(Array.isArray(providerDirectory.categories), "Provider coverage must return category records");
-  assert.equal(providerDirectory.providers.length, 13, "The original 13 provider-directory entries must be preserved");
-  assert.equal(providerDirectory.providers.find((item) => item.id === "anilist")?.status, "metadata-only",
-    "AniList must be reported as a metadata-only provider, not a playback source");
-  for (const category of ["live-tv", "sports", "music", "games"]) {
-    assert.ok(providerDirectory.categories.some((item) => item.id === category),
-      "Provider coverage must include " + category);
-  }
-  assert.equal(providerDirectory.providers.find((item) => item.id === "vidy-embed")?.status, "review-required",
-    "Vidy must remain disabled until rights and commercial embedding are verified");
-  assert.equal(providerDirectory.providers.find((item) => item.id === "sofast")?.status, "partner-required",
-    "SoFast must not be presented as connected before a supplier agreement");
-  assert.ok(providerDirectory.providers.some((item) => item.id === "stremio-addons"),
-    "Provider directory must expose the allowlisted Stremio adapter");
-  if (process.env.ALFAMVIES_STREMIO_ADDONS_REVIEWED !== "true") {
-    assert.equal(providerDirectory.providers.find((item) => item.id === "stremio-addons")?.status, "needs-configuration",
-      "Stremio add-ons must remain disabled until an operator reviews and configures them");
-  }
-  assert.equal(providerDirectory.providers.find((item) => item.id === "sports-rights-partners")?.status, "partner-required",
-    "Sports streams must not be advertised as connected without rights");
+  assert.equal(providersResponse.status, 404, "The removed provider directory endpoint must not be exposed");
 
   const sportsSearch = await request("/api/search?q=football&type=sports");
   assert.equal(sportsSearch.status, 200, "Sports category search must return HTTP 200");

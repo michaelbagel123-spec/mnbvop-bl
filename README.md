@@ -16,8 +16,6 @@ The product architecture covers:
 - Music videos and concerts
 - Games
 
-The homepage's **Entertainment, all in one place** panel reports the difference between integrated playback, metadata-only discovery, a supplier that still needs configuration, and a category that needs a content-rights partner. The new `GET /api/providers` endpoint returns the same machine-readable coverage and provider directory.
-
 ## Provider architecture
 
 Adapters implement a shared contract in `lib/streaming/contracts.ts`. The current registry lives in `lib/streaming/registry.ts`; individual adapters are in `lib/streaming/adapters/`. Search returns normalized catalogue items. The primary playback path uses browser-playable direct files, HLS manifests or DASH manifests from configured providers. If none is available, the watch API also exposes a separate legacy external-server fallback; those embeds are clearly marked unverified and are not counted as Italian-audio-verified playback.
