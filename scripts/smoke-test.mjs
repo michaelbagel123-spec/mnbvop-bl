@@ -39,6 +39,16 @@ try {
 
   const home = await request("/");
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
+  const html = await home.text();
+  const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const configSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
+  const packageConfig = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const watchRouteSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const partnerFeedSource = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
+  const ciSource = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const pwaSource = await readFile(new URL("../app/components/pwa-install.tsx", import.meta.url), "utf8");
+  const serviceWorkerSource = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   for (const [header, expected] of [
     ["strict-transport-security", "max-age=63072000; includeSubDomains"],
     ["x-content-type-options", "nosniff"],
@@ -64,16 +74,6 @@ try {
     partnerFeedSource.includes("reader.read()") &&
     partnerFeedSource.includes("MAX_FEED_BYTES"),
     "Partner feed response size must be capped while streaming, not after buffering");
-  const html = await home.text();
-  const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
-  const configSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
-  const packageConfig = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  const watchRouteSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
-  const partnerFeedSource = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
-  const ciSource = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  const pwaSource = await readFile(new URL("../app/components/pwa-install.tsx", import.meta.url), "utf8");
-  const serviceWorkerSource = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.match(html, /ALFAMVIES/i, "Homepage must contain the ALFAMVIES brand");
   assert.ok(html.includes('name="theme-color" content="#05070b"'), "Browser theme color must match the new ALFAMVIES palette");
   assert.ok(html.includes('rel="manifest" href="/manifest.webmanifest"'), "Homepage must link its installable web manifest");
