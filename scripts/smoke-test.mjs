@@ -245,12 +245,12 @@ try {
     !watchSource.includes('kind: "vimeo"'),
     "Watch API must keep official provider links while refusing legacy unverified embed players");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
-    justWatchSource.includes('monetization === "FREE" ? "Gratis"') &&
-    justWatchSource.includes('monetization === "ADS" ? "Con pubblicità"') &&
-    justWatchSource.includes('monetization === "FLATRATE" ? "Abbonamento"') &&
-    justWatchSource.includes('monetization === "RENT" ? "Noleggio"') &&
-    justWatchSource.includes('monetization === "BUY" ? "Acquisto"'),
-    "JustWatch lookup must cover Italian movie and series free, ad-supported, subscription, rent and buy offers");
+    justWatchSource.includes('monetization === "FREE" ? "Free"') &&
+    justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
+    justWatchSource.includes('monetization === "FLATRATE" ? "Subscription"') &&
+    justWatchSource.includes('monetization === "RENT" ? "Rent"') &&
+    justWatchSource.includes('monetization === "BUY" ? "Buy"'),
+    "JustWatch lookup must cover English movie and TV show free, ad-supported, subscription, rent and buy labels");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
     pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
     "Playback must use the edge-to-edge cinematic player with compact overlay controls");
