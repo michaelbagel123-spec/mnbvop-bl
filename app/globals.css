@@ -3606,3 +3606,10 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
     -webkit-backdrop-filter:blur(14px) saturate(130%);
   }
 }
+
+
+/* Off-screen catalogue rows do not need layout and paint work yet. */
+.cl-section:not(.cl-search-results) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 370px;
+}
