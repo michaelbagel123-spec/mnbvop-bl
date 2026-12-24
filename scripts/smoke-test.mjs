@@ -284,9 +284,9 @@ try {
     pageSource.includes("streamlyServerMenuOpen") &&
     pageSource.includes("iframeRef") &&
     pageSource.includes("Page responded") &&
-    pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
+    !pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
     !pageSource.includes('kind: "vimeo"'),
-    "The player must expose the legacy server menu and clearly mark external audio as unverified");
+    "The player must retain the legacy server menu while omitting the external-player audio label");
   assert.ok(watchSource.includes('kind: "source-options"') &&
     watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
     pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
