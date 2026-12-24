@@ -41,7 +41,7 @@ function mapItem(item: TmdbItem, fallbackType?: "movie" | "tv"): ShelfItem | nul
     id: "tmdb:" + mediaType + ":" + item.id,
     title,
     year: (item.release_date || item.first_air_date || "").slice(0, 4),
-    overview: item.overview || "Scopri di più su questo titolo.",
+    overview: item.overview || "Discover more about this title.",
     poster: posterUrl(item.poster_path, "w342"),
     backdrop: posterUrl(item.backdrop_path, "w1280"),
     rating: typeof item.vote_average === "number" && item.vote_average > 0
@@ -63,7 +63,7 @@ function mapCinemetaItem(item: CinemetaMovie, type: CinemetaType): ShelfItem | n
     id: "cinemeta:" + type + ":" + imdbId,
     title,
     year: yearValue,
-    overview: item.description || "Scopri di più su questo titolo.",
+    overview: item.description || "Discover more about this title.",
     poster: item.poster || null,
     backdrop: item.background || null,
     rating: Number.isFinite(ratingValue) ? ratingValue : null,
@@ -156,16 +156,16 @@ export async function GET() {
     const action = genreMatches(/action|adventure/i);
     const featuredItems = [...movies.slice(0, 5), ...series.slice(0, 3)];
     const shelves = [
-      { id: "top10", title: "Top 10 su ALFAMVIES", eyebrow: "I titoli più visti del momento", description: "I titoli più visti del momento", items: topTen },
-      { id: "current-tv", title: "Serie TV in onda e in arrivo", eyebrow: "Nuovi episodi e anteprime in arrivo", description: "Nuovi episodi e anteprime in arrivo", items: series },
-      { id: "animation-films", title: "Film d'animazione", eyebrow: "Film animati e anime", description: "Scopri film d'animazione, classici e anime.", items: animationFilms },
-      { id: "animation-series", title: "Serie d'animazione", eyebrow: "Serie animate e anime", description: "Scopri serie animate, cartoni e anime.", items: animationSeries },
-      { id: "trending", title: "Di tendenza questa settimana", eyebrow: "Cosa si guarda questa settimana", description: "Cosa si guarda questa settimana", items: mixed },
-      { id: "top-rated", title: "I più votati", eyebrow: "Film acclamati e grandi classici", description: "Film acclamati e grandi classici", items: topRated },
-      { id: "sci-fi", title: "Fantascienza e universi futuri", eyebrow: "Odissee spaziali, futuri distopici e realtà alternative", description: "Odissee spaziali, futuri distopici e realtà alternative", items: sciFi },
-      { id: "action", title: "Azione ad alta intensità", eyebrow: "Grandi scene, alta tensione e ritmo travolgente", description: "Grandi scene, alta tensione e ritmo travolgente", items: action },
-      { id: "anime", title: "Anime popolari", eyebrow: "Anime del momento e preferiti dai fan", description: "Anime del momento e preferiti dai fan", items: anime },
-      { id: "anime-season", title: "In onda questa stagione", eyebrow: "Anime in corso di pubblicazione", description: "Anime indicati come in corso su AniList", items: currentSeasonAnime }
+      { id: "top10", title: "ALFAMVIES Top 10", eyebrow: "Most-watched titles right now", description: "Most-watched titles right now", items: topTen },
+      { id: "current-tv", title: "Now Airing & Upcoming TV", eyebrow: "New episodes and upcoming premieres", description: "New episodes and upcoming premieres", items: series },
+      { id: "animation-films", title: "Animated Movies", eyebrow: "Animated films and anime", description: "Explore animated films, classics and anime.", items: animationFilms },
+      { id: "animation-series", title: "Animated Series", eyebrow: "Animated series and anime", description: "Explore animated series, cartoons and anime.", items: animationSeries },
+      { id: "trending", title: "Trending This Week", eyebrow: "What people are watching this week", description: "What people are watching this week", items: mixed },
+      { id: "top-rated", title: "Top Rated", eyebrow: "Critically acclaimed films and timeless classics", description: "Critically acclaimed films and timeless classics", items: topRated },
+      { id: "sci-fi", title: "Sci-Fi & Future Worlds", eyebrow: "Space odysseys, dystopian futures and alternate realities", description: "Space odysseys, dystopian futures and alternate realities", items: sciFi },
+      { id: "action", title: "High-Octane Action", eyebrow: "Big set pieces, high stakes and nonstop action", description: "Big set pieces, high stakes and nonstop action", items: action },
+      { id: "anime", title: "Popular Anime", eyebrow: "Trending anime and fan favourites", description: "Trending anime and fan favourites", items: anime },
+      { id: "anime-season", title: "Airing This Season", eyebrow: "Currently releasing anime", description: "Anime listed as currently airing on AniList", items: currentSeasonAnime }
     ].filter((shelf) => shelf.items.length > 0);
 
     return NextResponse.json({
@@ -198,34 +198,34 @@ export async function GET() {
     trendingAnime,
     seasonalAnime
   ] = await Promise.all([
-    tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/week", { language: "it-IT" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/day", { language: "it-IT" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/movie/now_playing", { language: "it-IT", region, page: "1" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/movie/upcoming", { language: "it-IT", region, page: "1" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/movie/popular", { language: "it-IT", region, page: "1" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/tv/popular", { language: "it-IT", page: "1" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/movie/top_rated", { language: "it-IT", region, page: "1" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/tv/top_rated", { language: "it-IT", page: "1" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/tv/airing_today", { language: "it-IT", page: "1" }),
-    tmdbRequest<{ results?: TmdbItem[] }>("/tv/on_the_air", { language: "it-IT", page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/week", { language: "en-US" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/trending/all/day", { language: "en-US" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/movie/now_playing", { language: "en-US", region, page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/movie/upcoming", { language: "en-US", region, page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/movie/popular", { language: "en-US", region, page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/tv/popular", { language: "en-US", page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/movie/top_rated", { language: "en-US", region, page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/tv/top_rated", { language: "en-US", page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/tv/airing_today", { language: "en-US", page: "1" }),
+    tmdbRequest<{ results?: TmdbItem[] }>("/tv/on_the_air", { language: "en-US", page: "1" }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
-      language: "it-IT", sort_by: "popularity.desc", with_genres: "16",
+      language: "en-US", sort_by: "popularity.desc", with_genres: "16",
       with_original_language: "ja", page: "1"
     }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/tv", {
-      language: "it-IT", sort_by: "popularity.desc", with_genres: "16",
+      language: "en-US", sort_by: "popularity.desc", with_genres: "16",
       with_original_language: "ja", page: "1"
     }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
-      language: "it-IT", sort_by: "popularity.desc", with_genres: "16",
+      language: "en-US", sort_by: "popularity.desc", with_genres: "16",
       without_original_language: "ja", page: "1"
     }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/tv", {
-      language: "it-IT", sort_by: "popularity.desc", with_genres: "16",
+      language: "en-US", sort_by: "popularity.desc", with_genres: "16",
       without_original_language: "ja", page: "1"
     }),
     tmdbRequest<{ results?: TmdbItem[] }>("/discover/movie", {
-      language: "it-IT", sort_by: "popularity.desc", with_genres: "99", page: "1"
+      language: "en-US", sort_by: "popularity.desc", with_genres: "99", page: "1"
     }),
     getAniListTrendingAnime(20),
     getAniListSeasonalAnime(20)
@@ -266,16 +266,16 @@ export async function GET() {
   const sciFi = [...trendingItems, ...topRatedMovies, ...topSeriesItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 20);
   const action = [...inTheaters, ...trendingItems].filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index).slice(0, 20);
   const shelves = [
-    { id: "top10", title: "Top 10 su ALFAMVIES", eyebrow: "I titoli più visti del momento", description: "I titoli più visti del momento", items: topTen },
-    { id: "current-tv", title: "Serie TV in onda e in arrivo", eyebrow: "Nuovi episodi e anteprime in arrivo", description: "Nuovi episodi e anteprime in arrivo", items: currentTv },
-    { id: "animation-films", title: "Film d'animazione", eyebrow: "Film animati e anime", description: "Scopri film d'animazione, classici e anime.", items: animationFilms },
-    { id: "animation-series", title: "Serie d'animazione", eyebrow: "Serie animate e anime", description: "Scopri serie animate, cartoni e anime.", items: animationSeries },
-    { id: "trending", title: "Di tendenza questa settimana", eyebrow: "Cosa si guarda questa settimana", description: "Cosa si guarda questa settimana", items: trendingItems },
-    { id: "top-rated", title: "I più votati", eyebrow: "Film acclamati e grandi classici", description: "Film acclamati e grandi classici", items: topRated },
-    { id: "sci-fi", title: "Fantascienza e universi futuri", eyebrow: "Odissee spaziali, futuri distopici e realtà alternative", description: "Odissee spaziali, futuri distopici e realtà alternative", items: sciFi },
-    { id: "action", title: "Azione ad alta intensità", eyebrow: "Grandi scene, alta tensione e ritmo travolgente", description: "Grandi scene, alta tensione e ritmo travolgente", items: action },
-    { id: "anime", title: "Anime popolari", eyebrow: "Anime del momento e preferiti dai fan", description: "Anime del momento e preferiti dai fan", items: anilistAnimeItems.length ? anilistAnimeItems : tmdbAnimeItems },
-    { id: "anime-season", title: "In onda questa stagione", eyebrow: "Anime in corso di pubblicazione", description: "Anime indicati come in corso su AniList", items: currentSeasonAnimeItems }
+    { id: "top10", title: "ALFAMVIES Top 10", eyebrow: "Most-watched titles right now", description: "Most-watched titles right now", items: topTen },
+    { id: "current-tv", title: "Now Airing & Upcoming TV", eyebrow: "New episodes and upcoming premieres", description: "New episodes and upcoming premieres", items: currentTv },
+    { id: "animation-films", title: "Animated Movies", eyebrow: "Animated films and anime", description: "Explore animated films, classics and anime.", items: animationFilms },
+    { id: "animation-series", title: "Animated Series", eyebrow: "Animated series and anime", description: "Explore animated series, cartoons and anime.", items: animationSeries },
+    { id: "trending", title: "Trending This Week", eyebrow: "What people are watching this week", description: "What people are watching this week", items: trendingItems },
+    { id: "top-rated", title: "Top Rated", eyebrow: "Critically acclaimed films and timeless classics", description: "Critically acclaimed films and timeless classics", items: topRated },
+    { id: "sci-fi", title: "Sci-Fi & Future Worlds", eyebrow: "Space odysseys, dystopian futures and alternate realities", description: "Space odysseys, dystopian futures and alternate realities", items: sciFi },
+    { id: "action", title: "High-Octane Action", eyebrow: "Big set pieces, high stakes and nonstop action", description: "Big set pieces, high stakes and nonstop action", items: action },
+    { id: "anime", title: "Popular Anime", eyebrow: "Trending anime and fan favourites", description: "Trending anime and fan favourites", items: anilistAnimeItems.length ? anilistAnimeItems : tmdbAnimeItems },
+    { id: "anime-season", title: "Airing This Season", eyebrow: "Currently releasing anime", description: "Anime listed as currently airing on AniList", items: currentSeasonAnimeItems }
   ].filter((shelf) => shelf.items.length > 0);
   const featuredItems = trendingItems.length ? trendingItems.slice(0, 8) : [...inTheaters.slice(0, 5), ...topSeriesItems.slice(0, 3)];
   return NextResponse.json({

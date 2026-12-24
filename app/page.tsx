@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { DeferredGenreBrowser } from "@/app/components/deferred-genre-browser";
 import { PWAInstallButton } from "@/app/components/pwa-install";
+import { UniversalEntertainmentHub } from "@/app/components/universal-entertainment-hub";
 
 type MediaType = "movie" | "tv" | "live";
 type Category = "all" | "movie" | "series" | "anime" | "cartoon" | "documentary" | "live-tv" | "sports" | "music" | "games";
@@ -102,9 +103,9 @@ function audioTrackLabel(label: string | undefined, language: string | undefined
   if (cleanLabel && !/^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})?$/i.test(cleanLabel)) return cleanLabel;
 
   const code = language?.trim() || cleanLabel;
-  if (!code) return `Traccia ${index + 1}`;
+  if (!code) return `Track ${index + 1}`;
   try {
-    return new Intl.DisplayNames(["it"], { type: "language" }).of(code.replace(/_/g, "-")) || code;
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code.replace(/_/g, "-")) || code;
   } catch {
     return code;
   }
@@ -138,7 +139,7 @@ function audioLanguageQuery(): string {
 type DubLanguageOption = { code: string; label: string; flag: string; aliases: string[] };
 
 const DUB_LANGUAGE_OPTIONS: DubLanguageOption[] = [
-  { code: "it", label: "Italiano", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] }
+  { code: "it", label: "Italian", flag: "🇮🇹", aliases: ["ita", "italian", "italiano"] }
 ];
 
 function matchesDubLanguage(track: AudioTrackOption, option: DubLanguageOption): boolean {
@@ -176,10 +177,10 @@ type WatchResult =
 
 function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchOffer[]; floating?: boolean }) {
   return (
-    <section className={"watch-justwatch-offers" + (floating ? " is-floating" : "")} aria-label="Servizi di streaming ufficiali in Italia">
+    <section className={"watch-justwatch-offers" + (floating ? " is-floating" : "")} aria-label="Official streaming services in Italy">
       <div className="watch-justwatch-heading">
-        <strong>Servizi di streaming ufficiali in Italia</strong>
-        <span>JustWatch · film e serie</span>
+        <strong>Official streaming services in Italy</strong>
+        <span>JustWatch · movies and TV</span>
       </div>
       <div className="watch-justwatch-list">
         {offers.map((offer) => (
@@ -195,26 +196,26 @@ function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchO
           </a>
         ))}
       </div>
-      <p className="watch-justwatch-note">Si apre il player del servizio. ALFAMVIES non ospita né ritrasmette i video: verifica lì la disponibilità dell'audio italiano.</p>
+      <p className="watch-justwatch-note">This opens the service's own player. ALFAMVIES does not host or retransmit videos; check Italian-audio availability on that service.</p>
     </section>
   );
 }
 
 const categoryLabels: Array<{ id: Category; label: string; shelf: string }> = [
-  { id: "all", label: "Tutti", shelf: "all" },
-  { id: "movie", label: "Film", shelf: "movies" },
-  { id: "series", label: "Serie TV", shelf: "series" },
+  { id: "all", label: "All", shelf: "all" },
+  { id: "movie", label: "Movies", shelf: "movies" },
+  { id: "series", label: "TV Shows", shelf: "series" },
   { id: "anime", label: "Anime", shelf: "anime" },
-  { id: "cartoon", label: "Cartoni", shelf: "cartoons" },
-  { id: "documentary", label: "Documentari", shelf: "documentaries" },
-  { id: "live-tv", label: "TV in diretta", shelf: "live-tv" },
-  { id: "sports", label: "Sport", shelf: "sports" },
-  { id: "music", label: "Musica", shelf: "music" },
-  { id: "games", label: "Giochi", shelf: "games" }
+  { id: "cartoon", label: "Cartoons", shelf: "cartoons" },
+  { id: "documentary", label: "Documentaries", shelf: "documentaries" },
+  { id: "live-tv", label: "Live TV", shelf: "live-tv" },
+  { id: "sports", label: "Sports", shelf: "sports" },
+  { id: "music", label: "Music", shelf: "music" },
+  { id: "games", label: "Games", shelf: "games" }
 ];
 
 function categoryLabel(category: Category) {
-  return categoryLabels.find((item) => item.id === category)?.label || "Film";
+  return categoryLabels.find((item) => item.id === category)?.label || "Movies";
 }
 
 function normalizeSearchTerm(value: string): string {
@@ -252,7 +253,7 @@ function TitleCard({
             : <span className="poster-placeholder"><span>✦</span><small>ALFAMVIES</small></span>}
           <span className="poster-shade" />
           <span className="poster-play"><span>↗</span></span>
-          {item.directAvailable && <span className="card-source-tag">NEL PLAYER</span>}
+          {item.directAvailable && <span className="card-source-tag">IN PLAYER</span>}
           {rank && <span className="rank-number">{rank}</span>}
         </span>
         <span className="title-card-copy">
@@ -260,15 +261,15 @@ function TitleCard({
             <strong>{item.title}</strong>
             {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
           </span>
-          <span className="title-meta">{item.year || "Film"} <i>•</i> {item.mediaType === "live" ? "In diretta" : item.mediaType === "tv" ? "Serie TV" : "Film"}</span>
+          <span className="title-meta">{item.year || "Movie"} <i>•</i> {item.mediaType === "live" ? "Live" : item.mediaType === "tv" ? "TV Shows" : "Movie"}</span>
         </span>
       </button>
       <button
         type="button"
         className={"cl-search-save" + (saved ? " is-saved" : "")}
         onClick={onToggleSave}
-        aria-label={saved ? "Rimuovi " + item.title + " dalla tua libreria" : "Aggiungi " + item.title + " alla tua libreria"}
-        title={saved ? "Rimuovi dalla libreria" : "Aggiungi alla libreria"}
+        aria-label={saved ? "Remove " + item.title + " from your library" : "Add " + item.title + " to your library"}
+        title={saved ? "Remove from library" : "Add to library"}
       >
         {saved ? "✓" : "+"}
       </button>
@@ -304,17 +305,17 @@ function BrowseShelf({
           <p>{shelf.description || shelf.eyebrow}</p>
         </div>
         <div className="cl-slider-controls">
-          <button type="button" onClick={() => scrollTrack(-1)} aria-label={"Scorri " + shelf.title + " a sinistra"}>
+          <button type="button" onClick={() => scrollTrack(-1)} aria-label={"Scroll " + shelf.title + " left"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
           </button>
-          <button type="button" onClick={() => scrollTrack(1)} aria-label={"Scorri " + shelf.title + " a destra"}>
+          <button type="button" onClick={() => scrollTrack(1)} aria-label={"Scroll " + shelf.title + " right"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg>
           </button>
         </div>
       </div>
       <div ref={trackRef} className={"cl-slider-track cl-gutter" + (isTopTen ? " cl-slider-topten" : isWide ? " cl-slider-wide" : "")}>
         {shelf.items.map((item, index) => (
-          <button type="button" key={item.id} className={isTopTen ? "cl-topten-card" : isWide ? "cl-wide-card" : "cl-poster-card"} onClick={() => void openTitle(item)} aria-label={"Apri " + item.title}>
+          <button type="button" key={item.id} className={isTopTen ? "cl-topten-card" : isWide ? "cl-wide-card" : "cl-poster-card"} onClick={() => void openTitle(item)} aria-label={"Open " + item.title}>
             {isTopTen ? (
               <>
                 <span className="cl-topten-artline">
@@ -324,7 +325,7 @@ function BrowseShelf({
                     <span className="cl-card-play" aria-hidden="true">▶</span>
                   </span>
                 </span>
-                <span className="cl-topten-copy"><strong>{item.title}</strong><small>{item.year || "Film"}</small></span>
+                <span className="cl-topten-copy"><strong>{item.title}</strong><small>{item.year || "Movie"}</small></span>
               </>
             ) : isWide ? (
               <>
@@ -334,7 +335,7 @@ function BrowseShelf({
                 </span>
                 <span className="cl-wide-copy">
                   <strong>{item.title}</strong>
-                  <span>{item.rating !== null ? "★ " + item.rating.toFixed(1) + "  ·  " : ""}{item.year || "Film"} / Serie TV</span>
+                  <span>{item.rating !== null ? "★ " + item.rating.toFixed(1) + "  ·  " : ""}{item.year || "Movie"} / TV Shows</span>
                 </span>
               </>
             ) : (
@@ -347,11 +348,11 @@ function BrowseShelf({
                       <i style={{ width: item.progressPercent + "%" }} />
                     </span>
                   )}
-                  {item.directAvailable && <span className="cl-source-pill">NEL PLAYER</span>}
+                  {item.directAvailable && <span className="cl-source-pill">IN PLAYER</span>}
                 </span>
                 <span className="cl-poster-copy">
                   <strong>{item.title}</strong>
-                  <small>{item.year || "Film"} <i>·</i> {item.mediaType === "tv" ? "Serie TV" : "Film"}</small>
+                  <small>{item.year || "Movie"} <i>·</i> {item.mediaType === "tv" ? "TV Shows" : "Movie"}</small>
                 </span>
               </>
             )}
@@ -603,7 +604,7 @@ export default function Home() {
         "/api/search?q=" + encodeURIComponent(value) + "&type=" + selectedCategory,
         { signal: controller.signal }
       );
-      if (!response.ok) throw new Error("Ricerca non riuscita.");
+      if (!response.ok) throw new Error("Search failed.");
       const data = await response.json() as { results?: CatalogueItem[]; message?: string };
       if (!controller.signal.aborted) {
         const items = Array.isArray(data.results) ? data.results : [];
@@ -620,7 +621,7 @@ export default function Home() {
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setSearchItems([]);
-      setSearchError("La ricerca non è disponibile al momento. Riprova.");
+      setSearchError("Search is temporarily unavailable. Please try again.");
     } finally {
       if (!controller.signal.aborted) setSearchLoading(false);
     }
@@ -700,7 +701,7 @@ export default function Home() {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setWatchResult({
         kind: "alternative",
-        message: "ALFAMVIES non è riuscito a verificare una fonte autorizzata e riproducibile per questo titolo."
+        message: "ALFAMVIES could not verify an authorised playable source for this title."
       });
     } finally {
       if (!controller.signal.aborted) setWatchLoading(false);
@@ -732,7 +733,7 @@ export default function Home() {
         signal: controller.signal
       });
       const result = await response.json() as WatchResult;
-      if (!response.ok || result.kind === "source-options") throw new Error("Risoluzione della fonte non riuscita.");
+      if (!response.ok || result.kind === "source-options") throw new Error("Source resolution failed.");
       if (!controller.signal.aborted) {
         setWatchResult(result);
         if (result.kind === "direct" || result.kind === "hls" || result.kind === "dash") {
@@ -745,7 +746,7 @@ export default function Home() {
         setPlayerError(true);
         setWatchResult({
           kind: "alternative",
-          message: "Impossibile risolvere questa fonte autorizzata. Scegli un’altra fonte configurata."
+          message: "Could not resolve this authorised source. Choose another configured source."
         });
       }
     } finally {
@@ -778,7 +779,7 @@ export default function Home() {
       const response = await fetch(url, { cache: "no-store", signal: controller.signal });
       const result = await response.json() as WatchResult;
       if (!response.ok || (result.kind !== "direct" && result.kind !== "hls" && result.kind !== "dash")) {
-        throw new Error("Impossibile risolvere la fonte dell’episodio.");
+        throw new Error("Could not resolve the episode source.");
       }
       if (!controller.signal.aborted) {
         setWatchResult({ ...result, sourceId: result.sourceId || sourceId });
@@ -1385,58 +1386,60 @@ export default function Home() {
             <img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" />
             <span>ALFAMVIES<span className="wordmark-period">.</span></span>
           </a>
-          <nav className="cl-primary-nav" aria-label="Navigazione principale">
+          <nav className="cl-primary-nav" aria-label="Main navigation">
             <a className="is-active" href="#home">Home</a>
-            <a href="#discover">Film</a>
-            <a href="#current-tv">Serie TV</a>
-            <a href="#animation-films">Animazione</a>
-            <a href="#continue-watching">Cronologia</a>
-            <a href="#my-list">La mia lista</a>
+            <a href="#discover">Movies</a>
+            <a href="#current-tv">TV Shows</a>
+            <a href="#animation-films">Animation</a>
+            <a href="#continue-watching">Watch History</a>
+            <a href="#my-list">My List</a>
+            <a href="#universal-entertainment">Sources</a>
           </nav>
           <div className="cl-header-actions">
-            <button className="cl-header-search" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Cerca nel catalogo">
+            <button className="cl-header-search" type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Search the catalogue">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-              <span>Cerca</span><kbd>Ctrl K</kbd>
+              <span>Search</span><kbd>Ctrl K</kbd>
             </button>
             <PWAInstallButton />
-            <a className="cl-header-library" href="#my-list" aria-label="Apri la libreria" title="Libreria">
+            <a className="cl-header-library" href="#my-list" aria-label="Open library" title="Library">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-3.5L6 21z" /></svg>
               {myList.length > 0 && <span>{myList.length}</span>}
             </a>
-            <button className="cl-mobile-menu-button" type="button" onClick={() => setMobileNavOpen((open) => !open)} aria-label="Apri o chiudi la navigazione" aria-expanded={mobileNavOpen}>
+            <button className="cl-mobile-menu-button" type="button" onClick={() => setMobileNavOpen((open) => !open)} aria-label="Open or close navigation" aria-expanded={mobileNavOpen}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mobileNavOpen ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
             </button>
           </div>
         </div>
         {mobileNavOpen && (
-          <nav className="cl-mobile-nav" aria-label="Navigazione mobile">
+          <nav className="cl-mobile-nav" aria-label="Mobile navigation">
             <a href="#home" onClick={() => setMobileNavOpen(false)}>Home</a>
-            <a href="#discover" onClick={() => setMobileNavOpen(false)}>Film</a>
-            <a href="#current-tv" onClick={() => setMobileNavOpen(false)}>Serie TV</a>
-            <a href="#animation-films" onClick={() => setMobileNavOpen(false)}>Animazione</a>
-            <a href="#my-list" onClick={() => setMobileNavOpen(false)}>La mia lista</a>
+            <a href="#discover" onClick={() => setMobileNavOpen(false)}>Movies</a>
+            <a href="#current-tv" onClick={() => setMobileNavOpen(false)}>TV Shows</a>
+            <a href="#animation-films" onClick={() => setMobileNavOpen(false)}>Animation</a>
+            <a href="#my-list" onClick={() => setMobileNavOpen(false)}>My List</a>
+            <a href="#universal-entertainment" onClick={() => setMobileNavOpen(false)}>Sources</a>
           </nav>
         )}
       </header>
 
       <aside className="cl-rail" aria-label="Navigazione rapida">
         <a className="is-current" href="#home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
-        <a href="#discover" aria-label="Scopri i titoli" title="Scopri"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4M11 7v8M7 11h8"/></svg></a>
-        <a href="#genres" aria-label="Generi" title="Generi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-8.8-9.1C2.1 7.1 4.4 4 7.7 4c1.9 0 3.4 1 4.3 2.4C12.9 5 14.4 4 16.3 4c3.3 0 5.6 3.1 4.5 6.9C19.5 15.4 12 20 12 20z"/></svg></a>
-        <a href="#my-list" aria-label="La mia lista" title="La mia lista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.6L6 21z"/></svg></a>
-        <a href="/credits" aria-label="Crediti e fonti" title="Crediti e fonti"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.8 1.4c-1.1 1.2-2.3 1.5-2.3 3.1M12 17.5h.01"/></svg></a>
+        <a href="#discover" aria-label="Discover titles" title="Discover"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m16.5 16.5 4 4M11 7v8M7 11h8"/></svg></a>
+        <a href="#genres" aria-label="Genres" title="Genres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-8.8-9.1C2.1 7.1 4.4 4 7.7 4c1.9 0 3.4 1 4.3 2.4C12.9 5 14.4 4 16.3 4c3.3 0 5.6 3.1 4.5 6.9C19.5 15.4 12 20 12 20z"/></svg></a>
+        <a href="#my-list" aria-label="My List" title="My List"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.6L6 21z"/></svg></a>
+        <a href="/credits" aria-label="Credits and data sources" title="Credits and sources"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.8 1.4c-1.1 1.2-2.3 1.5-2.3 3.1M12 17.5h.01"/></svg></a>
       </aside>
 
       {searchOpen && (
-        <div className="cl-search-panel" role="dialog" aria-label="Cerca nel catalogo">
+        <div className="cl-search-panel" role="dialog" aria-label="Search the catalogue">
           <form onSubmit={submitSearch}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-            <input ref={searchRef} autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cerca film, serie TV e anime" aria-label="Cerca titoli" />
-            <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Categoria di ricerca">
+            <input ref={searchRef} autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search movies, TV shows and anime" aria-label="Search titles" />
+            <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
               {categoryLabels.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
             </select>
-            <button type="submit" disabled={!query.trim() || searchLoading}>{searchLoading ? "Ricerca…" : "Cerca"}</button>
-            <button className="cl-search-close" type="button" onClick={() => setSearchOpen(false)} aria-label="Chiudi la ricerca">×</button>
+            <button type="submit" disabled={!query.trim() || searchLoading}>{searchLoading ? "Searching…" : "Search"}</button>
+            <button className="cl-search-close" type="button" onClick={() => setSearchOpen(false)} aria-label="Close search">×</button>
           </form>
         </div>
       )}
@@ -1464,42 +1467,42 @@ export default function Home() {
             {discoveryLoading && <div className="cl-hero-loading"><span /><span /><span /><span /></div>}
             {!discoveryLoading && activeFilmd && (
               <>
-                <div className="cl-hero-progress" aria-label="Titoli in evidenza">
+                <div className="cl-hero-progress" aria-label="Featured titles">
                   {featuredItems.slice(0, 8).map((item, index) => (
                     <button type="button" key={item.id} className={index === featuredIndex ? "is-active" : ""} onClick={() => setFilmdIndex(index)} aria-label={"Mostra " + item.title} aria-current={index === featuredIndex ? "true" : undefined}><span /></button>
                   ))}
                 </div>
                 <div className="cl-eyebrow cl-hero-eyebrow">
-                  <span className="cl-eyebrow-line" />Di tendenza oggi<span className="cl-eyebrow-slash">/</span><b>No. {String(featuredIndex + 1).padStart(2, "0")}</b>
+                  <span className="cl-eyebrow-line" />Trending Today<span className="cl-eyebrow-slash">/</span><b>No. {String(featuredIndex + 1).padStart(2, "0")}</b>
                 </div>
                 <h1 key={activeFilmd.id}>{activeFilmd.title}</h1>
                 <div className="cl-hero-meta">
                   {activeFilmd.rating !== null && <span className="cl-hero-rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.55 4.45 1.08 6.28L12 17.15l-5.63 2.98 1.08-6.28L2.9 9.4l6.3-.9z" /></svg>{activeFilmd.rating.toFixed(1)}</span>}
-                  <i /><span>{activeFilmd.year || "Film"}</span><i /><span>{activeFilmd.mediaType === "tv" ? "Serie TV" : "Film"}</span>
+                  <i /><span>{activeFilmd.year || "Movie"}</span><i /><span>{activeFilmd.mediaType === "tv" ? "TV Shows" : "Movie"}</span>
                 </div>
                 <p className="cl-hero-description">{activeFilmd.overview}</p>
                 <div className="cl-hero-actions">
-                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFilmd)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Guarda</span></button>
+                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFilmd)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Watch</span></button>
                   
-                  <button className={myList.some((item) => item.id === activeFilmd.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFilmd)} aria-label="Aggiungi o rimuovi dalla lista personale" title="Aggiungi alla libreria">
+                  <button className={myList.some((item) => item.id === activeFilmd.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFilmd)} aria-label="Add or remove from My List" title="Add to library">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFilmd.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
                   </button>
                 </div>
               </>
             )}
             {!discoveryLoading && !activeFilmd && (
-              <><div className="cl-eyebrow cl-hero-eyebrow"><span className="cl-eyebrow-line" />ALFAMVIES</div><h1>Trova il tuo prossimo film preferito.</h1><p className="cl-hero-description">{discoveryError || "Scopri film, serie TV e anime."}</p></>
+              <><div className="cl-eyebrow cl-hero-eyebrow"><span className="cl-eyebrow-line" />ALFAMVIES</div><h1>Find your next favourite movie.</h1><p className="cl-hero-description">{discoveryError || "Discover movies, TV shows and anime."}</p></>
             )}
           </div>
           {!discoveryLoading && featuredItems.length > 1 && (
             <aside className="cl-up-next">
-              <div className="cl-up-next-title"><span>In arrivo</span><small>IN EVIDENZA</small></div>
+              <div className="cl-up-next-title"><span>Up Next</span><small>FEATURED</small></div>
               {Array.from({ length: Math.min(3, featuredItems.length - 1) }).map((_, index) => {
                 const item = featuredItems[(featuredIndex + index + 1) % featuredItems.length];
                 return (
                   <button type="button" key={item.id} className="cl-next-card" onClick={() => setFilmdIndex((featuredIndex + index + 1) % featuredItems.length)}>
                     <span className="cl-next-art">{item.poster || item.backdrop ? <img src={item.poster || item.backdrop || ""} alt="" width={342} height={513} loading="lazy" decoding="async" /> : <span>ALFA</span>}</span>
-                    <span className="cl-next-copy"><small>No. {String((featuredIndex + index + 1) % featuredItems.length + 1).padStart(2, "0")}</small><strong>{item.title}</strong><em>{item.year} / {item.mediaType === "tv" ? "Serie TV" : "Film"}</em></span>
+                    <span className="cl-next-copy"><small>No. {String((featuredIndex + index + 1) % featuredItems.length + 1).padStart(2, "0")}</small><strong>{item.title}</strong><em>{item.year} / {item.mediaType === "tv" ? "TV Shows" : "Movie"}</em></span>
                     <span className="cl-next-arrow">↗</span>
                   </button>
                 );
@@ -1514,28 +1517,30 @@ export default function Home() {
         {searched && (
           <section className="cl-section cl-search-results" aria-live="polite">
             <div className="cl-section-heading cl-gutter">
-              <div className="cl-section-heading-copy"><div className="cl-eyebrow cl-section-number">SEARCH RESULTS · {categoryLabel(category).toUpperCase()}</div><h2>“{query}”</h2><p>{searchItems.length} titoli trovati</p></div>
-              <button type="button" className="cl-clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Cancella ×</button>
+              <div className="cl-section-heading-copy"><div className="cl-eyebrow cl-section-number">SEARCH RESULTS · {categoryLabel(category).toUpperCase()}</div><h2>“{query}”</h2><p>{searchItems.length} titles found</p></div>
+              <button type="button" className="cl-clear-search" onClick={() => { setSearched(false); setSearchItems([]); setQuery(""); }}>Clear ×</button>
             </div>
             {searchLoading && <div className="loading-shelf"><span /><span /><span /><span /><span /></div>}
             {!searchLoading && searchItems.length > 0 && <div className="title-grid cl-gutter cl-results-grid">{searchItems.map((item) => <TitleCard item={item} key={item.id} openTitle={openTitle} saved={myList.some((saved) => saved.id === item.id)} onToggleSave={() => toggleMyList(item)} />)}</div>}
-            {!searchLoading && searchItems.length === 0 && !searchError && <div className="cl-gutter cl-no-results"><strong>{searchMessage ? "Questa categoria non è ancora collegata" : "Nessun titolo corrispondente"}</strong><span>{searchMessage || "Prova un’altra ricerca."}</span></div>}
+            {!searchLoading && searchItems.length === 0 && !searchError && <div className="cl-gutter cl-no-results"><strong>{searchMessage ? "This category is not connected yet" : "No matching titles found"}</strong><span>{searchMessage || "Try another search."}</span></div>}
           </section>
         )}
         {!searched && discoveryLoading && <div className="cl-gutter cl-loading-rows"><div className="loading-shelf"><span /><span /><span /><span /><span /></div><div className="loading-shelf"><span /><span /><span /><span /><span /></div></div>}
-        {!searched && !discoveryLoading && discoveryError && <div className="cl-gutter"><div className="catalogue-error" role="alert"><strong>Catalogo temporaneamente non disponibile</strong><p>{discoveryError}</p></div></div>}
-        {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continua a guardare", eyebrow: "RIPRENDI DA DOVE HAI INTERROTTO", description: "I tuoi progressi di visione salvati in questo browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
-        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "La tua libreria", eyebrow: "SALVATI PER DOPO", description: "La tua lista personale", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
+        {!searched && !discoveryLoading && discoveryError && <div className="cl-gutter"><div className="catalogue-error" role="alert"><strong>Catalogue temporarily unavailable</strong><p>{discoveryError}</p></div></div>}
+        {!searched && continueWatchingItems.length > 0 && <BrowseShelf shelf={{ id: "continue-watching", title: "Continue Watching", eyebrow: "PICK UP WHERE YOU LEFT OFF", description: "Your viewing progress saved in this browser", items: continueWatchingItems }} number={1} openTitle={openTitle} />}
+        {!searched && myList.length > 0 && <BrowseShelf shelf={{ id: "my-list", title: "Your Library", eyebrow: "SAVED FOR LATER", description: "Your personal watchlist", items: myList }} number={continueWatchingItems.length > 0 ? 2 : 1} openTitle={openTitle} />}
         {!searched && myList.length === 0 && <div id="my-list" className="cl-library-anchor" />}
         {!searched && !discoveryLoading && shelves.map((shelf, index) => <BrowseShelf shelf={shelf} number={index + 1 + (myList.length > 0 ? 1 : 0) + (continueWatchingItems.length > 0 ? 1 : 0)} key={shelf.id} openTitle={openTitle} />)}
-        {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>Nessuna raccolta è disponibile al momento.</strong><span>Prova una ricerca qui sopra.</span></div>}
+        {!searched && !discoveryLoading && !discoveryError && shelves.length === 0 && <div className="cl-gutter cl-no-results"><strong>No collections are available right now.</strong><span>Try a search above.</span></div>}
         <DeferredGenreBrowser openTitle={openTitle} />
       </div>
 
+      <UniversalEntertainmentHub />
+
       <footer className="cl-footer cl-gutter">
         <a className="wordmark" href="#home"><img className="wordmark-symbol brand-logo" src="/icon.svg" alt="" aria-hidden="true" /><span>ALFAMVIES<span className="wordmark-period">.</span></span></a>
-        <span>SCOPRI COSA GUARDARE DOPO.</span>
-        <div><a href="/credits">Crediti e fonti</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
+        <span>DISCOVER WHAT TO WATCH NEXT.</span>
+        <div><a href="/credits">Credits & Sources</a><small>© {new Date().getFullYear()} ALFAMVIES</small></div>
       </footer>
 
       {watching && (
@@ -1543,37 +1548,37 @@ export default function Home() {
           <section ref={playerShellRef} className="watch-player-shell" role="dialog" aria-modal="true" aria-labelledby="watch-title">
             <header className="watch-topbar">
               <div className="watch-topbar-left">
-                <button className="watch-back" type="button" onClick={closeWatch} aria-label="Torna ad ALFAMVIES">
+                <button className="watch-back" type="button" onClick={closeWatch} aria-label="Back to ALFAMVIES">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
-                  <span>Indietro</span>
+                  <span>Back</span>
                 </button>
                 <span className="watch-topbar-divider" />
                 <div className="watch-now-title">
                   <strong id="watch-title">{watching.title}</strong>
-                  <small>{watching.year || "Film"} · {watching.mediaType === "tv" ? "Serie TV" : watching.mediaType === "live" ? "In diretta" : "Film"}{((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") ? " · S" + String(episodeSeason).padStart(2, "0") + " E" + String(episodeNumberValue).padStart(2, "0") : ""}</small>
+                  <small>{watching.year || "Movie"} · {watching.mediaType === "tv" ? "TV Shows" : watching.mediaType === "live" ? "Live" : "Movie"}{((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") ? " · S" + String(episodeSeason).padStart(2, "0") + " E" + String(episodeNumberValue).padStart(2, "0") : ""}</small>
                 </div>
               </div>
 
               <div className="watch-topbar-actions">
                 {((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") && (
-                  <div className="watch-episode-picker" aria-label="Selezione episodio">
-                    <label>STAGIONE
+                  <div className="watch-episode-picker" aria-label="Episode selection">
+                    <label>SEASON
                       <input type="number" min="1" max="9999" value={episodeSeason} onChange={(event) => {
                         setEpisodeSeason(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
                                               }} />
                     </label>
-                    <label>EPISODIO
+                    <label>EPISODE
                       <input type="number" min="1" max="9999" value={episodeNumberValue} onChange={(event) => {
                         setEpisodeNumberValue(Math.max(1, Number.parseInt(event.target.value, 10) || 1));
 
                       }} />
                     </label>
-                    <button className="watch-icon-control" type="button" title="Carica episodio" aria-label="Carica episodio" onClick={() => {
+                    <button className="watch-icon-control" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
                       void reloadAuthorizedEpisode(episodeSeason, episodeNumberValue);
                     }}>
                       Load
                     </button>
-                    <button className="watch-icon-control watch-next-episode" type="button" title="Episodio successivo" aria-label="Episodio successivo" onClick={() => {
+                    <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
                       const nextEpisode = episodeNumberValue + 1;
                       setEpisodeNumberValue(nextEpisode);
 
@@ -1589,23 +1594,23 @@ export default function Home() {
                   <div className="watch-server-control">
                     <button className="watch-icon-control watch-server-trigger" type="button" onClick={() => setAuthorizedSourceMenuOpen((open) => !open)} aria-expanded={authorizedSourceMenuOpen}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></svg>
-                      <span>{authorizedSources.find((source) => source.id === activeAuthorizedSourceId)?.name || "Scegli fonte"}</span>
+                      <span>{authorizedSources.find((source) => source.id === activeAuthorizedSourceId)?.name || "Choose source"}</span>
                       <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
                     </button>
                     {authorizedSourceMenuOpen && (
-                      <div className="watch-server-menu" role="menu" aria-label="Scegli una fonte di riproduzione autorizzata">
-                        <div className="watch-menu-heading">FONTI DI RIPRODUZIONE CONFIGURATE</div>
+                      <div className="watch-server-menu" role="menu" aria-label="Choose an authorised playback source">
+                        <div className="watch-menu-heading">CONFIGURED PLAYBACK SOURCES</div>
                         {authorizedSources.map((source) => {
                           const selected = source.id === activeAuthorizedSourceId;
-                          const delivery = source.delivery === "hls" ? "Streaming HLS" : source.delivery === "dash" ? "Streaming DASH" : source.delivery === "file" ? "Video diretto" : "Integrazione autorizzata";
+                          const delivery = source.delivery === "hls" ? "Streaming HLS" : source.delivery === "dash" ? "Streaming DASH" : source.delivery === "file" ? "Direct video" : "Authorised integration";
                           return (
                             <button className={selected ? "watch-server-option is-active" : "watch-server-option"} type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)} role="menuitemradio" aria-checked={selected}>
-                              <span className="watch-server-option-name">{source.name}{selected && <i>SELEZIONATA</i>}</span>
+                              <span className="watch-server-option-name">{source.name}{selected && <i>SELECTED</i>}</span>
                               <small>{delivery}</small>
                             </button>
                           );
                         })}
-                        <p>Queste fonti corrispondono al titolo tramite i provider di riproduzione configurati su ALFAMVIES.</p>
+                        <p>These sources match the title through playback providers configured in ALFAMVIES.</p>
                       </div>
                     )}
                   </div>
@@ -1618,15 +1623,15 @@ export default function Home() {
                     onClick={() => setDubMenuOpen((open) => !open)}
                     aria-expanded={dubMenuOpen}
                     aria-haspopup="true"
-                    aria-label="Apri il menu della lingua audio"
-                    title="Doppiaggio / lingua audio"
+                    aria-label="Open audio language menu"
+                    title="Dub / audio language"
                   >
                     <span>AUDIO</span>
                     <svg className="watch-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
                   </button>
                   {dubMenuOpen && (
-                    <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Solo audio italiano">
-                      <div className="watch-menu-heading">SOLO AUDIO ITALIANO</div>
+                    <div className="watch-server-menu watch-dub-menu" role="menu" aria-label="Italian audio only">
+                      <div className="watch-menu-heading">ITALIAN AUDIO ONLY</div>
                       <div className="watch-dub-language-list">
                         {DUB_LANGUAGE_OPTIONS.map((language) => {
                           const declaredDub = humanDubs.find((candidate) =>
@@ -1642,13 +1647,13 @@ export default function Home() {
                           const selected = Boolean(selectedTrack && selectedTrack.id === activeAudioTrack);
                           const status = selectedTrack
                             ? verifiedTrack
-                              ? "Doppiaggio italiano · attestato dal fornitore"
-                              : "Traccia audio italiana rilevata"
+                              ? "Italian dub · supplier attested"
+                              : "Italian audio track detected"
                             : watchLoading
-                              ? "Verifica dell’audio italiano…"
+                              ? "Checking Italian audio…"
                               : italianAudioReady
-                                ? "Audio italiano dichiarato · elenco tracce non disponibile"
-                                : "Audio italiano non verificato · riproduzione bloccata";
+                                ? "Italian audio declared · track list unavailable"
+                                : "Italian audio not verified · playback blocked";
 
                           return (
                             <button
@@ -1662,15 +1667,15 @@ export default function Home() {
                             >
                               <span className="watch-server-option-name">
                                 <span className="watch-dub-flag" aria-hidden="true">{language.flag}</span>
-                                {declaredDub?.label || "Italiano"}
-                                {selected && <i>SELEZIONATA</i>}
+                                {declaredDub?.label || "Italian"}
+                                {selected && <i>SELECTED</i>}
                               </span>
                               <small className={selectedTrack ? "watch-dub-status is-available" : "watch-dub-status"}>{status}</small>
                             </button>
                           );
                         })}
                       </div>
-                      <p className="watch-dub-note">ALFAMVIES avvia la riproduzione solo quando la fonte dichiara l’audio italiano e questo è confermato nel contenuto, oppure quando la fonte dichiara un’unica traccia audio italiana. I sottotitoli non sono audio.</p>
+                      <p className="watch-dub-note">ALFAMVIES starts playback only when the source declares Italian audio and the media confirms it, or when the source declares a single Italian audio track. Subtitles are not audio.</p>
                       {dubAvailability && (
                         <p className="watch-dub-note">
                           {dubAvailability.note}{" "}
@@ -1686,12 +1691,12 @@ export default function Home() {
                   <label className="watch-subtitle-control">
                     <span>CC</span>
                     <select
-                      aria-label="Lingua dei sottotitoli"
-                      title="Scegli la lingua dei sottotitoli"
+                      aria-label="Subtitle language"
+                      title="Choose subtitle language"
                       value={activeSubtitleTrack}
                       onChange={(event) => selectSubtitleTrack(event.target.value)}
                     >
-                      <option value="off">Disattivati</option>
+                      <option value="off">Off</option>
                       {subtitleTracks.map((track) => (
                         <option value={track.id} key={track.id}>
                           {track.name}
@@ -1700,10 +1705,10 @@ export default function Home() {
                     </select>
                   </label>
                 )}
-                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Attiva o disattiva schermo intero" title="Schermo intero (F)">
+                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen (F)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
                 </button>
-                <button className="watch-icon-control watch-close" type="button" onClick={closeWatch} aria-label="Chiudi il player" title="Chiudi">×</button>
+                <button className="watch-icon-control watch-close" type="button" onClick={closeWatch} aria-label="Close player" title="Close">×</button>
               </div>
             </header>
 
@@ -1711,7 +1716,7 @@ export default function Home() {
               {watchLoading && (
                 <div className="watch-loading">
                   <div className="watch-loading-ring" />
-                  <span>PREPARAZIONE DELLO STREAM</span>
+                  <span>PREPARING STREAM</span>
                 </div>
               )}
 
@@ -1750,13 +1755,13 @@ export default function Home() {
               {!watchLoading && watchResult?.kind === "source-options" && (
                 <div className="watch-unavailable">
                   <img className="watch-unavailable-mark brand-logo" src="/icon.svg" alt="ALFAMVIES" />
-                  <h2>Scegli una fonte di riproduzione</h2>
+                  <h2>Choose a playback source</h2>
                   <p>{watchResult.message}</p>
                   <div className="watch-source-choices">
                     {authorizedSources.map((source) => (
                       <button className="watch-server-option" type="button" key={source.id} onClick={() => void selectAuthorizedSource(source)}>
                         <span className="watch-server-option-name">{source.name}</span>
-                        <small>{source.delivery === "hls" ? "Streaming HLS" : source.delivery === "dash" ? "Streaming DASH" : "Video diretto"}</small>
+                        <small>{source.delivery === "hls" ? "Streaming HLS" : source.delivery === "dash" ? "Streaming DASH" : "Direct video"}</small>
                       </button>
                     ))}
                   </div>
@@ -1766,31 +1771,31 @@ export default function Home() {
               {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
                 <div className="watch-unavailable">
                   <img className="watch-unavailable-mark brand-logo" src="/icon.svg" alt="ALFAMVIES" />
-                  <h2>{watchResult?.kind === "providers" ? "Nessuna fonte disponibile nel player" : watchResult?.kind === "alternative" ? "Questo titolo non è riproducibile al momento" : "Preparazione dello stream"}</h2>
-                  <p>{watchResult?.message || "ALFAMVIES non è riuscito a verificare una fonte riproducibile per questo titolo."}</p>
+                  <h2>{watchResult?.kind === "providers" ? "No in-player source available" : watchResult?.kind === "alternative" ? "This title cannot be played right now" : "Preparing stream"}</h2>
+                  <p>{watchResult?.message || "ALFAMVIES could not verify a playable source for this title."}</p>
                   {watchResult?.kind === "providers" && watchResult.providers.length > 0 && (
                     <div className="watch-provider-list">{watchResult.providers.map((provider) => <span key={provider.id + provider.type}>{provider.name}</span>)}</div>
                   )}
                   {watchResult?.kind === "providers" && (watchResult.justWatchOffers?.length ?? 0) > 0 && (
                     <JustWatchOffersPanel offers={watchResult.justWatchOffers || []} />
                   )}
-                  {watchResult?.kind === "providers" && watchResult.providerPage && <a href={watchResult.providerPage} target="_blank" rel="noreferrer">Trova opzioni di streaming ufficiali ↗</a>}
+                  {watchResult?.kind === "providers" && watchResult.providerPage && <a href={watchResult.providerPage} target="_blank" rel="noreferrer">Find official streaming options ↗</a>}
                 </div>
               )}
 
 
-              {playerError && <div className="watch-playback-error" role="alert">Riproduzione non riuscita oppure la fonte non ha fornito una traccia audio italiana verificabile. ALFAMVIES non riprodurrà il contenuto in un’altra lingua.</div>}
+              {playerError && <div className="watch-playback-error" role="alert">Playback failed, or the source did not provide a verifiable Italian audio track. ALFAMVIES will not play the content in another language.</div>}
 
 
               {watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash" ? (
                 <div className="watch-source-credit">
-                  <span className="watch-live-dot" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "FEED PARTNER AUTORIZZATO" : "VIDEO CON LICENZA APERTA"}
-                  {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">Licenza</a>}
-                  {watchResult.film.pageUrl && <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Fonte ↗</a>}
+                  <span className="watch-live-dot" /> {watchResult.film.licenseName.startsWith("Partner entitlement:") ? "AUTHORISED PARTNER FEED" : "OPEN-LICENSED VIDEO"}
+                  {watchResult.film.licenseUrl && <a href={watchResult.film.licenseUrl} target="_blank" rel="noreferrer">Licence</a>}
+                  {watchResult.film.pageUrl && <a href={watchResult.film.pageUrl} target="_blank" rel="noreferrer">Source ↗</a>}
                 </div>
               ) : null}
               {playerMuted && (watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && italianAudioReady && !playerError && (
-                <button className="watch-unmute" type="button" onClick={enableSound}>Attiva audio</button>
+                <button className="watch-unmute" type="button" onClick={enableSound}>Enable sound</button>
               )}
             </div>
           </section>

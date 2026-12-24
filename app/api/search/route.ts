@@ -152,7 +152,7 @@ function fromCinemeta(item: CinemetaMovie, expectedType: CinemetaType) {
     mediaType,
     title: item.name || item.title || "",
     year: item.year ? String(item.year) : item.released?.slice(0, 4) || "",
-    overview: item.description || "Sono disponibili altri dettagli. Apri il titolo per verificare la riproduzione nel player.",
+    overview: item.description || "More details are available. Open the title to check in-player playback.",
     poster: item.poster || null,
     rating: item.imdbRating
       ? Number.isFinite(Number(item.imdbRating)) ? Number(item.imdbRating) : null
@@ -175,7 +175,7 @@ export async function GET(request: NextRequest) {
       configured: tmdbConfigured(),
       catalogueSources: [],
       categoryCoverage,
-      message: categoryCoverage?.summary || "Non è ancora collegato un fornitore per questa categoria."
+      message: categoryCoverage?.summary || "No provider is connected for this category yet."
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
@@ -207,7 +207,7 @@ export async function GET(request: NextRequest) {
       : tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
           query: primaryQuery,
           include_adult: "false",
-          language: "it-IT",
+          language: "en-US",
           region: regionCode(),
           page: "1"
         }),
@@ -234,7 +234,7 @@ export async function GET(request: NextRequest) {
       tmdbRequest<{ results?: SearchItem[] }>(tmdbPath, {
         query: secondaryQuery,
         include_adult: "false",
-        language: "it-IT",
+        language: "en-US",
         region: regionCode(),
         page: "1"
       }),
@@ -266,7 +266,7 @@ export async function GET(request: NextRequest) {
         mediaType,
         title,
         year: (item.release_date || item.first_air_date || "").slice(0, 4),
-        overview: item.overview || "Sono disponibili altri dettagli. Apri il titolo per verificare la riproduzione nel player.",
+        overview: item.overview || "More details are available. Open the title to check in-player playback.",
         poster: posterUrl(item.poster_path),
         rating: item.vote_average ? Math.round(item.vote_average * 10) / 10 : null
       };
@@ -333,7 +333,7 @@ export async function GET(request: NextRequest) {
     region: regionCode(),
     categoryCoverage,
     ...((category === "live-tv" || category === "sports") && results.length === 0
-      ? { message: "Nessun contenuto dei partner autorizzati corrisponde alla ricerca nella regione " + regionCode() + "." }
+      ? { message: "No authorised partner content matched this search in region " + regionCode() + "." }
       : {})
   }, {
     headers: { "Cache-Control": "public, s-maxage=90, stale-while-revalidate=300" }

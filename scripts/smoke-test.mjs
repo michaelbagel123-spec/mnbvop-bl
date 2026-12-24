@@ -75,22 +75,23 @@ try {
     cssSource.includes("flex-wrap:wrap") && cssSource.includes(".cl-footer>.wordmark"),
     "Player controls and the restored logo must remain responsive on narrow phones");
   assert.ok(!html.includes("CineLite"), "Homepage must not reuse the CineLite brand");
-  for (const category of ["Tutti", "Film", "Serie TV", "Anime", "Cartoni", "Documentari", "TV in diretta", "Sport", "Musica", "Giochi"]) {
+  for (const category of ["All", "Movies", "TV Shows", "Anime", "Cartoons", "Documentaries", "Live TV", "Sports", "Music", "Games"]) {
     assert.ok(html.includes(category), "Search category selector must preserve " + category);
   }
-  assert.ok(!html.includes("Entertainment, all in one place"), "Homepage must not show the provider-directory headline");
-  assert.ok(!html.includes("PROVIDER DIRECTORY"), "Homepage must not show provider-directory clutter");
+  assert.ok(html.includes("Entertainment, all in one place"), "Homepage must show the restored provider directory");
+  assert.ok(html.includes("PROVIDER DIRECTORY"), "Homepage must include the provider directory section");
+  assert.ok(html.includes("Sources") && html.includes("universal-entertainment"), "Navigation must link to the provider directory");
   assert.ok(!html.includes("This product uses the TMDB API"), "TMDB attribution must not clutter the homepage footer");
   assert.ok(html.includes("/credits"), "Homepage footer must link to the dedicated credits page");
   const credits = await request("/credits");
   assert.equal(credits.status, 200, "Credits page must return HTTP 200");
-  assert.ok((await credits.text()).includes("Questo prodotto utilizza le API di TMDB, ma non è approvato né certificato da TMDB."), "Credits page must retain the required TMDB attribution notice");
+  assert.ok((await credits.text()).includes("This product uses the TMDB API but is not endorsed or certified by TMDB."), "Credits page must retain the required TMDB attribution notice");
 
   const discoveryResponse = await request("/api/discover", 25000);
   assert.equal(discoveryResponse.status, 200, "Homepage discovery must return HTTP 200");
   const discovery = await discoveryResponse.json();
   assert.ok(Array.isArray(discovery.shelves), "Homepage discovery must return shelves");
-  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "Top 10 su ALFAMVIES"),
+  assert.ok(discovery.shelves.some((shelf) => shelf.id === "top10" && shelf.title === "ALFAMVIES Top 10"),
     "Discovery must supply the branded Top 10 shelf");
   if (!discovery.configured) {
     for (const shelf of discovery.shelves) {
@@ -145,6 +146,7 @@ try {
   assert.equal(providersResponse.status, 200, "Provider directory must return HTTP 200");
   const providerDirectory = await providersResponse.json();
   assert.ok(Array.isArray(providerDirectory.categories), "Provider coverage must return category records");
+  assert.equal(providerDirectory.providers.length, 13, "The original 13 provider-directory entries must be preserved");
   assert.equal(providerDirectory.providers.find((item) => item.id === "anilist")?.status, "metadata-only",
     "AniList must be reported as a metadata-only provider, not a playback source");
   for (const category of ["live-tv", "sports", "music", "games"]) {
@@ -199,7 +201,7 @@ try {
     "MANGO must read licensed MyDubList availability metadata through its AniList-to-MAL mapping");
   assert.ok(pageSource.includes("dubAvailability.note") &&
     pageSource.includes("dubAvailability.attribution") &&
-    pageSource.includes("SOLO AUDIO ITALIANO"),
+    pageSource.includes("Italian audio only"),
     "The DUB menu must keep MyDubList as metadata while exposing Italian as the only playable language");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:my-list")') &&
     pageSource.includes('localStorage.setItem("alfamvies:my-list"'),
@@ -243,12 +245,12 @@ try {
     !watchSource.includes('kind: "vimeo"'),
     "Watch API must keep official provider links while refusing legacy unverified embed players");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
-    justWatchSource.includes('monetization === "FREE" ? "Gratis"') &&
-    justWatchSource.includes('monetization === "ADS" ? "Con pubblicità"') &&
-    justWatchSource.includes('monetization === "FLATRATE" ? "Abbonamento"') &&
-    justWatchSource.includes('monetization === "RENT" ? "Noleggio"') &&
-    justWatchSource.includes('monetization === "BUY" ? "Acquisto"'),
-    "JustWatch lookup must cover Italian movie and series free, ad-supported, subscription, rent and buy offers");
+    justWatchSource.includes('monetization === "FREE" ? "Free"') &&
+    justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
+    justWatchSource.includes('monetization === "FLATRATE" ? "Subscription"') &&
+    justWatchSource.includes('monetization === "RENT" ? "Rent"') &&
+    justWatchSource.includes('monetization === "BUY" ? "Buy"'),
+    "JustWatch lookup must cover English movie and TV show free, ad-supported, subscription, rent and buy labels");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
     pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
     "Playback must use the edge-to-edge cinematic player with compact overlay controls");
@@ -256,14 +258,14 @@ try {
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("reloadAuthorizedEpisode") &&
-    pageSource.includes("Servizi di streaming ufficiali in Italia"),
+    pageSource.includes("Official streaming services in Italy"),
     "The full-screen player must preserve episodic playback controls and display official Italian provider links");
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
     searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
     "Title alias provider requests must be deferred until the primary search has no strong match");
   assert.ok(pageSource.includes('localStorage.getItem("alfamvies:continue-watching")') &&
     pageSource.includes('localStorage.setItem("alfamvies:continue-watching"') &&
-    pageSource.includes("Continua a guardare") && pageSource.includes("cl-watch-progress"),
+    pageSource.includes("Continue Watching") && pageSource.includes("cl-watch-progress"),
     "Playback progress must persist locally and appear in the Continue Watching shelf");
   assert.ok(pageSource.includes("Events.SUBTITLE_TRACKS_UPDATED") &&
     pageSource.includes("Events.SUBTITLE_TRACK_SWITCH") &&
@@ -294,16 +296,16 @@ try {
     pageSource.includes("Events.AUDIO_TRACKS_UPDATED") && pageSource.includes("hls.audioTracks") &&
     pageSource.includes("hls.audioTrack = trackId") && pageSource.includes("watch-dub-control") &&
     pageSource.includes("NativeAudioTrackList") && pageSource.includes('source: "native"') &&
-    pageSource.includes('<span>AUDIO</span>') && pageSource.includes('aria-label="Apri il menu della lingua audio"') && pageSource.includes('aria-label="Solo audio italiano"') &&
+    pageSource.includes('<span>AUDIO</span>') && pageSource.includes('aria-label="Open audio language menu"') && pageSource.includes('aria-label="Italian audio only"') &&
     pageSource.includes("const DUB_LANGUAGE_OPTIONS") &&
-    dubOptions.includes('label: "Italiano"') &&
+    dubOptions.includes('label: "Italian"') &&
     !/label:\s*"(?:English|German|French|Spanish|Russian)"/.test(dubOptions) &&
     pageSource.includes("hasDeclaredItalianAudio") &&
     pageSource.includes("failItalianAudioPlayback") &&
     pageSource.includes("matchesDubLanguage") &&
     pageSource.includes("matchesHumanDubRendition") &&
     pageSource.includes('controls={italianAudioReady}') &&
-    pageSource.includes("I sottotitoli non sono audio.") &&
+    pageSource.includes("Subtitles are not audio.") &&
     !pageSource.includes("autoPlay") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
     watchSource.includes('playback.delivery === "embed"') &&
@@ -331,7 +333,7 @@ try {
     watchSource.includes("playbackContext") &&
     watchSource.includes("resolveProviderPlayback(candidate.id, playbackContext)") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
-    pageSource.includes('title="Carica episodio"') &&
+    pageSource.includes('title="Load episode"') &&
     pageSource.includes('sourceId?: string'),
     "Movie/series playback must resolve the selected Stremio season and episode through the same provider contract");
   assert.ok(envExample.includes("ALFAMVIES_STREMIO_ADDONS_JSON") &&
@@ -339,7 +341,7 @@ try {
     "Stremio add-on configuration must be documented without shipping a default source");
 
   assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
-    pageSource.includes('title="Schermo intero (F)"'),
+    pageSource.includes('title="Fullscreen (F)"'),
     "The full-screen player must support the F keyboard shortcut");
   assert.ok(pageSource.includes("const videoRef = useRef<HTMLVideoElement>(null)") &&
     pageSource.includes("const target = mediaElement || shell") &&
@@ -366,10 +368,10 @@ try {
 
   assert.ok(watchSource.includes("getJustWatchOffers") && watchSource.includes("justWatchOffers") &&
     justWatchSource.includes("standardWebURL") && justWatchSource.includes('country: "IT"') &&
-    justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Abbonamento"') && justWatchSource.includes('"Noleggio"') && justWatchSource.includes('"Acquisto"'),
-    "Official Italian movie and series provider links must be returned without relaying video streams");
+    justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Subscription"') && justWatchSource.includes('"Rent"') && justWatchSource.includes('"Buy"'),
+    "Official Italy-region movie and TV provider links must be returned without relaying video streams");
   assert.ok(pageSource.includes("JustWatchOffersPanel") && pageSource.includes("watch-justwatch-offers") &&
-    pageSource.includes("ALFAMVIES non ospita né ritrasmette i video"),
+    pageSource.includes("ALFAMVIES does not host or retransmit videos"),
     "Official provider offers must be labelled as external links and not presented as in-player streams");
 
   console.log("PASS homepage navigation across all entertainment categories");

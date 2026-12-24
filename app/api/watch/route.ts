@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
   if (playback && (playback.delivery === "embed" || !hasItalianAudioDeclaration(playback))) {
     return NextResponse.json({
       kind: "alternative",
-      message: "Questa fonte non dichiara una traccia audio italiana per questo titolo. ALFAMVIES non lo riprodurrà in un’altra lingua."
+      message: "This source does not declare an Italian audio track for this title. ALFAMVIES will not play it in another language."
     }, { status: 200, headers: { "Cache-Control": "no-store" } });
   }
   if (playback?.delivery === "dash") {
@@ -164,13 +164,13 @@ export async function GET(request: NextRequest) {
     sourceCategory = tmdbType === "tv" ? "series" : "movie";
     const endpoint = tmdbType === "tv" ? "/tv/" : "/movie/";
     const [content, providers] = await Promise.all([
-      tmdbRequest<TmdbContent>(endpoint + tmdbId, { language: "it-IT" }),
+      tmdbRequest<TmdbContent>(endpoint + tmdbId, { language: "en-US" }),
       tmdbRequest<AvailabilityResponse>(endpoint + tmdbId + "/watch/providers")
     ]);
     if (!content || !(content.title || content.name)) {
       return NextResponse.json({
         kind: "alternative",
-        message: "Non è stato possibile caricare i dettagli di questo titolo dal catalogo collegato."
+        message: "The title details could not be loaded from the connected catalogue."
       });
     }
     title = content.title || content.name || "";
@@ -182,7 +182,7 @@ export async function GET(request: NextRequest) {
     if (!item?.name) {
       return NextResponse.json({
         kind: "alternative",
-        message: "I metadati di questo titolo non sono temporaneamente disponibili. Riprova la ricerca."
+        message: "Metadata for this title is temporarily unavailable. Please try your search again."
       });
     }
 
@@ -203,7 +203,7 @@ export async function GET(request: NextRequest) {
     if (!anime) {
       return NextResponse.json({
         kind: "alternative",
-        message: "AniList non è riuscito a caricare questo titolo anime. Riprova la ricerca."
+        message: "AniList could not load this anime title. Please try your search again."
       }, { status: 404 });
     }
     title = anime.title;
@@ -214,7 +214,7 @@ export async function GET(request: NextRequest) {
       const tmdbSearch = await tmdbRequest<{ results?: TmdbContent[] }>("/search/multi", {
         query: title,
         include_adult: "false",
-        language: "it-IT",
+        language: "en-US",
         page: "1"
       });
       const expectedTitle = normalizeTitle(title);
@@ -248,7 +248,7 @@ export async function GET(request: NextRequest) {
       if (mapped?.moviedb_id) tmdbMediaId = String(mapped.moviedb_id);
     }
   } else {
-    return NextResponse.json({ kind: "alternative", message: "L’identificativo del titolo non è riconosciuto." }, { status: 400 });
+    return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognised." }, { status: 400 });
   }
 
   // Catalogue metadata and availability are not a video stream. Ask only registered,
@@ -300,15 +300,15 @@ export async function GET(request: NextRequest) {
   );
 
   const sourceNames: Record<string, string> = {
-    "partner-feed": "Partner autorizzato",
-    "stremio-addons": "Componente aggiuntivo Stremio configurato"
+    "partner-feed": "Authorised partner",
+    "stremio-addons": "Configured Stremio add-on"
   };
   const sourceOptions: AuthorizedSourceOption[] = resolvedSources.flatMap(({ candidate, playback }) =>
     playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "dash"
       ? [{
           id: candidate.id,
           providerId: candidate.providerId,
-          name: sourceNames[candidate.providerId] || "Provider autorizzato",
+          name: sourceNames[candidate.providerId] || "Authorised provider",
           delivery: playback.delivery
         }]
       : []
@@ -320,7 +320,7 @@ export async function GET(request: NextRequest) {
       title,
       mediaType,
       sources: sourceOptions,
-      message: "Più fonti ALFAMVIES configurate e verificate in termini di diritti corrispondono a questo titolo. Scegli quale fonte usare."
+      message: "Multiple ALFAMVIES sources with configured rights checks match this title. Choose a source."
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
@@ -399,11 +399,11 @@ export async function GET(request: NextRequest) {
 
   const regionProviders = availability?.results?.[region];
   const groups = [
-    { label: "Gratis", items: regionProviders?.free || [] },
-    { label: "Con pubblicità", items: regionProviders?.ads || [] },
-    { label: "Abbonamento", items: regionProviders?.flatrate || [] },
-    { label: "Noleggio", items: regionProviders?.rent || [] },
-    { label: "Acquisto", items: regionProviders?.buy || [] }
+    { label: "Free", items: regionProviders?.free || [] },
+    { label: "With ads", items: regionProviders?.ads || [] },
+    { label: "Subscription", items: regionProviders?.flatrate || [] },
+    { label: "Rent", items: regionProviders?.rent || [] },
+    { label: "Buy", items: regionProviders?.buy || [] }
   ];
   const providers = groups.flatMap((group) => group.items.map((provider) => ({
     id: provider.provider_id,
@@ -421,8 +421,8 @@ export async function GET(request: NextRequest) {
     providers,
     justWatchOffers,
     message: (providers.length > 0 || justWatchOffers.length > 0)
-      ? "Per questo titolo non è collegata alcuna fonte compatibile che dichiari l’audio italiano. I link dei servizi ufficiali si aprono fuori da ALFAMVIES: verifica lì la lingua audio."
-      : "Questo titolo è presente nel catalogo, ma ALFAMVIES non è riuscito a verificare una fonte audio italiana. Non verrà riprodotto in un’altra lingua."
+      ? "No compatible source declaring Italian audio is connected for this title. Official service links open outside ALFAMVIES; check the audio language on that service."
+      : "This title is in the catalogue, but ALFAMVIES could not verify an Italian-audio source. It will not be played in another language."
   }, {
     headers: { "Cache-Control": "no-store" }
   });

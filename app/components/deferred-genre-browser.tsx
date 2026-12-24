@@ -8,7 +8,7 @@ const LazyGenreBrowser = dynamic(
   () => import("./genre-browser").then((module) => module.GenreBrowser),
   {
     ssr: false,
-    loading: () => <div className="genre-state" role="status">Caricamento dei generi…</div>
+    loading: () => <div className="genre-state" role="status">Loading genres…</div>
   }
 );
 

@@ -60,12 +60,12 @@ export function GenreBrowser({
         "/api/genres/" + genreId + "?page=" + requestedPage,
         { cache: "no-store", signal: controller.signal }
       );
-      if (!response.ok) throw new Error("Richiesta del catalogo per genere non riuscita.");
+      if (!response.ok) throw new Error("Genre catalogue request failed.");
       const data = await response.json() as GenreMoviesResponse;
       if (controller.signal.aborted) return;
 
       if (!data.configured && !Array.isArray(data.results)) {
-        setError(data.message || "Per sfogliare i generi è necessario collegare i metadati TMDB.");
+        setError(data.message || "Connect TMDB metadata to browse genres.");
         setMovies([]);
         return;
       }
@@ -81,8 +81,8 @@ export function GenreBrowser({
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === "AbortError") return;
       setError(append
-        ? "Impossibile caricare altri titoli. Riprova."
-        : "Impossibile caricare i titoli di questo genere. Riprova.");
+        ? "Could not load more titles. Please try again."
+        : "Could not load titles in this genre. Please try again.");
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -95,7 +95,7 @@ export function GenreBrowser({
     const controller = new AbortController();
     fetch("/api/genres", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Richiesta dell’elenco dei generi non riuscita.");
+        if (!response.ok) throw new Error("Genre list request failed.");
         return await response.json() as GenreListResponse;
       })
       .then((data) => {
@@ -106,12 +106,12 @@ export function GenreBrowser({
           setSelectedGenreId(availableGenres[0].id);
           void loadGenre(availableGenres[0].id);
         } else {
-          setError(data.message || "La consultazione dei generi non è disponibile al momento.");
+          setError(data.message || "Genre browsing is currently unavailable.");
         }
       })
       .catch((cause) => {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setError("Impossibile caricare i generi dei film. Riprova.");
+        setError("Could not load movie genres. Please try again.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingGenres(false);
@@ -129,21 +129,21 @@ export function GenreBrowser({
   if (!loadingGenres && genres.length === 0) return null;
 
   return (
-    <section className="genre-browser" aria-label="Sfoglia i generi dei film">
+    <section className="genre-browser" aria-label="Browse movie genres">
       <div className="genre-browser-heading">
         <div>
-          <span className="shelf-eyebrow">TROVA IL TUO PROSSIMO PREFERITO</span>
-          <h2>Sfoglia per genere</h2>
-          <p>Esplora i film in base alla storia che vuoi vivere.</p>
+          <span className="shelf-eyebrow">FIND YOUR NEXT FAVOURITE</span>
+          <h2>Browse by Genre</h2>
+          <p>Explore movies by the kind of story you want to experience.</p>
         </div>
-        <span className="genre-browser-count">COLLEZIONI DI FILM</span>
+        <span className="genre-browser-count">MOVIE COLLECTIONS</span>
       </div>
 
-      {loadingGenres && <div className="genre-state">Caricamento dei generi…</div>}
+      {loadingGenres && <div className="genre-state">Loading genres…</div>}
 
       {!loadingGenres && genres.length > 0 && (
         <>
-          <div className="genre-chip-list" role="group" aria-label="Generi dei film">
+          <div className="genre-chip-list" role="group" aria-label="Movie genres">
             {genres.map((genre) => (
               <button
                 key={genre.id}
@@ -161,14 +161,14 @@ export function GenreBrowser({
           </div>
 
           <div className="genre-results-heading">
-            <h3>{selectedGenre ? selectedGenre.name : "Film"}</h3>
-            <span>{movies.length ? movies.length + " TITOLI CARICATI" : "SCOPERTA DEI FILM"}</span>
+            <h3>{selectedGenre ? selectedGenre.name : "Movie"}</h3>
+            <span>{movies.length ? movies.length + " TITLES LOADED" : "MOVIE DISCOVERY"}</span>
           </div>
 
           {loadingMovies && movies.length === 0 && <div className="genre-state">Loading {selectedGenre?.name || "genre"} movies…</div>}
 
           {!loadingMovies && movies.length === 0 && !error && (
-            <div className="genre-state">Nessun film trovato per questo genere.</div>
+            <div className="genre-state">No movies found in this genre.</div>
           )}
 
           {movies.length > 0 && (
@@ -187,14 +187,14 @@ export function GenreBrowser({
                       <strong>{item.title}</strong>
                       {item.rating !== null && <span className="rating">★ {item.rating.toFixed(1)}</span>}
                     </span>
-                    <span className="title-meta">{item.year || "Film"} <i>•</i> Film</span>
+                    <span className="title-meta">{item.year || "Movie"} <i>•</i> Movie</span>
                   </span>
                 </button>
               ))}
             </div>
           )}
 
-          {loadingMovies && movies.length > 0 && <div className="genre-state">Caricamento di altri titoli…</div>}
+          {loadingMovies && movies.length > 0 && <div className="genre-state">Loading more titles…</div>}
 
           {!loadingMovies && page < totalPages && movies.length > 0 && (
             <button
@@ -202,7 +202,7 @@ export function GenreBrowser({
               type="button"
               onClick={() => void loadGenre(selectedGenreId as number, page + 1, true)}
             >
-              CARICA ALTRI {selectedGenre?.name.toUpperCase()} FILM <span>↓</span>
+              LOAD MORE {selectedGenre?.name.toUpperCase()} MOVIES <span>↓</span>
             </button>
           )}
         </>

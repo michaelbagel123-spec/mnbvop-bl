@@ -7,15 +7,15 @@ type TmdbGenre = { id: number; name: string };
 
 export async function GET() {
   const data = await tmdbRequest<{ genres?: TmdbGenre[] }>("/genre/movie/list", {
-    language: "it-IT"
+    language: "en-US"
   });
 
   return NextResponse.json({
     genres: Array.isArray(data?.genres) ? data.genres : [],
     configured: tmdbConfigured(),
     message: tmdbConfigured()
-      ? data ? "" : "TMDB è configurato, ma l’elenco dei generi non è temporaneamente disponibile."
-      : "Collega il token server o la chiave API TMDB per attivare la ricerca dei generi. Le altre categorie di ALFAMVIES restano disponibili."
+      ? data ? "" : "TMDB is configured, but the genre list is temporarily unavailable."
+      : "Connect the TMDB server token or API key to enable genre browsing. The other ALFAMVIES categories remain available."
   }, {
     headers: {
       "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=172800"
