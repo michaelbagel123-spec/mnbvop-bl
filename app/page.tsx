@@ -295,6 +295,43 @@ function BrowseShelf({
   const isTopTen = shelf.id === "top10";
   const isWide = shelf.id === "current-tv";
 
+  // A shelf is a horizontal scroller: native lazy-loading alone can still fetch
+  // every poster because all of them share the same vertical position. Load only
+  // images close to the visible part of this row.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const pending = Array.from(track.querySelectorAll<HTMLImageElement>("img[data-src]"));
+    if (pending.length === 0) return;
+
+    const loadImage = (image: HTMLImageElement) => {
+      const source = image.dataset.src;
+      if (!source) return;
+      image.loading = "eager";
+      image.fetchPriority = "low";
+      image.src = source;
+      delete image.dataset.src;
+    };
+
+    if (!("IntersectionObserver" in window)) {
+      pending.forEach(loadImage);
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const image = entry.target as HTMLImageElement;
+        loadImage(image);
+        observer.unobserve(image);
+      }
+    }, { rootMargin: "320px 320px" });
+
+    pending.forEach((image) => observer.observe(image));
+    return () => observer.disconnect();
+  }, [shelf.items]);
+
   function scrollTrack(direction: -1 | 1) {
     const track = trackRef.current;
     if (!track) return;
@@ -329,7 +366,7 @@ function BrowseShelf({
                 <span className="cl-topten-artline">
                   <span className="cl-topten-rank" aria-hidden="true">{index + 1}</span>
                   <span className="cl-topten-poster">
-                    {item.poster ? <img src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFA</span>}
+                    {item.poster ? <img data-src={item.poster} alt="" width={342} height={513} decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFA</span>}
                     <span className="cl-card-play" aria-hidden="true">▶</span>
                   </span>
                 </span>
@@ -338,7 +375,7 @@ function BrowseShelf({
             ) : isWide ? (
               <>
                 <span className="cl-wide-art">
-                  {item.backdrop || item.poster ? <img src={item.backdrop || item.poster || ""} alt="" width={640} height={360} loading="lazy" decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
+                  {item.backdrop || item.poster ? <img data-src={item.backdrop || item.poster || ""} alt="" width={640} height={360} decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
                 </span>
                 <span className="cl-wide-copy">
@@ -349,7 +386,7 @@ function BrowseShelf({
             ) : (
               <>
                 <span className="cl-poster-art">
-                  {item.poster ? <img src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
+                  {item.poster ? <img data-src={item.poster} alt="" width={342} height={513} decoding="async" draggable="false" /> : <span className="cl-art-fallback">ALFAMVIES</span>}
                   <span className="cl-card-play" aria-hidden="true">▶</span>
                   {typeof item.progressPercent === "number" && (
                     <span className="cl-watch-progress" role="progressbar" aria-label={item.progressPercent + "% watched"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progressPercent}>
