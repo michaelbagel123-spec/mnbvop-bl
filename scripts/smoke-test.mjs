@@ -83,6 +83,13 @@ try {
     !scriptPolicy.includes("'unsafe-inline'") && /'nonce-[^']+'/.test(stylePolicy) &&
     !stylePolicy.includes("'unsafe-inline'"),
     "CSP scripts/styles must use a per-request nonce instead of unsafe-inline");
+  assert.ok(cssSource.includes("Responsive device pass") &&
+    cssSource.includes("@media (max-width:900px) and (min-width:681px)") &&
+    cssSource.includes(".cl-slider-track,.cl-results-grid,.cl-search-results .title-grid,.genre-title-grid") &&
+    cssSource.includes("flex-wrap:nowrap!important") &&
+    cssSource.includes("@media (max-width:400px)") &&
+    cssSource.includes("safe-area-inset-bottom"),
+    "Phone/tablet layouts must keep catalogue shelves horizontal, fit header controls and respect device safe areas");
   assert.ok(csp.includes("https://images.metahub.space") && csp.includes("https://live.metahub.space"),
     "CSP must allow both the canonical MetaHub image host and its live image redirect host");
   assert.ok(csp.includes("https://vidfast.vc") && csp.includes("https://www.vidking.net") &&
