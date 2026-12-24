@@ -258,7 +258,7 @@ try {
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("reloadAuthorizedEpisode") &&
-    pageSource.includes("Servizi di streaming ufficiali in Italia"),
+    pageSource.includes("Official streaming services in Italy"),
     "The full-screen player must preserve episodic playback controls and display official Italian provider links");
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
     searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
