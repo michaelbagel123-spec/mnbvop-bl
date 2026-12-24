@@ -114,7 +114,7 @@ export function PWAInstallButton() {
               </>
             ) : (
               <>
-                <p>Apri il menu del browser e seleziona <strong>Install ALFAMVIES</strong> or <strong>Aggiungi alla schermata Home</strong>.</p>
+                <p>Open your browser menu and select <strong>Install ALFAMVIES</strong> or <strong>Add to Home Screen</strong>.</p>
                 <p>On a computer, look for the install icon in the address bar.</p>
               </>
             )}
