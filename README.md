@@ -29,6 +29,12 @@ Adapters implement a shared contract in `lib/streaming/contracts.ts`. The curren
 - **TMDB and Cinemeta** — metadata and discovery only. They do not provide video files or grant playback rights.
 - **MyDubList** — read-only anime dub-availability metadata from a CC BY 4.0 dataset. ALFAMVIES maps AniList IDs to MyAnimeList IDs and checks the English, Spanish, German, French, Italian and Russian listings. It does not provide audio files or playback links.
 
+### Automatic authorised-source failover
+
+When multiple configured partner or add-on sources match a title and pass ALFAMVIES' rights and Italian-audio declaration checks, the player tries the first eligible source automatically. If source resolution, media loading, stream startup or Italian-audio verification fails, it advances to the next untried eligible source. The manual source selector remains available after playback starts.
+
+This automatic failover applies only to configured direct-file, HLS and DASH sources whose rights and Italian-audio declarations can be checked. It does not automatically cycle through the 11 legacy external iframe hosters: browsers cannot inspect cross-origin players to tell whether their internal video actually started or which audio track is playing. A generic iframe load event or network response is not a playback-health signal.
+
 ### Legacy external player fallback
 
 The player retains the 11 historical Streamly-compatible external server entries from `lib/streamly-servers.ts`: VidFast Pro, VidKing, StreamFlix, VidSrc To, VidLink Pro, Smashy Stream, VidCore, XPass, VidRock, VidNest and PrimeSrc. They are a fallback after configured direct/HLS/DASH sources, not the 13-entry homepage provider directory.
