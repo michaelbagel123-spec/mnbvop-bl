@@ -90,7 +90,7 @@ jobs:
           retention-days: 30
   passive-web-scan:
     name: OWASP ZAP passive baseline against production
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/security/add-pinned-security-scanners')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'push' && (github.ref == 'refs/heads/security/add-pinned-security-scanners' || github.ref == 'refs/heads/security/verify-post-remediation-zap'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
