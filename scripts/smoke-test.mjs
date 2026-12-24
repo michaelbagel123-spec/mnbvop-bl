@@ -240,10 +240,11 @@ try {
     streamlyServers.includes("primesrc.me"),
     "Streamly adapter must use the source's external embed endpoints");
   assert.ok(watchSource.includes("getJustWatchOffers") &&
-    !watchSource.includes("buildStreamlyServers") &&
-    !watchSource.includes('kind: "streamly"') &&
+    watchSource.includes("buildStreamlyServers") &&
+    watchSource.includes('kind: "streamly"') &&
+    watchSource.includes("tmdbMediaId") &&
     !watchSource.includes('kind: "vimeo"'),
-    "Watch API must keep official provider links while refusing legacy unverified embed players");
+    "Watch API must restore the legacy server fallback after configured playback sources and retain JustWatch links");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
     justWatchSource.includes('monetization === "FREE" ? "Free"') &&
     justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
@@ -279,10 +280,13 @@ try {
     anilistSource.includes("MediaSeason") &&
     anilistSource.includes("status: RELEASING"),
     "Anime discovery must include a separate current-season AniList shelf");
-  assert.ok(!pageSource.toLowerCase().includes("streamly") &&
-    !pageSource.toLowerCase().includes("iframeRef") &&
+  assert.ok(pageSource.includes("buildStreamlyServers") &&
+    pageSource.includes("streamlyServerMenuOpen") &&
+    pageSource.includes("iframeRef") &&
+    pageSource.includes("Host responded") &&
+    pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
     !pageSource.includes('kind: "vimeo"'),
-    "The player must not expose unverifiable third-party iframe sources");
+    "The player must expose the legacy server menu and clearly mark external audio as unverified");
   assert.ok(watchSource.includes('kind: "source-options"') &&
     watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
     pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
@@ -385,7 +389,7 @@ try {
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
   console.log("PASS allowlisted Stremio adapter, Italian-only stream selection and TV episode resolution");
-  console.log("PASS legacy 11-server endpoints remain archived but are no longer exposed by the player");
+  console.log("PASS legacy 11-server fallback selector, TV episode controls, and external-audio warning");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
 } catch (error) {
