@@ -180,6 +180,32 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
   };
 }
 
+async function readLimitedBody(response: Response, maxBytes: number): Promise<string | null> {
+  if (!response.body) return null;
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const result = await reader.read();
+    if (result.done) break;
+    totalBytes += result.value.byteLength;
+    if (totalBytes > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(result.value);
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 async function loadFeed(): Promise<PartnerEntry[]> {
   const settings = config();
   if (!settings) return [];
@@ -209,8 +235,9 @@ async function loadFeed(): Promise<PartnerEntry[]> {
     if (!response?.ok || response.status >= 300) return [];
     const length = Number(response.headers.get("content-length") || "0");
     if (length > MAX_FEED_BYTES) return [];
-    const body = await response.text();
-    if (new TextEncoder().encode(body).byteLength > MAX_FEED_BYTES) return [];
+    // Enforce the limit while streaming; Content-Length may be missing or false.
+    const body = await readLimitedBody(response, MAX_FEED_BYTES);
+    if (body === null) return [];
     const feed = JSON.parse(body) as Partial<Feed>;
     if (feed.schemaVersion !== 1 || feed.providerId !== settings.providerId || !Array.isArray(feed.entries)) return [];
     return feed.entries.map((entry) => parseEntry(entry, settings.allowedHosts)).filter((entry): entry is PartnerEntry => entry !== null);
