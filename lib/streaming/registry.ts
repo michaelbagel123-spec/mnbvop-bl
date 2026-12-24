@@ -11,48 +11,48 @@ import { stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 const allCategories: Array<{ id: EntertainmentCategory; title: string; summary: string }> = [
   {
     id: "movie",
-    title: "Film",
-    summary: "Disponibili metadati per la scoperta dei film. La riproduzione nel player è limitata alle fonti che dichiarano l’audio italiano e superano i controlli sulle tracce."
+    title: "Movies",
+    summary: "Movie discovery metadata is available. In-player playback is limited to sources that declare Italian audio and pass audio-track checks."
   },
   {
     id: "series",
-    title: "Serie TV",
-    summary: "Sono disponibili i metadati delle serie TV. La riproduzione degli episodi richiede un feed autorizzato che dichiari l’audio italiano e offra tracce corrispondenti."
+    title: "TV Shows",
+    summary: "TV show metadata is available. Episode playback requires an authorised feed that declares Italian audio and provides matching audio tracks."
   },
   {
     id: "anime",
     title: "Anime",
-    summary: "La scoperta degli anime è disponibile. La riproduzione è limitata alle fonti autorizzate che dichiarano l’audio italiano; i soli elenchi di doppiaggi nei metadati non sono stream riproducibili."
+    summary: "Anime discovery is available. Playback is limited to authorised sources that declare Italian audio; dub listings in metadata alone are not playable streams."
   },
   {
     id: "cartoon",
-    title: "Cartoni",
-    summary: "La scoperta dei cartoni è disponibile. La riproduzione richiede un feed autorizzato che dichiari l’audio italiano e fornisca una traccia audio leggibile dal browser."
+    title: "Cartoons",
+    summary: "Cartoon discovery is available. Playback requires an authorised feed that declares Italian audio and provides an audio track readable by the browser."
   },
   {
     id: "documentary",
-    title: "Documentari",
-    summary: "Sono disponibili metadati e alcuni documentari con licenza aperta. Per cataloghi più ampi di contenuti documentaristici serve un distributore."
+    title: "Documentaries",
+    summary: "Metadata and some openly licensed documentaries are available. A distributor is needed for a larger documentary catalogue."
   },
   {
     id: "live-tv",
-    title: "TV in diretta",
-    summary: "La piattaforma supporta provider di canali in diretta, ma non è ancora collegato alcun feed autorizzato."
+    title: "Live TV",
+    summary: "The platform supports live-channel providers, but no authorised feed is connected yet."
   },
   {
     id: "sports",
-    title: "Sport",
-    summary: "Gli eventi sportivi in diretta e on demand richiedono diritti specifici per competizione, territorio ed evento. Non è collegato alcun feed sportivo."
+    title: "Sports",
+    summary: "Live and on-demand sports require specific rights for each competition, territory and event. No sports feed is connected."
   },
   {
     id: "music",
-    title: "Musica e concerti",
-    summary: "La riproduzione di videoclip e concerti richiede autorizzazioni di etichette, editori, artisti o distributori. Non è collegato alcun feed con diritti musicali."
+    title: "Music & Concerts",
+    summary: "Music videos and concerts require authorisation from labels, publishers, artists or distributors. No music-rights feed is connected."
   },
   {
     id: "games",
-    title: "Giochi",
-    summary: "La scoperta dei giochi e il cloud gaming richiedono un’integrazione separata. Non è collegato alcun provider di streaming per i giochi."
+    title: "Games",
+    summary: "Game discovery and cloud gaming require a separate integration. No game-streaming provider is connected."
   }
 ];
 
@@ -200,6 +200,61 @@ export function getProviderDirectory(): ProviderDescriptor[] {
         ? "Test Italian audio renditions title by title and check the matching supplier/territory entitlement before public launch."
         : "Configure ALFAMVIES_STREMIO_ADDONS_JSON with a reviewed add-on manifest, exact media hosts, territory and entitlement reference.",
       "https://github.com/Stremio/stremio-addons"
+    ),
+    provider(
+      "mammamia-stremio",
+      "MammaMia (GitHub)",
+      "review-required",
+      false,
+      ["movie", "series"],
+      ["catalogue", "playback", "on-demand"],
+      "Community Stremio resolver candidate from GitHub. It is not connected; returned streams must be checked for browser-ready delivery, Italian audio, title-level rights and permitted use.",
+      "Review the repository and test only with a rights-cleared title. Configure through the existing allowlisted Stremio adapter only after the media hosts and Italian audio are verified.",
+      "https://github.com/UrloMythus/MammaMia"
+    ),
+    provider(
+      "toastflix-stremio",
+      "ToastFlix Sidecar (GitHub)",
+      "review-required",
+      false,
+      ["movie", "series"],
+      ["catalogue", "playback", "on-demand"],
+      "Community Stremio add-on candidate. Its companion audio-playlist sidecar is not a general media resolver and is not part of the ALFAMVIES runtime.",
+      "Review the add-on separately from its sidecar. Verify rights, browser-ready playback URLs and Italian audio before considering the existing allowlisted adapter.",
+      "https://github.com/qwertyuiop8899/toastflix-sidecar"
+    ),
+    provider(
+      "pezzottio-stremio",
+      "Pezzottio / Pezz (GitHub)",
+      "review-required",
+      false,
+      ["movie", "series"],
+      ["catalogue", "playback", "on-demand"],
+      "Community Stremio resolver candidate with proxy-dependent paths. Only direct browser-ready streams could fit the current adapter; proxy-dependent flows are unsupported.",
+      "Review the repository and verify a permitted direct stream, Italian audio and title-level rights. Do not enable proxy or header workarounds.",
+      "https://github.com/manuel09/pezz"
+    ),
+    provider(
+      "stremify-stremio",
+      "Stremify (GitHub)",
+      "review-required",
+      false,
+      ["movie", "series"],
+      ["catalogue", "playback", "on-demand"],
+      "Archived community Stremio add-on candidate. It is not connected and should be treated as a low-priority compatibility reference, not a live provider.",
+      "Check archive status, current manifest compatibility, rights and Italian audio before any test. No source is enabled by default.",
+      "https://github.com/stremify/stremify"
+    ),
+    provider(
+      "webstreamrmbg-stremio",
+      "WebStreamrMBG (GitHub)",
+      "review-required",
+      false,
+      ["movie", "series"],
+      ["catalogue", "playback", "on-demand"],
+      "Community Stremio resolver candidate. Proxy, MediaFlow and special-header results are outside the current browser-ready adapter contract.",
+      "Review direct HTTPS MP4/WebM, HLS or clear DASH results only, then verify title-level rights and an Italian audio track before configuration.",
+      "https://github.com/newman2x/WebStreamrMBG"
     ),
     provider(
       "sports-rights-partners",
