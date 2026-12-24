@@ -1,0 +1,105 @@
+name: ALFAMVIES security scans
+
+on:
+  push:
+    branches:
+      - main
+      - "security/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    - cron: "31 3 * * 1"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: alfamvies-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Gitleaks repository and history scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3
+        with:
+          fetch-depth: 0
+
+      - name: Scan tracked files and Git history for secrets
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_SUMMARY: "true"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "true"
+          GITLEAKS_VERSION: "8.30.1"
+
+      - name: Scan production branch history and current files
+        shell: bash
+        run: |
+          report_dir="${RUNNER_TEMP}/gitleaks-reports"
+          mkdir -p "$report_dir"
+          set +e
+          gitleaks dir --redact --exit-code 0 --report-format sarif --report-path="$report_dir/gitleaks-working-tree.sarif" .
+          working_status=$?
+          gitleaks git --redact --exit-code 0 --report-format sarif --report-path="$report_dir/gitleaks-history.sarif" --log-opts="origin/main" .
+          history_status=$?
+          set -e
+          if [ "$history_status" -ne 0 ] || [ "$working_status" -ne 0 ]; then
+            echo "Gitleaks could not complete one or more scans."
+            exit 1
+          fi
+
+      - name: Report redacted finding locations only
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const reportDir = path.join(process.env.RUNNER_TEMP, "gitleaks-reports");
+          const reports = ["gitleaks-history.sarif", "gitleaks-working-tree.sarif"];
+          let total = 0;
+          for (const file of reports) {
+            const sarif = JSON.parse(fs.readFileSync(path.join(reportDir, file), "utf8"));
+            for (const run of sarif.runs || []) {
+              for (const finding of run.results || []) {
+                total += 1;
+                const location = finding.locations?.[0]?.physicalLocation;
+                const filePath = location?.artifactLocation?.uri || "unknown file";
+                const line = location?.region?.startLine || "?";
+                console.log("Potential secret:", finding.ruleId, filePath + ":" + line);
+              }
+            }
+          }
+          console.log("Redacted Gitleaks findings:", total);
+          if (total > 0) process.exitCode = 2;
+          NODE
+
+      - name: Upload redacted full-history reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gitleaks-full-history-reports
+          path: ${{ runner.temp }}/gitleaks-reports/*.sarif
+          if-no-files-found: warn
+          retention-days: 30
+  passive-web-scan:
+    name: OWASP ZAP passive baseline against production
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/security/add-pinned-security-scanners')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Run passive baseline scan
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25
+        with:
+          target: "https://alfamvies.vercel.app"
+          docker_name: "ghcr.io/zaproxy/zaproxy:stable"
+          cmd_options: "-m 3 -T 10"
+          fail_action: false
+          allow_issue_writing: false
+          artifact_name: "alfamvies-zap-baseline"
