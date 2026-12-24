@@ -110,6 +110,11 @@ export function proxy(request: NextRequest) {
   });
   response.headers.set("Content-Security-Policy", policy);
 
+  // The nonce belongs to this HTML response only. Never let a shared cache reuse it.
+  if (request.nextUrl.pathname === "/" || request.nextUrl.pathname === "/credits") {
+    response.headers.set("Cache-Control", "private, no-store, max-age=0, must-revalidate");
+  }
+
   return response;
 }
 
