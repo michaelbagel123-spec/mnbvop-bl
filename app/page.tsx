@@ -309,14 +309,16 @@ function BrowseShelf({
           <h2>{shelf.title}</h2>
           <p>{shelf.description || shelf.eyebrow}</p>
         </div>
-        <div className="cl-slider-controls">
+        <div className="cl-section-heading-actions">
           {onClear && <button className="cl-history-clear" type="button" onClick={onClear} aria-label="Clear watch history">Clear history</button>}
+          <div className="cl-slider-controls">
           <button type="button" onClick={() => scrollTrack(-1)} aria-label={"Scroll " + shelf.title + " left"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
           </button>
           <button type="button" onClick={() => scrollTrack(1)} aria-label={"Scroll " + shelf.title + " right"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg>
           </button>
+          </div>
         </div>
       </div>
       <div ref={trackRef} className={"cl-slider-track cl-gutter" + (isTopTen ? " cl-slider-topten" : isWide ? " cl-slider-wide" : "")}>
