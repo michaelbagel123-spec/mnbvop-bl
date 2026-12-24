@@ -40,18 +40,18 @@ const icons: Record<string, string> = {
 };
 
 const statusLabels: Record<CategoryCoverage["status"], string> = {
-  "limited-playback": "LIMITED IN-PLAYER SOURCES",
-  "catalogue-only": "CATALOGUE ONLY",
-  "partner-required": "SUPPLIER NEEDED"
+  "limited-playback": "RIPRODUZIONE LIMITATA",
+  "catalogue-only": "SOLO CATALOGO",
+  "partner-required": "FORNITORE NECESSARIO"
 };
 
 const providerStatusLabels: Record<Provider["status"], string> = {
-  integrated: "INTEGRATED",
-  "needs-configuration": "NOT CONNECTED",
-  "metadata-only": "METADATA ONLY",
-  "partner-required": "PARTNER NEEDED",
-  "review-required": "REVIEW REQUIRED",
-  "connected-unverified": "FEED SET — VERIFY"
+  integrated: "INTEGRATO",
+  "needs-configuration": "NON CONFIGURATO",
+  "metadata-only": "SOLO METADATI",
+  "partner-required": "SERVE UN PARTNER",
+  "review-required": "DA VERIFICARE",
+  "connected-unverified": "COLLEGAMENTO DA VERIFICARE"
 };
 
 export function UniversalEntertainmentHub() {
@@ -62,36 +62,43 @@ export function UniversalEntertainmentHub() {
     const controller = new AbortController();
     fetch("/api/providers", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Provider directory unavailable");
+        if (!response.ok) throw new Error("Directory provider non disponibile");
         return await response.json() as ProviderResponse;
       })
-      .then((response) => setData(response))
+      .then((response) => {
+        setData(response);
+        setError("");
+      })
       .catch((cause) => {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setError("Provider coverage could not be loaded.");
+        setError("Impossibile caricare l'elenco dei provider.");
       });
     return () => controller.abort();
   }, []);
 
   return (
-    <section className="universal-hub" id="universal-entertainment" aria-label="Universal entertainment coverage">
+    <section className="universal-hub" id="universal-entertainment" aria-label="Fonti e integrazioni ALFAMVIES">
       <div className="universal-hub-heading">
         <div>
-          <span className="shelf-eyebrow">ONE PLATFORM · MULTIPLE PROVIDERS</span>
-          <h2>Entertainment, all in one place</h2>
-          <p>One catalogue and playback architecture for films, series, anime, live channels, sports, music and games.</p>
+          <span className="shelf-eyebrow">ALFAMVIES · FONTI</span>
+          <h2>Fonti e integrazioni</h2>
+          <p>Panoramica dei cataloghi, dei servizi di metadati e delle integrazioni di riproduzione disponibili o pianificate.</p>
         </div>
-        <span className="hub-region">{data?.region ? "REGION " + data.region : "PROVIDER DIRECTORY"}</span>
+        <span className="hub-region">{data?.region ? "REGIONE " + data.region : "DIRECTORY PROVIDER"}</span>
       </div>
 
       {error && <p className="hub-error" role="status">{error}</p>}
-      {!data && !error && <div className="hub-loading">Loading provider coverage…</div>}
+      {!data && !error && <div className="hub-loading">Caricamento delle fonti…</div>}
 
       {data && (
         <>
           <div className="universal-category-grid">
             {data.categories.map((category) => (
-              <article className={"universal-category-card status-" + category.status} id={category.id === "movie" ? "movies-coverage" : category.id + "-coverage"} key={category.id}>
+              <article
+                className={"universal-category-card status-" + category.status}
+                id={category.id === "movie" ? "movies-coverage" : category.id + "-coverage"}
+                key={category.id}
+              >
                 <span className="universal-category-icon" aria-hidden="true">{icons[category.id] || "◇"}</span>
                 <div className="universal-category-copy">
                   <h3>{category.title}</h3>
@@ -99,13 +106,13 @@ export function UniversalEntertainmentHub() {
                 </div>
                 <p>{category.summary}</p>
                 {category.playbackProviders.length > 0 && (
-                  <div className="coverage-detail"><strong>In-player:</strong> {category.playbackProviders.join(", ")}</div>
+                  <div className="coverage-detail"><strong>Nel player:</strong> {category.playbackProviders.join(", ")}</div>
                 )}
                 {category.metadataProviders.length > 0 && (
-                  <div className="coverage-detail"><strong>Discovery:</strong> {category.metadataProviders.join(", ")}</div>
+                  <div className="coverage-detail"><strong>Metadati:</strong> {category.metadataProviders.join(", ")}</div>
                 )}
                 {category.partnerTargets.length > 0 && (
-                  <div className="coverage-detail"><strong>Supplier path:</strong> {category.partnerTargets.join(", ")}</div>
+                  <div className="coverage-detail"><strong>Integrazioni possibili:</strong> {category.partnerTargets.join(", ")}</div>
                 )}
               </article>
             ))}
@@ -113,8 +120,11 @@ export function UniversalEntertainmentHub() {
 
           <div className="provider-directory">
             <div className="provider-directory-heading">
-              <div><span className="shelf-eyebrow">INTEGRATION DIRECTORY</span><h3>Connected sources & supplier slots</h3></div>
-              <span>{data.providers.length} PROVIDERS</span>
+              <div>
+                <span className="shelf-eyebrow">ELENCO INTEGRAZIONI</span>
+                <h3>Provider registrati</h3>
+              </div>
+              <span>{data.providers.length} VOCI</span>
             </div>
             <div className="provider-directory-grid">
               {data.providers.map((provider) => (
@@ -125,10 +135,16 @@ export function UniversalEntertainmentHub() {
                   </div>
                   <p>{provider.description}</p>
                   <small>{provider.nextStep}</small>
-                  {provider.website && <a href={provider.website} target="_blank" rel="noreferrer">Provider information ↗</a>}
+                  {provider.website && (
+                    <a href={provider.website} target="_blank" rel="noreferrer">Informazioni sul provider ↗</a>
+                  )}
                 </article>
               ))}
             </div>
+            <p className="coverage-detail">
+              La presenza in questo elenco non significa che un provider offra già film o serie riproducibili.
+              La riproduzione nel player richiede configurazione, diritti validi per il territorio e verifica dell'audio italiano.
+            </p>
           </div>
         </>
       )}
