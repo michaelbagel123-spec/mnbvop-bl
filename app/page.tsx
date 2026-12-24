@@ -1516,50 +1516,14 @@ export default function Home() {
     if (!watching) return;
     const handleKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") closeWatch();
-      if (
-        event.key.toLowerCase() === "f" &&
-        !event.repeat &&
-        !event.altKey &&
-        !event.ctrlKey &&
-        !event.metaKey
-      ) {
-        const target = event.target;
-        const editing = target instanceof HTMLElement &&
-          target.closest("input, textarea, select, [contenteditable='true']");
-        if (!editing) {
-          event.preventDefault();
-          togglePlayerFullscreen();
-        }
-      }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [watching, watchResult, closeWatch]);
+  }, [watching, closeWatch]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void searchTitles(query);
-  }
-
-  function togglePlayerFullscreen() {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
-      return;
-    }
-
-    const shell = playerShellRef.current;
-    const mediaElement = watchResult?.kind === "streamly"
-      ? iframeRef.current
-      : watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash"
-        ? videoRef.current
-        : null;
-    const target = mediaElement || shell;
-    if (!target) return;
-
-    void target.requestFullscreen().catch(() => {
-      // Some browsers restrict fullscreen on embedded media. Fall back to the full player shell.
-      if (target !== shell && shell) void shell.requestFullscreen().catch(() => undefined);
-    });
   }
 
   function enableSound() {
@@ -1878,22 +1842,6 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                {watchResult?.kind === "streamly" && (
-                  <span className="watch-external-audio-note" title="ALFAMVIES cannot inspect audio tracks inside external players">EXTERNAL PLAYER · AUDIO UNVERIFIED</span>
-                )}
-                {watchResult?.kind === "streamly" && activeStreamlyServer && (
-                  <a
-                    className="watch-icon-control watch-open-player"
-                    href={activeStreamlyServer.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open the provider player in a new tab"
-                    aria-label="Open provider player in a new tab"
-                  >
-                    <span>Open player</span>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
-                  </a>
-                )}
                 <div className="watch-dub-control" hidden={watchResult?.kind === "streamly"}>
                   <button
                     className="watch-icon-control watch-dub-trigger"
@@ -1983,10 +1931,6 @@ export default function Home() {
                     </select>
                   </label>
                 )}
-                <button className="watch-icon-control" type="button" onClick={togglePlayerFullscreen} aria-label="Toggle fullscreen" title="Fullscreen (F)">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
-                </button>
-                <button className="watch-icon-control watch-close" type="button" onClick={closeWatch} aria-label="Close player" title="Close">×</button>
               </div>
             </header>
 

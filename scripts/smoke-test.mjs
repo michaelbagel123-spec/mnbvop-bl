@@ -236,9 +236,9 @@ try {
     "Streamly adapter must use the current canonical VidFast host and the configured external embed endpoints");
   assert.ok(!streamlyServers.includes("server=alpha") && !streamlyServers.includes("hideServerControls=true"),
     "VidFast must not pin playback to a single backend or hide its provider server picker");
-  assert.ok(pageSource.includes('aria-label="Open provider player in a new tab"') &&
-    pageSource.includes("href={activeStreamlyServer.url}"),
-    "The player must provide a direct-tab fallback when a provider blocks or fails inside an iframe");
+  assert.ok(!pageSource.includes('aria-label="Open provider player in a new tab"') &&
+    !pageSource.includes("href={activeStreamlyServer.url}"),
+    "The external player toolbar must not expose the removed direct-tab fallback link");
   assert.ok(watchSource.includes("getJustWatchOffers") &&
     watchSource.includes("buildStreamlyServers") &&
     watchSource.includes('kind: "streamly"') &&
@@ -284,9 +284,9 @@ try {
     pageSource.includes("streamlyServerMenuOpen") &&
     pageSource.includes("iframeRef") &&
     pageSource.includes("Page responded") &&
-    pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
+    !pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
     !pageSource.includes('kind: "vimeo"'),
-    "The player must expose the legacy server menu and clearly mark external audio as unverified");
+    "The player must retain the legacy server menu while omitting the external-player audio label");
   assert.ok(watchSource.includes('kind: "source-options"') &&
     watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
     pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
@@ -350,16 +350,16 @@ try {
     envExample.includes("ALFAMVIES_STREMIO_ADDONS_REVIEWED"),
     "Stremio add-on configuration must be documented without shipping a default source");
 
-  assert.ok(pageSource.includes('event.key.toLowerCase() === "f"') &&
-    pageSource.includes('title="Fullscreen (F)"'),
-    "The full-screen player must support the F keyboard shortcut");
-  assert.ok(pageSource.includes("const videoRef = useRef<HTMLVideoElement>(null)") &&
-    pageSource.includes("const target = mediaElement || shell") &&
-    pageSource.includes("void target.requestFullscreen()"),
-    "Fullscreen must target the verified video before falling back to the player shell");
-  assert.ok(pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
-    !pageSource.includes("Open source ↗"),
-    "The player must show the external-audio warning without restoring the old attribution strip");
+  assert.ok(!pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
+    !pageSource.includes("watch-open-player") &&
+    !pageSource.includes('aria-label="Toggle fullscreen"') &&
+    !pageSource.includes('aria-label="Close player"') &&
+    !pageSource.includes("togglePlayerFullscreen") &&
+    !pageSource.includes('event.key.toLowerCase() === "f"'),
+    "The player toolbar must omit the external-audio warning, Open player, fullscreen and close controls");
+  assert.ok(pageSource.includes('aria-label="Back to ALFAMVIES"') &&
+    pageSource.includes('event.key === "Escape"'),
+    "The player must retain its Back and Escape exit actions after removing the close icon");
 
   assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
