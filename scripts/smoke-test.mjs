@@ -353,8 +353,9 @@ try {
     pageSource.includes("const target = mediaElement || shell") &&
     pageSource.includes("void target.requestFullscreen()"),
     "Fullscreen must target the verified video before falling back to the player shell");
-  assert.ok(!pageSource.includes("EXTERNAL PLAYER ·") && !pageSource.includes("Open source ↗"),
-    "The full-screen player must not show the external-player attribution strip");
+  assert.ok(pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
+    !pageSource.includes("Open source ↗"),
+    "The player must show the external-audio warning without restoring the old attribution strip");
 
   assert.ok(partnerAdapter.includes("ALFAMVIES_PARTNER_ALLOWED_HOSTS") &&
     partnerAdapter.includes("territories") && partnerAdapter.includes("validUntil") &&
