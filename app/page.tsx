@@ -326,7 +326,7 @@ function BrowseShelf({
         loadImage(image);
         observer.unobserve(image);
       }
-    }, { root: track, rootMargin: "0px 320px" });
+    }, { rootMargin: "320px 320px" });
 
     pending.forEach((image) => observer.observe(image));
     return () => observer.disconnect();
