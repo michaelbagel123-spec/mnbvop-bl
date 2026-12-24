@@ -18,6 +18,7 @@ const LEGACY_PLAYER_HOSTS = [
 const FIXED_IMAGE_HOSTS = [
   "image.tmdb.org",
   "images.metahub.space",
+  "live.metahub.space",
   "s4.anilist.co",
   "www.themoviedb.org",
   "upload.wikimedia.org",

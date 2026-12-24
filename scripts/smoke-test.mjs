@@ -83,6 +83,8 @@ try {
     !scriptPolicy.includes("'unsafe-inline'") && /'nonce-[^']+'/.test(stylePolicy) &&
     !stylePolicy.includes("'unsafe-inline'"),
     "CSP scripts/styles must use a per-request nonce instead of unsafe-inline");
+  assert.ok(csp.includes("https://images.metahub.space") && csp.includes("https://live.metahub.space"),
+    "CSP must allow both the canonical MetaHub image host and its live image redirect host");
   assert.ok(csp.includes("https://vidfast.vc") && csp.includes("https://www.vidking.net") &&
     csp.includes("https://vidsrc.to") && csp.includes("https://vidlink.pro") &&
     csp.includes("https://primesrc.me"),
