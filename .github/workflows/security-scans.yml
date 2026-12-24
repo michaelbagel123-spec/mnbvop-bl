@@ -42,11 +42,13 @@ jobs:
       - name: Scan production branch history and current files
         shell: bash
         run: |
+          report_dir="${RUNNER_TEMP}/gitleaks-reports"
+          mkdir -p "$report_dir"
           set +e
-          gitleaks git --redact --exit-code 0 --report-format sarif --report-path=gitleaks-history.sarif --log-opts="origin/main" .
-          history_status=$?
-          gitleaks dir --redact --exit-code 0 --report-format sarif --report-path=gitleaks-working-tree.sarif .
+          gitleaks dir --redact --exit-code 0 --report-format sarif --report-path="$report_dir/gitleaks-working-tree.sarif" .
           working_status=$?
+          gitleaks git --redact --exit-code 0 --report-format sarif --report-path="$report_dir/gitleaks-history.sarif" --log-opts="origin/main" .
+          history_status=$?
           set -e
           if [ "$history_status" -ne 0 ] || [ "$working_status" -ne 0 ]; then
             echo "Gitleaks could not complete one or more scans."
@@ -58,17 +60,19 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require("node:fs");
+          const path = require("node:path");
+          const reportDir = path.join(process.env.RUNNER_TEMP, "gitleaks-reports");
           const reports = ["gitleaks-history.sarif", "gitleaks-working-tree.sarif"];
           let total = 0;
           for (const file of reports) {
-            const sarif = JSON.parse(fs.readFileSync(file, "utf8"));
+            const sarif = JSON.parse(fs.readFileSync(path.join(reportDir, file), "utf8"));
             for (const run of sarif.runs || []) {
               for (const finding of run.results || []) {
                 total += 1;
                 const location = finding.locations?.[0]?.physicalLocation;
-                const path = location?.artifactLocation?.uri || "unknown file";
+                const filePath = location?.artifactLocation?.uri || "unknown file";
                 const line = location?.region?.startLine || "?";
-                console.log("Potential secret:", finding.ruleId, path + ":" + line);
+                console.log("Potential secret:", finding.ruleId, filePath + ":" + line);
               }
             }
           }
@@ -81,12 +85,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: gitleaks-full-history-reports
-          path: |
-            gitleaks-history.sarif
-            gitleaks-working-tree.sarif
+          path: ${{ runner.temp }}/gitleaks-reports/*.sarif
           if-no-files-found: warn
           retention-days: 30
-
   passive-web-scan:
     name: OWASP ZAP passive baseline against production
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/security/add-pinned-security-scanners')
