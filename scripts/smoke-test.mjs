@@ -40,9 +40,6 @@ try {
   const home = await request("/");
   assert.equal(home.status, 200, "Homepage must return HTTP 200");
   const html = await home.text();
-  const nonce = scriptPolicy.match(/'nonce-([^']+)'/)?.[1];
-  assert.ok(nonce && html.includes('nonce="' + nonce + '"'),
-    "Next.js script tags must receive the per-response CSP nonce");
   const pageSource = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const configSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
   const packageConfig = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
@@ -76,6 +73,9 @@ try {
     "CSP must explicitly define all directives without dangerous fallbacks");
   const scriptPolicy = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("script-src ")) || "";
   const stylePolicy = csp.split(";").map((part) => part.trim()).find((part) => part.startsWith("style-src ")) || "";
+  const nonce = scriptPolicy.match(/'nonce-([^']+)'/)?.[1];
+  assert.ok(nonce && html.includes('nonce="' + nonce + '"'),
+    "Next.js script tags must receive the per-response CSP nonce");
   assert.ok(/'nonce-[^']+'/.test(scriptPolicy) && scriptPolicy.includes("'strict-dynamic'") &&
     !scriptPolicy.includes("'unsafe-inline'") && /'nonce-[^']+'/.test(stylePolicy) &&
     !stylePolicy.includes("'unsafe-inline'"),
