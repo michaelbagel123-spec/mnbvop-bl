@@ -248,7 +248,7 @@ export async function GET(request: NextRequest) {
       if (mapped?.moviedb_id) tmdbMediaId = String(mapped.moviedb_id);
     }
   } else {
-    return NextResponse.json({ kind: "alternative", message: "L’identificativo del titolo non è riconosciuto." }, { status: 400 });
+    return NextResponse.json({ kind: "alternative", message: "The title identifier is not recognised." }, { status: 400 });
   }
 
   // Catalogue metadata and availability are not a video stream. Ask only registered,
