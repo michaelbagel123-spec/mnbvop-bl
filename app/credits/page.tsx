@@ -28,7 +28,7 @@ export default function CreditsPage() {
             <h2>The Movie Database (TMDB)</h2>
             <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
             <p>When the API is configured, we use TMDB metadata and regional streaming availability information. TMDB does not host or provide the movies and episodes played on ALFAMVIES.</p>
-            <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">Visita TMDB ↗</a>
+            <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">Visit TMDB ↗</a>
           </div>
         </article>
 
@@ -38,7 +38,7 @@ export default function CreditsPage() {
             <span className="shelf-eyebrow">ANIME CATALOGUE</span>
             <h2>AniList</h2>
             <p>AniList provides anime catalogue metadata such as titles, descriptions, images and ratings. It is not a video streaming service.</p>
-            <a href="https://anilist.co/" target="_blank" rel="noreferrer">Visita AniList ↗</a>
+            <a href="https://anilist.co/" target="_blank" rel="noreferrer">Visit AniList ↗</a>
           </div>
         </article>
 
