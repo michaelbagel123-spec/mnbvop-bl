@@ -119,7 +119,7 @@ try {
   }
   const robotsResponse = await request("/robots.txt");
   assert.equal(robotsResponse.status, 200, "robots.txt must be available");
-  assert.ok(robotsSource.includes("Sitemap") && (await robotsResponse.text()).includes("sitemap.xml"),
+  assert.ok(robotsSource.includes("sitemap:") && (await robotsResponse.text()).includes("sitemap.xml"),
     "robots.txt must advertise the XML sitemap");
   const sitemapResponse = await request("/sitemap.xml");
   assert.equal(sitemapResponse.status, 200, "sitemap.xml must be available");
