@@ -2033,9 +2033,11 @@ export default function Home() {
                                 setEpisodeNumberDraft("1");
                               }
                             }}>
-                            {Array.from({ length: 20 }, (_, index) => index + 1).map((season) => (
-                              <option value={String(season)} key={season}>Season {season}</option>
+                            {seasonOptionsLoading && <option value="" disabled>Loading seasons…</option>}
+                            {seasonOptions.map(({ seasonNumber }) => (
+                              <option value={String(seasonNumber)} key={seasonNumber}>Season {seasonNumber}</option>
                             ))}
+                            {!seasonOptionsLoading && seasonOptions.length === 0 && <option value="1">Season info unavailable</option>}
                           </select>
                         </label>
                         <label className="watch-episode-field">
@@ -2046,7 +2048,10 @@ export default function Home() {
                               if (watchResult?.kind === "streamly") setStreamlyEpisodeDraft(event.target.value);
                               else setEpisodeNumberDraft(event.target.value);
                             }}>
-                            {Array.from({ length: 60 }, (_, index) => index + 1).map((episode) => (
+                            {Array.from(
+                              { length: seasonOptions.find((season) => season.seasonNumber === Number(watchResult?.kind === "streamly" ? streamlySeasonDraft : episodeSeasonDraft))?.episodeCount || 1 },
+                              (_, index) => index + 1
+                            ).map((episode) => (
                               <option value={String(episode)} key={episode}>Episode {episode}</option>
                             ))}
                           </select>
