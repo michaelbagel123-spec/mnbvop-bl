@@ -174,7 +174,7 @@ export function GenreBrowser({
           {movies.length > 0 && (
             <div className="title-grid genre-title-grid">
               {movies.map((item) => (
-                <button className="title-card" key={item.id} type="button" onClick={() => openTitle(item)}>
+                <button className="title-card" key={item.id} type="button" data-watch-id={item.id} data-watch-title={item.title} data-watch-type={item.mediaType} data-watch-year={item.year} onClick={() => openTitle(item)}>
                   <span className="poster-wrap">
                     {item.poster
                       ? <img className="poster-image" src={item.poster} alt="" loading="lazy" />
