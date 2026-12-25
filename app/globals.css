@@ -3832,3 +3832,18 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
   .cl-wide-card:hover .cl-wide-art img,
   .cl-topten-card:hover .cl-topten-poster img{transform:none;filter:none}
 }
+
+
+/* Search results use the same compact horizontal poster rail on touch screens. */
+@media (max-width:680px){
+  .cl-results-grid>.cl-search-card{
+    box-sizing:border-box;
+    width:clamp(118px,34vw,146px)!important;
+    min-width:0;
+    flex:0 0 clamp(118px,34vw,146px)!important;
+  }
+  .cl-results-grid>.cl-search-card .title-card{
+    width:100%;
+    min-width:0;
+  }
+}
