@@ -350,11 +350,14 @@ try {
     "Providers with responsive player interfaces must be attempted before the provider that stalled in the live check"
   );
   assert.ok(
-    pageSource.includes("20_000") &&
-    pageSource.includes("Cross-origin iframe onLoad only confirms") &&
+    !pageSource.includes("20_000") &&
+    !pageSource.includes("window.setTimeout(handleStreamlyFrameError") &&
     pageSource.includes("handleStreamlyFrameError") &&
+    pageSource.includes("onError={handleStreamlyFrameError}") &&
+    pageSource.includes("onClick={tryNextStreamlyServer}") &&
+    pageSource.includes("streamlyAttemptedServersRef.current = new Set([10])") &&
     !pageSource.includes("onLoad={() => setStreamlyIframeError(false)}"),
-    "A loaded iframe must not be treated as successful playback; a watchdog must advance stalled external players"
+    "External servers must not be rotated by a timer; keep the active player stable and advance only on an iframe error or explicit retry"
   );
   assert.ok(streamlyServers.includes("vidfast.vc") && !streamlyServers.includes("vidfast.pro") &&
     streamlyServers.includes("vidking.net") && streamlyServers.includes("vidsrc.to") &&
