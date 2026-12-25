@@ -390,16 +390,21 @@ try {
     anilistSource.includes("status: RELEASING"),
     "Anime discovery must include a separate current-season AniList shelf");
   assert.ok(pageSource.includes("buildStreamlyServers") &&
-    pageSource.includes("streamlyServerMenuOpen") &&
+    !pageSource.includes("streamlyServerMenuOpen") &&
+    !pageSource.includes("watch-server-trigger") &&
+    !pageSource.includes("Page responded") &&
     pageSource.includes("iframeRef") &&
-    pageSource.includes("Page responded") &&
     !pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
     !pageSource.includes('kind: "vimeo"'),
-    "The player must retain the legacy server menu while omitting the external-player audio label");
+    "Playback servers must stay in the background without visible server controls or misleading reachability probes");
   assert.ok(watchSource.includes('kind: "source-options"') &&
     watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
-    pageSource.includes("selectAuthorizedSource") && pageSource.includes("authorizedSourceMenuOpen"),
-    "Multiple exact-match configured playback sources must be selectable and switchable in the player");
+    pageSource.includes("selectAuthorizedSource") && pageSource.includes("watchResultCacheRef") &&
+    !pageSource.includes("authorizedSourceMenuOpen"),
+    "Multiple exact-match configured playback sources must be selected automatically and cached without a visible server picker");
+  assert.ok(pageSource.includes("autoLevelCapping") &&
+    pageSource.includes("restrictions: { maxHeight: 1080 }"),
+    "Adaptive HLS and DASH playback must automatically select the best available quality up to 1080p");
   assert.ok(pageSource.includes("attemptedAuthorizedSourcesRef") &&
     pageSource.includes("selectAuthorizedSource(nextSource, true)") &&
     pageSource.includes("Automatically selecting a playback source") &&
