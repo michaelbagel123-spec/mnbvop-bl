@@ -450,9 +450,13 @@ export default function Home() {
   const attemptedAuthorizedSourcesRef = useRef(new Set<string>());
   const [episodeSeason, setEpisodeSeason] = useState(1);
   const [episodeNumberValue, setEpisodeNumberValue] = useState(1);
+  const [episodeSeasonDraft, setEpisodeSeasonDraft] = useState("1");
+  const [episodeNumberDraft, setEpisodeNumberDraft] = useState("1");
   const [streamlyServerId, setStreamlyServerId] = useState(1);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
+  const [streamlySeasonDraft, setStreamlySeasonDraft] = useState("1");
+  const [streamlyEpisodeDraft, setStreamlyEpisodeDraft] = useState("1");
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
@@ -806,6 +810,8 @@ export default function Home() {
     setActiveSubtitleTrack("off");
     setEpisodeSeason(1);
     setEpisodeNumberValue(1);
+    setEpisodeSeasonDraft("1");
+    setEpisodeNumberDraft("1");
     setAuthorizedSources([]);
     authorizedSourcesRef.current = [];
     setActiveAuthorizedSourceId("");
@@ -813,6 +819,8 @@ export default function Home() {
     setStreamlyServerId(1);
     setStreamlySeason(1);
     setStreamlyEpisode(1);
+    setStreamlySeasonDraft("1");
+    setStreamlyEpisodeDraft("1");
     setStreamlyIframeError(false);
 
     const watchCacheKey = item.id + "|1|1|it";
@@ -1001,6 +1009,29 @@ export default function Home() {
     }
   }
 
+
+  function applySelectedEpisode() {
+    const isStreamly = watchResult?.kind === "streamly";
+    const seasonDraft = isStreamly ? streamlySeasonDraft : episodeSeasonDraft;
+    const episodeDraft = isStreamly ? streamlyEpisodeDraft : episodeNumberDraft;
+    const season = Math.min(9999, Math.max(1, Number.parseInt(seasonDraft, 10) || 1));
+    const episode = Math.min(9999, Math.max(1, Number.parseInt(episodeDraft, 10) || 1));
+
+    if (isStreamly) {
+      setStreamlySeason(season);
+      setStreamlyEpisode(episode);
+      setStreamlySeasonDraft(String(season));
+      setStreamlyEpisodeDraft(String(episode));
+      setStreamlyIframeError(false);
+      return;
+    }
+
+    setEpisodeSeason(season);
+    setEpisodeNumberValue(episode);
+    setEpisodeSeasonDraft(String(season));
+    setEpisodeNumberDraft(String(episode));
+    void reloadAuthorizedEpisode(season, episode);
+  }
 
   function selectStreamlyServer(serverId: number) {
     setStreamlyServerId(serverId);
@@ -1823,43 +1854,47 @@ export default function Home() {
                   (watchResult?.kind === "streamly" && watchResult.mediaType === "tv")) && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
                     <label className="watch-episode-field">
-                      <span aria-hidden="true">S</span>
+                      <span>SEASON</span>
                       <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
-                        value={watchResult?.kind === "streamly" ? streamlySeason : episodeSeason}
+                        value={watchResult?.kind === "streamly" ? streamlySeasonDraft : episodeSeasonDraft}
                         onChange={(event) => {
-                          const next = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
-                          if (watchResult?.kind === "streamly") setStreamlySeason(next);
-                          else setEpisodeSeason(next);
+                          if (watchResult?.kind === "streamly") setStreamlySeasonDraft(event.target.value);
+                          else setEpisodeSeasonDraft(event.target.value);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") applySelectedEpisode();
                         }} />
                     </label>
-                    <span className="watch-episode-divider" aria-hidden="true" />
                     <label className="watch-episode-field">
-                      <span aria-hidden="true">E</span>
+                      <span>EPISODE</span>
                       <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
-                        value={watchResult?.kind === "streamly" ? streamlyEpisode : episodeNumberValue}
+                        value={watchResult?.kind === "streamly" ? streamlyEpisodeDraft : episodeNumberDraft}
                         onChange={(event) => {
-                          const next = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
-                          if (watchResult?.kind === "streamly") setStreamlyEpisode(next);
-                          else setEpisodeNumberValue(next);
+                          if (watchResult?.kind === "streamly") setStreamlyEpisodeDraft(event.target.value);
+                          else setEpisodeNumberDraft(event.target.value);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") applySelectedEpisode();
                         }} />
                     </label>
-                    <button className="watch-icon-control watch-episode-apply" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
-                      if (watchResult?.kind === "streamly") setStreamlyIframeError(false);
-                      else void reloadAuthorizedEpisode(episodeSeason, episodeNumberValue);
-                    }}>
+                    <button className="watch-icon-control watch-episode-apply" type="button" title="Go to episode" aria-label="Go to selected episode" onClick={applySelectedEpisode}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+                      <span>GO</span>
                     </button>
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
                       if (watchResult?.kind === "streamly") {
                         setStreamlyEpisode((current) => current + 1);
+                        setStreamlyEpisodeDraft((current) => String((Number.parseInt(current, 10) || 1) + 1));
                         setStreamlyIframeError(false);
                       } else {
                         const nextEpisode = episodeNumberValue + 1;
                         setEpisodeNumberValue(nextEpisode);
+                        setEpisodeNumberDraft(String(nextEpisode));
                         void reloadAuthorizedEpisode(episodeSeason, nextEpisode);
                       }
                     }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7M3 5v14" /></svg>
+                      <span>NEXT</span>
                     </button>
                   </div>
                 )}

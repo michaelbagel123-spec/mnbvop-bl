@@ -378,8 +378,20 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") &&
     pageSource.includes("watch-episode-field") &&
+    pageSource.includes(">SEASON</span>") &&
+    pageSource.includes(">EPISODE</span>") &&
     pageSource.includes('aria-label="Season number"') &&
     pageSource.includes('aria-label="Episode number"') &&
+    pageSource.includes('aria-label="Go to selected episode"') &&
+    pageSource.includes(">GO</span>") &&
+    pageSource.includes(">NEXT</span>") &&
+    pageSource.includes('event.key === "Enter"') &&
+    pageSource.includes("streamlySeasonDraft") &&
+    pageSource.includes("streamlyEpisodeDraft") &&
+    pageSource.includes("episodeSeasonDraft") &&
+    pageSource.includes("episodeNumberDraft") &&
+    pageSource.includes("function applySelectedEpisode()") &&
+    pageSource.includes("void reloadAuthorizedEpisode(season, episode)") &&
     pageSource.includes("watch-episode-apply") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
     pageSource.includes("Official streaming services in Italy"),
@@ -477,7 +489,7 @@ try {
     watchSource.includes("playbackContext") &&
     watchSource.includes("resolveProviderPlayback(candidate.id, playbackContext)") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
-    pageSource.includes('title="Load episode"') &&
+    pageSource.includes('title="Go to episode"') &&
     pageSource.includes('sourceId?: string'),
     "Movie/series playback must resolve the selected Stremio season and episode through the same provider contract");
   assert.ok(envExample.includes("ALFAMVIES_STREMIO_ADDONS_JSON") &&
