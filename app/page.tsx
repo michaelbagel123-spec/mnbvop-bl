@@ -1306,9 +1306,10 @@ export default function Home() {
         const shakaPlayer = new shaka.Player();
         dash = shakaPlayer as unknown as DashPlayerHandle;
         dashRef.current = dash;
+        // Let Shaka choose the highest rendition the manifest offers.
+        // Adaptive bitrate remains enabled so playback can step down if bandwidth drops.
         shakaPlayer.configure({
-          abr: { enabled: true },
-          restrictions: { maxHeight: 1080 }
+          abr: { enabled: true }
         });
         if (result.drm?.system === "widevine") {
           shakaPlayer.configure({
@@ -1499,15 +1500,10 @@ export default function Home() {
       });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
         if (!active || !syncAudioTracks(true)) return;
-        const levels = hls?.levels || [];
-        const eligible = levels
-          .map((level, index) => ({ index, height: level.height || 0 }))
-          .filter((level) => level.height > 0 && level.height <= 1080);
-        const cap = eligible.length
-          ? eligible.reduce((best, level) => level.height > best.height ? level : best).index
-          : levels.length - 1;
-        if (hls && cap >= 0) {
-          hls.autoLevelCapping = cap;
+        // No fixed resolution ceiling: ABR may use the highest advertised
+        // rendition and can still step down automatically when bandwidth requires it.
+        if (hls) {
+          hls.autoLevelCapping = -1;
           hls.currentLevel = -1;
         }
         syncSubtitleTracks();
