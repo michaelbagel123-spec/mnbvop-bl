@@ -459,6 +459,7 @@ export default function Home() {
   const [streamlySeasonDraft, setStreamlySeasonDraft] = useState("1");
   const [streamlyEpisodeDraft, setStreamlyEpisodeDraft] = useState("1");
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
+  const streamlyAttemptedServersRef = useRef(new Set<number>([1]));
 
   const searchRef = useRef<HTMLInputElement>(null);
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
@@ -818,6 +819,7 @@ export default function Home() {
     setActiveAuthorizedSourceId("");
     attemptedAuthorizedSourcesRef.current.clear();
     setStreamlyServerId(1);
+    streamlyAttemptedServersRef.current = new Set([1]);
     setStreamlySeason(1);
     setStreamlyEpisode(1);
     setStreamlySeasonDraft("1");
@@ -1035,11 +1037,28 @@ export default function Home() {
   }
 
   function selectStreamlyServer(serverId: number) {
+    streamlyAttemptedServersRef.current.add(serverId);
     setStreamlyServerId(serverId);
     setStreamlyIframeError(false);
   }
 
+  function tryNextStreamlyServer() {
+    if (streamlyServers.length < 2) return;
+    const currentIndex = streamlyServers.findIndex((server) => server.id === streamlyServerId);
+    const nextServer = streamlyServers[(currentIndex + 1 + streamlyServers.length) % streamlyServers.length];
+    streamlyAttemptedServersRef.current.add(nextServer.id);
+    setStreamlyServerId(nextServer.id);
+    setStreamlyIframeError(false);
+  }
+
   function handleStreamlyFrameError() {
+    const nextServer = streamlyServers.find((server) => !streamlyAttemptedServersRef.current.has(server.id));
+    if (nextServer) {
+      streamlyAttemptedServersRef.current.add(nextServer.id);
+      setStreamlyServerId(nextServer.id);
+      setStreamlyIframeError(false);
+      return;
+    }
     setStreamlyIframeError(true);
   }
 
@@ -1914,6 +1933,17 @@ export default function Home() {
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7M3 5v14" /></svg>
                     </button>
                   </div>
+                )}
+                {watchResult?.kind === "streamly" && streamlyServers.length > 1 && (
+                  <button
+                    className="watch-icon-control watch-retry-source"
+                    type="button"
+                    onClick={tryNextStreamlyServer}
+                    aria-label="Try another player"
+                    title="Try another player"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2" /></svg>
+                  </button>
                 )}
                 <div className="watch-dub-control" hidden={watchResult?.kind === "streamly"}>
                   <button

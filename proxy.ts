@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const LEGACY_PLAYER_HOSTS = [
   "vidfast.vc",
+  "player.vidfast.vc",
   "www.vidking.net",
   "watch.streamflix.one",
   "vidsrc.to",

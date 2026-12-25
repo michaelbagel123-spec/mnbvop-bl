@@ -3893,3 +3893,10 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
  .watch-episode-control .watch-episode-picker{right:0;gap:6px;padding:9px}
  .watch-episode-control .watch-episode-field input{width:58px;height:30px}
 }
+
+
+/* Quiet one-tap fallback between the existing external players. */
+.watch-retry-source{width:32px;min-width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.13);border-radius:9px;background:rgba(255,255,255,.045);color:rgba(255,255,255,.76);cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.watch-retry-source:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.26);color:#fff}
+.watch-retry-source svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:520px){.watch-retry-source{width:30px;min-width:30px;height:30px}}

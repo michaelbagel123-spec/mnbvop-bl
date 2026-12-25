@@ -42,7 +42,7 @@ export function buildStreamlyServers(
       name: "VidFast Pro",
       // Use the provider's canonical host and leave its internal server picker enabled.
       // Forcing one backend ("alpha") and hiding the picker can strand playback on a failed node.
-      url: `https://vidfast.vc/${kind}/${id}${episodePath}?autoPlay=true&theme=9165FF`
+      url: `https://player.vidfast.vc/${kind}/${id}${episodePath}?autoPlay=true&theme=9165FF`
     },
     {
       id: 2,
