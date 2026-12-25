@@ -416,9 +416,10 @@ try {
     pageSource.includes("&title=") &&
     !pageSource.includes("authorizedSourceMenuOpen"),
     "First verified Italian-audio stream must be returned directly, with other matching sources retained for failover");
-  assert.ok(pageSource.includes("autoLevelCapping") &&
-    pageSource.includes("restrictions: { maxHeight: 1080 }"),
-    "Adaptive HLS and DASH playback must automatically select the best available quality up to 1080p");
+  assert.ok(pageSource.includes("autoLevelCapping = -1") &&
+    pageSource.includes("currentLevel = -1") &&
+    !pageSource.includes("restrictions: { maxHeight: 1080 }"),
+    "Adaptive HLS and DASH playback must be allowed to select the highest available rendition without a fixed 1080p ceiling");
   assert.ok(pageSource.includes("attemptedAuthorizedSourcesRef") &&
     pageSource.includes("selectAuthorizedSource(nextSource, true)") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
@@ -457,6 +458,7 @@ try {
     stremioAdapter.includes("searchStremioAddonsByExternalIds") &&
     stremioAdapter.includes("idPrefixes") &&
     stremioAdapter.includes("preferredStreamScore") &&
+    stremioAdapter.includes("advertisedResolutionScore") &&
     stremioAdapter.includes("streamId") &&
     stremioAdapter.includes(".m3u8") &&
     stremioAdapter.includes(".mp4") &&

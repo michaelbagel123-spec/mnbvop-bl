@@ -287,6 +287,17 @@ function preferredStreamScore(stream: StremioStream): number {
   return /(^|[^a-z])(?:ita|italian|italiano)([^a-z]|$)/i.test(hints) ? 2 : 0;
 }
 
+function advertisedResolutionScore(stream: StremioStream): number {
+  const hints = [stream.name, stream.title, stream.description]
+    .filter((value): value is string => typeof value === "string")
+    .join(" ").toLowerCase();
+  const matches = [...hints.matchAll(/(?:^|[^a-z0-9])(2160|1440|1080|720|576|540|480|360)p?(?:[^a-z0-9]|$)/g)];
+  const numeric = matches.map((match) => Number(match[1])).filter(Number.isFinite);
+  if (/(?:^|[^a-z0-9])(?:4k|uhd)(?:[^a-z0-9]|$)/i.test(hints)) numeric.push(2160);
+  if (/(?:^|[^a-z0-9])(?:fhd|full\s*hd)(?:[^a-z0-9]|$)/i.test(hints)) numeric.push(1080);
+  return numeric.length ? Math.max(...numeric) : 0;
+}
+
 function mapCategory(category: EntertainmentCategory): "movie" | "series" | null {
   if (category === "movie") return "movie";
   if (category === "series") return "series";
@@ -509,10 +520,13 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
       .map((rawStream, index) => ({
         index,
         score: preferredStreamScore(rawStream as StremioStream),
+        resolution: advertisedResolutionScore(rawStream as StremioStream),
         resolved: getStreamUrl(rawStream as StremioStream, addon.allowedHosts)
       }))
       .filter((entry) => entry.score > 0 && entry.resolved !== null)
-      .sort((a, b) => b.score - a.score || a.index - b.index);
+      // Keep Italian-audio evidence as the primary rule, then prefer the
+      // highest resolution advertised by the provider for that language.
+      .sort((a, b) => b.score - a.score || b.resolution - a.resolution || a.index - b.index);
 
     for (const entry of rankedStreams) {
       const resolved = entry.resolved;
