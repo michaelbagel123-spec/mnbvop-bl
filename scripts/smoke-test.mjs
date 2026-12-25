@@ -378,8 +378,14 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") &&
     pageSource.includes("watch-episode-field") &&
+    pageSource.includes(">SEASON</span>") &&
+    pageSource.includes(">EPISODE</span>") &&
     pageSource.includes('aria-label="Season number"') &&
     pageSource.includes('aria-label="Episode number"') &&
+    pageSource.includes('aria-label="Go to selected episode"') &&
+    pageSource.includes(">GO</span>") &&
+    pageSource.includes(">NEXT</span>") &&
+    pageSource.includes('event.key !== "Enter"') &&
     pageSource.includes("watch-episode-apply") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
     pageSource.includes("Official streaming services in Italy"),
