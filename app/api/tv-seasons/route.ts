@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCinemetaItem, validImdbId } from "@/lib/cinemeta";
+import { getCinemetaItem, searchCinemeta, validImdbId } from "@/lib/cinemeta";
+import { getAniListAnime } from "@/lib/anilist";
 import { tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,31 @@ export async function GET(request: NextRequest) {
         videos = data.meta?.videos || [];
       }
     } catch { /* TMDB metadata may still be available. */ }
+  }
+
+  if (anilistMatch) {
+    const anime = await getAniListAnime(Number(anilistMatch[1]));
+    if (anime?.mediaType === "tv") {
+      const candidates = await searchCinemeta("series", anime.title, 24);
+      const expected = anime.title.toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+      const match = candidates.find((candidate) => {
+        const title = (candidate.name || candidate.title || "").toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+        const year = candidate.year ? String(candidate.year) : candidate.released?.slice(0, 4) || "";
+        return title === expected && (!anime.year || !year || Math.abs(Number(anime.year) - Number(year)) <= 1);
+      });
+      const imdbId = match?.imdb_id || match?.id || "";
+      if (validImdbId(imdbId)) {
+        const url = new URL("https://v3-cinemeta.strem.io/meta/series/" + encodeURIComponent(imdbId) + ".json");
+        try {
+          const response = await fetch(url, { headers: { accept: "application/json" }, cache: "force-cache", next: { revalidate: 900 }, signal: AbortSignal.timeout(6000) });
+          if (response.ok) {
+            const data = await response.json() as { meta?: CinemetaMetaWithVideos };
+            videos = data.meta?.videos || [];
+          }
+        } catch { /* AniList titles may not have a matching episodic feed. */ }
+        if (match?.moviedb_id) tmdbId = match.moviedb_id;
+      }
+    }
   }
 
   if (tmdbId && Number.isSafeInteger(tmdbId) && tmdbId > 0 && tmdbConfigured()) {
