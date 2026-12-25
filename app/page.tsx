@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { buildStreamlyServers, type StreamlyServer } from "@/lib/streamly-servers";
 import { DeferredGenreBrowser } from "@/app/components/deferred-genre-browser";
@@ -453,7 +453,7 @@ export default function Home() {
   const [episodeSeasonDraft, setEpisodeSeasonDraft] = useState("1");
   const [episodeNumberDraft, setEpisodeNumberDraft] = useState("1");
   const [episodePickerOpen, setEpisodePickerOpen] = useState(false);
-  const [streamlyServerId, setStreamlyServerId] = useState(1);
+  const [streamlyServerId, setStreamlyServerId] = useState(10);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
   const [streamlySeasonDraft, setStreamlySeasonDraft] = useState("1");
@@ -473,10 +473,33 @@ export default function Home() {
   const lastProgressWriteRef = useRef(0);
   const resumeAppliedRef = useRef("");
 
-  const streamlyServers = watchResult?.kind === "streamly"
-    ? buildStreamlyServers(watchResult.mediaType, watchResult.tmdbId, streamlySeason, streamlyEpisode)
-    : [];
+  const streamlyServers = useMemo(
+    () => watchResult?.kind === "streamly"
+      ? buildStreamlyServers(watchResult.mediaType, watchResult.tmdbId, streamlySeason, streamlyEpisode)
+      : [],
+    [watchResult?.kind, watchResult?.mediaType, watchResult?.tmdbId, streamlySeason, streamlyEpisode]
+  );
   const activeStreamlyServer = streamlyServers.find((server) => server.id === streamlyServerId) || streamlyServers[0] || null;
+
+  const handleStreamlyFrameError = useCallback(() => {
+    const nextServer = streamlyServers.find((server) => !streamlyAttemptedServersRef.current.has(server.id));
+    if (nextServer) {
+      streamlyAttemptedServersRef.current.add(nextServer.id);
+      setStreamlyServerId(nextServer.id);
+      setStreamlyIframeError(false);
+      return;
+    }
+    setStreamlyIframeError(true);
+  }, [streamlyServers]);
+
+  // Cross-origin iframe onLoad only confirms that the player page rendered;
+  // it does not mean a video stream started. Advance when a player stays
+  // stuck for 20 seconds, even if the iframe itself reported a successful load.
+  useEffect(() => {
+    if (watchResult?.kind !== "streamly" || !activeStreamlyServer || streamlyIframeError) return;
+    const timeout = window.setTimeout(handleStreamlyFrameError, 20_000);
+    return () => window.clearTimeout(timeout);
+  }, [watchResult?.kind, activeStreamlyServer?.url, streamlyIframeError, handleStreamlyFrameError]);
 
   useEffect(() => {
     if (!playerError) return;
@@ -818,8 +841,8 @@ export default function Home() {
     authorizedSourcesRef.current = [];
     setActiveAuthorizedSourceId("");
     attemptedAuthorizedSourcesRef.current.clear();
-    setStreamlyServerId(1);
-    streamlyAttemptedServersRef.current = new Set([1]);
+    setStreamlyServerId(10);
+    streamlyAttemptedServersRef.current = new Set([10]);
     setStreamlySeason(1);
     setStreamlyEpisode(1);
     setStreamlySeasonDraft("1");
@@ -1025,6 +1048,7 @@ export default function Home() {
       setStreamlyEpisode(episode);
       setStreamlySeasonDraft(String(season));
       setStreamlyEpisodeDraft(String(episode));
+      streamlyAttemptedServersRef.current = new Set([streamlyServerId]);
       setStreamlyIframeError(false);
       return;
     }
@@ -1037,21 +1061,13 @@ export default function Home() {
   }
 
   function selectStreamlyServer(serverId: number) {
-    streamlyAttemptedServersRef.current.add(serverId);
+    streamlyAttemptedServersRef.current = new Set([serverId]);
     setStreamlyServerId(serverId);
     setStreamlyIframeError(false);
   }
 
   function tryNextStreamlyServer() {
     if (streamlyServers.length < 2) return;
-    const currentIndex = streamlyServers.findIndex((server) => server.id === streamlyServerId);
-    const nextServer = streamlyServers[(currentIndex + 1 + streamlyServers.length) % streamlyServers.length];
-    streamlyAttemptedServersRef.current.add(nextServer.id);
-    setStreamlyServerId(nextServer.id);
-    setStreamlyIframeError(false);
-  }
-
-  function handleStreamlyFrameError() {
     const nextServer = streamlyServers.find((server) => !streamlyAttemptedServersRef.current.has(server.id));
     if (nextServer) {
       streamlyAttemptedServersRef.current.add(nextServer.id);
@@ -1059,7 +1075,9 @@ export default function Home() {
       setStreamlyIframeError(false);
       return;
     }
-    setStreamlyIframeError(true);
+    // A manual retry after all sources failed starts a fresh pass.
+    streamlyAttemptedServersRef.current = new Set([streamlyServerId]);
+    handleStreamlyFrameError();
   }
 
   function selectAudioTrack(trackId: number) {
@@ -2086,7 +2104,6 @@ export default function Home() {
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
-                  onLoad={() => setStreamlyIframeError(false)}
                   onError={handleStreamlyFrameError}
                 />
               )}
