@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/lib/cinemeta";
-
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
 import { partnerFeedConfigured } from "@/lib/streaming/adapters/partner-feed";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
-JustWatch importimport { buildStreamlyServers } from "@/lib/streamly-servers";
+import { buildStreamlyServers } from "@/lib/streamly-servers";
 import type { ResolvedPlayback } from "@/lib/streaming/contracts";
 
 export const dynamic = "force-dynamic";
