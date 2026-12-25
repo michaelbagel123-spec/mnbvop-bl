@@ -29,7 +29,7 @@ export async function GET(
   }
 
   const seasons = (details.seasons || [])
-    .filter((season) => Number.isInteger(season.season_number) && (season.episode_count || 0) > 0)
+    .filter((season) => Number.isInteger(season.season_number) && season.season_number > 0 && (season.episode_count || 0) > 0)
     .map((season) => ({
       season_number: season.season_number,
       name: season.name || (season.season_number === 0 ? "Specials" : "Season " + season.season_number),
