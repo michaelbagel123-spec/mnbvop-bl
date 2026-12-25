@@ -248,7 +248,7 @@ function TitleCard({
 }) {
   return (
     <div className="cl-search-card">
-      <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => void openTitle(item)}>
+      <button className={rank ? "title-card ranked-card" : "title-card"} type="button" data-watch-id={item.id} data-watch-title={item.title} data-watch-type={item.mediaType} data-watch-year={item.year} onClick={() => void openTitle(item)}>
         <span className="poster-wrap">
           {item.poster
             ? <img className="poster-image" src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" />
@@ -361,7 +361,7 @@ function BrowseShelf({
       </div>
       <div ref={trackRef} className={"cl-slider-track cl-gutter" + (isTopTen ? " cl-slider-topten" : isWide ? " cl-slider-wide" : "")}>
         {shelf.items.map((item, index) => (
-          <button type="button" key={item.id} className={isTopTen ? "cl-topten-card" : isWide ? "cl-wide-card" : "cl-poster-card"} onClick={() => void openTitle(item)} aria-label={"Open " + item.title}>
+          <button type="button" key={item.id} data-watch-id={item.id} data-watch-title={item.title} data-watch-type={item.mediaType} data-watch-year={item.year} className={isTopTen ? "cl-topten-card" : isWide ? "cl-wide-card" : "cl-poster-card"} onClick={() => void openTitle(item)} aria-label={"Open " + item.title}>
             {isTopTen ? (
               <>
                 <span className="cl-topten-artline">
@@ -464,6 +464,7 @@ export default function Home() {
   const searchRef = useRef<HTMLInputElement>(null);
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
   const watchResultCacheRef = useRef(new Map<string, { result: WatchResult; cachedAt: number }>());
+  const watchPrefetchInFlightRef = useRef(new Map<string, Promise<void>>());
   const playerShellRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -472,6 +473,58 @@ export default function Home() {
   const requestRef = useRef<AbortController | null>(null);
   const lastProgressWriteRef = useRef(0);
   const resumeAppliedRef = useRef("");
+
+  const prefetchTitle = useCallback((item: CatalogueItem) => {
+    const cacheKey = item.id + "|1|1|it";
+    const cached = watchResultCacheRef.current.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < 5 * 60_000) return;
+    if (watchPrefetchInFlightRef.current.has(cacheKey)) return;
+
+    const episodeQuery = item.mediaType === "tv" ? "&season=1&episode=1" : "";
+    const request = fetch("/api/watch?id=" + encodeURIComponent(item.id) + episodeQuery + "&title=" + encodeURIComponent(item.title) + "&year=" + encodeURIComponent(item.year || "") + audioLanguageQuery(), {
+      cache: "no-store"
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result = await response.json() as WatchResult;
+        if (result.kind !== "alternative") {
+          watchResultCacheRef.current.set(cacheKey, { result, cachedAt: Date.now() });
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => watchPrefetchInFlightRef.current.delete(cacheKey));
+
+    watchPrefetchInFlightRef.current.set(cacheKey, request);
+  }, []);
+
+  useEffect(() => {
+    const prefetchFromCard = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const card = target.closest<HTMLElement>("[data-watch-id]");
+      if (!card) return;
+      const id = card.dataset.watchId;
+      const title = card.dataset.watchTitle;
+      const mediaType = card.dataset.watchType;
+      if (!id || !title || (mediaType !== "movie" && mediaType !== "tv" && mediaType !== "live")) return;
+      prefetchTitle({
+        id,
+        title,
+        mediaType,
+        year: card.dataset.watchYear || "",
+        overview: "",
+        poster: null,
+        rating: null
+      });
+    };
+
+    document.addEventListener("pointerover", prefetchFromCard, { passive: true });
+    document.addEventListener("focusin", prefetchFromCard);
+    return () => {
+      document.removeEventListener("pointerover", prefetchFromCard);
+      document.removeEventListener("focusin", prefetchFromCard);
+    };
+  }, [prefetchTitle]);
 
   const streamlyMediaType = watchResult?.kind === "streamly" ? watchResult.mediaType : null;
   const streamlyTmdbId = watchResult?.kind === "streamly" ? watchResult.tmdbId : null;
@@ -852,6 +905,9 @@ export default function Home() {
     setStreamlyIframeError(false);
 
     const watchCacheKey = item.id + "|1|1|it";
+    const pendingPrefetch = watchPrefetchInFlightRef.current.get(watchCacheKey);
+    if (pendingPrefetch) await pendingPrefetch;
+    if (controller.signal.aborted) return;
     const cachedWatch = watchResultCacheRef.current.get(watchCacheKey);
     if (cachedWatch && Date.now() - cachedWatch.cachedAt < 5 * 60_000) {
       const cachedResult = cachedWatch.result;
