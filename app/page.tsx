@@ -1823,31 +1823,41 @@ export default function Home() {
                   (watchResult?.kind === "streamly" && watchResult.mediaType === "tv")) && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
                     <label className="watch-episode-field">
-                      <span aria-hidden="true">S</span>
+                      <span>SEASON</span>
                       <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
                         value={watchResult?.kind === "streamly" ? streamlySeason : episodeSeason}
                         onChange={(event) => {
                           const next = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
                           if (watchResult?.kind === "streamly") setStreamlySeason(next);
                           else setEpisodeSeason(next);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter") return;
+                          if (watchResult?.kind === "streamly") setStreamlyIframeError(false);
+                          else void reloadAuthorizedEpisode(episodeSeason, episodeNumberValue);
                         }} />
                     </label>
-                    <span className="watch-episode-divider" aria-hidden="true" />
                     <label className="watch-episode-field">
-                      <span aria-hidden="true">E</span>
+                      <span>EPISODE</span>
                       <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
                         value={watchResult?.kind === "streamly" ? streamlyEpisode : episodeNumberValue}
                         onChange={(event) => {
                           const next = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
                           if (watchResult?.kind === "streamly") setStreamlyEpisode(next);
                           else setEpisodeNumberValue(next);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter") return;
+                          if (watchResult?.kind === "streamly") setStreamlyIframeError(false);
+                          else void reloadAuthorizedEpisode(episodeSeason, episodeNumberValue);
                         }} />
                     </label>
-                    <button className="watch-icon-control watch-episode-apply" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
+                    <button className="watch-icon-control watch-episode-apply" type="button" title="Go to episode" aria-label="Go to selected episode" onClick={() => {
                       if (watchResult?.kind === "streamly") setStreamlyIframeError(false);
                       else void reloadAuthorizedEpisode(episodeSeason, episodeNumberValue);
                     }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+                      <span>GO</span>
                     </button>
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
                       if (watchResult?.kind === "streamly") {
@@ -1860,6 +1870,7 @@ export default function Home() {
                       }
                     }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7M3 5v14" /></svg>
+                      <span>NEXT</span>
                     </button>
                   </div>
                 )}
