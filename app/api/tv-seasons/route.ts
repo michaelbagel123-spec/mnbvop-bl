@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
 
   const tmdbMatch = /^tmdb:(?:(?:tv):)?(\d+)$/.exec(id);
   const cinemetaMatch = /^cinemeta:(?:series:)?(tt\d{5,12})$/.exec(id);
+  const anilistMatch = /^anilist:(\d+)$/.exec(id);
   if (type !== "tv") {
     return NextResponse.json({ seasons: [] }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -40,9 +41,9 @@ export async function GET(request: NextRequest) {
     const anime = await getAniListAnime(Number(anilistMatch[1]));
     if (anime?.mediaType === "tv") {
       const candidates = await searchCinemeta("series", anime.title, 24);
-      const expected = anime.title.toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+      const expected = anime.title.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
       const match = candidates.find((candidate) => {
-        const title = (candidate.name || candidate.title || "").toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+        const title = (candidate.name || candidate.title || "").toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
         const year = candidate.year ? String(candidate.year) : candidate.released?.slice(0, 4) || "";
         return title === expected && (!anime.year || !year || Math.abs(Number(anime.year) - Number(year)) <= 1);
       });
