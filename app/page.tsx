@@ -1714,16 +1714,34 @@ export default function Home() {
       </aside>
 
       {searchOpen && (
-        <div className="cl-search-panel" role="dialog" aria-label="Search the catalogue">
-          <form onSubmit={submitSearch}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-            <input ref={searchRef} autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search movies, TV shows and anime" aria-label="Search titles" />
-            <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
-              {categoryLabels.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
-            </select>
-            <button type="submit" disabled={!query.trim() || searchLoading}>{searchLoading ? "Searching…" : "Search"}</button>
-            <button className="cl-search-close" type="button" onClick={() => setSearchOpen(false)} aria-label="Close search">×</button>
-          </form>
+        <div className="cl-search-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setSearchOpen(false);
+        }}>
+          <section className="cl-search-panel" role="dialog" aria-modal="true" aria-label="Search the catalogue">
+            <form onSubmit={submitSearch}>
+              <div className="cl-search-input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+                <input ref={searchRef} autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="What do you want to watch?" aria-label="Search titles" />
+                {query && <button className="cl-search-clear" type="button" onClick={() => {
+                  setQuery("");
+                  searchRef.current?.focus();
+                }} aria-label="Clear search">×</button>}
+                <button className="cl-search-close" type="button" onClick={() => setSearchOpen(false)} aria-label="Close search">×</button>
+              </div>
+              <div className="cl-search-actions">
+                <label className="cl-search-category">
+                  <span>SEARCH IN</span>
+                  <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
+                    {categoryLabels.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
+                  </select>
+                </label>
+                <button className="cl-search-submit" type="submit" disabled={!query.trim() || searchLoading}>
+                  {searchLoading ? <><span className="cl-search-spinner" />Searching</> : <>Search <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></>}
+                </button>
+              </div>
+            </form>
+            <p className="cl-search-hint">Press Enter to search <kbd>ESC</kbd> to close</p>
+          </section>
         </div>
       )}
 
@@ -1854,7 +1872,7 @@ export default function Home() {
                   (watchResult?.kind === "streamly" && watchResult.mediaType === "tv")) && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
                     <label className="watch-episode-field">
-                      <span>SEASON</span>
+                      <span>S</span>
                       <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
                         value={watchResult?.kind === "streamly" ? streamlySeasonDraft : episodeSeasonDraft}
                         onChange={(event) => {
@@ -1866,7 +1884,7 @@ export default function Home() {
                         }} />
                     </label>
                     <label className="watch-episode-field">
-                      <span>EPISODE</span>
+                      <span>E</span>
                       <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
                         value={watchResult?.kind === "streamly" ? streamlyEpisodeDraft : episodeNumberDraft}
                         onChange={(event) => {
