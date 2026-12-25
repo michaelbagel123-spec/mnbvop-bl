@@ -467,10 +467,18 @@ try {
     pageSource.includes("&title=") &&
     !pageSource.includes("authorizedSourceMenuOpen"),
     "First verified Italian-audio stream must be returned directly, with other matching sources retained for failover");
-  assert.ok(pageSource.includes("autoLevelCapping = -1") &&
+  assert.ok(pageSource.includes("capLevelToPlayerSize: false") &&
+    pageSource.includes("const highestLevelIndex = hls.levels.reduce") &&
+    pageSource.includes("hls.startLevel = highestLevelIndex") &&
+    pageSource.includes("autoLevelCapping = -1") &&
     pageSource.includes("currentLevel = -1") &&
+    pageSource.includes("defaultBandwidthEstimate: 25_000_000") &&
+    pageSource.includes("restrictToElementSize: false") &&
+    pageSource.includes("restrictToScreenSize: false") &&
+    stremioAdapter.includes("advertisedResolutionScore") &&
+    stremioAdapter.includes("b.resolution - a.resolution") &&
     !pageSource.includes("restrictions: { maxHeight: 1080 }"),
-    "Adaptive HLS and DASH playback must be allowed to select the highest available rendition without a fixed 1080p ceiling");
+    "HLS must start at its highest advertised resolution; HLS/DASH remain adaptive and are not capped by player or screen dimensions; Stremio prefers the highest Italian-audio source");
   assert.ok(pageSource.includes("attemptedAuthorizedSourcesRef") &&
     pageSource.includes("selectAuthorizedSource(nextSource, true)") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
