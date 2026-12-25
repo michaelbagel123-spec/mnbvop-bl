@@ -2008,7 +2008,7 @@ export default function Home() {
                 />
               )}
 
-remove source options loader              {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
+              {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
                 <div className="watch-unavailable">
                   <img className="watch-unavailable-mark brand-logo" src="/icon.svg" alt="ALFAMVIES" />
                   <h2>{watchResult?.kind === "providers" ? "No in-player source available" : watchResult?.kind === "alternative" ? "This title cannot be played right now" : "Preparing stream"}</h2>
