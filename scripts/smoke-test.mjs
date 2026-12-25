@@ -343,6 +343,18 @@ try {
   ]) {
     assert.ok(streamlyServers.includes(serverName), "Streamly adapter must include " + serverName);
   }
+  assert.ok(
+    streamlyServers.indexOf('name: "VidNest"') < streamlyServers.indexOf('name: "VidFast Pro"') &&
+    streamlyServers.indexOf('name: "VidLink Pro"') < streamlyServers.indexOf('name: "VidFast Pro"'),
+    "Providers with responsive player interfaces must be attempted before the provider that stalled in the live check"
+  );
+  assert.ok(
+    pageSource.includes("20_000") &&
+    pageSource.includes("Cross-origin iframe onLoad only confirms") &&
+    pageSource.includes("handleStreamlyFrameError") &&
+    !pageSource.includes("onLoad={() => setStreamlyIframeError(false)}"),
+    "A loaded iframe must not be treated as successful playback; a watchdog must advance stalled external players"
+  );
   assert.ok(streamlyServers.includes("vidfast.vc") && !streamlyServers.includes("vidfast.pro") &&
     streamlyServers.includes("vidking.net") && streamlyServers.includes("vidsrc.to") &&
     streamlyServers.includes("vidlink.pro") && streamlyServers.includes("primesrc.me"),
