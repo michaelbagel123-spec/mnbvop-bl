@@ -14,8 +14,8 @@ export async function GET(request: NextRequest) {
   const tmdbId = params.get("tmdbId") || "";
 
   if (!title || (mediaType !== "movie" && mediaType !== "tv") ||
-      (year && !/^\\d{4}$/.test(year)) ||
-      (tmdbId && !/^\\d{1,12}$/.test(tmdbId))) {
+      (year && !/^\d{4}$/.test(year)) ||
+      (tmdbId && !/^\d{1,12}$/.test(tmdbId))) {
     return NextResponse.json({ error: "Invalid availability request." }, {
       status: 400,
       headers: { "Cache-Control": "no-store" }
