@@ -473,11 +473,13 @@ export default function Home() {
   const lastProgressWriteRef = useRef(0);
   const resumeAppliedRef = useRef("");
 
+  const streamlyMediaType = watchResult?.kind === "streamly" ? watchResult.mediaType : null;
+  const streamlyTmdbId = watchResult?.kind === "streamly" ? watchResult.tmdbId : null;
   const streamlyServers = useMemo(
-    () => watchResult?.kind === "streamly"
-      ? buildStreamlyServers(watchResult.mediaType, watchResult.tmdbId, streamlySeason, streamlyEpisode)
+    () => streamlyMediaType && streamlyTmdbId
+      ? buildStreamlyServers(streamlyMediaType, streamlyTmdbId, streamlySeason, streamlyEpisode)
       : [],
-    [watchResult?.kind, watchResult?.mediaType, watchResult?.tmdbId, streamlySeason, streamlyEpisode]
+    [streamlyMediaType, streamlyTmdbId, streamlySeason, streamlyEpisode]
   );
   const activeStreamlyServer = streamlyServers.find((server) => server.id === streamlyServerId) || streamlyServers[0] || null;
 
