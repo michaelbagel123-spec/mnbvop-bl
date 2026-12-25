@@ -170,7 +170,6 @@ type JustWatchOffer = {
 };
 
 type WatchResult =
-  | { kind: "source-options"; title: string; mediaType: "movie" | "tv"; sources: AuthorizedSourceOption[]; message: string }
   | { kind: "direct"; film: OpenFilm; mediaType?: "movie" | "tv"; sourceId?: string; fallbackSourceIds?: string[] }
   | { kind: "hls"; film: OpenFilm; playlistUrl: string; mediaType?: "movie" | "tv"; sourceId?: string; fallbackSourceIds?: string[] }
   | { kind: "dash"; film: OpenFilm; manifestUrl: string; drm?: { system: "widevine"; licenseUrl: string } | null; mediaType?: "movie" | "tv"; sourceId?: string; fallbackSourceIds?: string[] }
