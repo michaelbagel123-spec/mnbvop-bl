@@ -281,10 +281,14 @@ try {
   const invalidWatch = await request("/api/watch?id=not-a-title");
   assert.equal(invalidWatch.status, 400, "Malformed title IDs must be rejected");
 
+  const invalidWatchAvailability = await request("/api/availability?title=test&type=movie&tmdbId=not-a-number");
+  assert.equal(invalidWatchAvailability.status, 400, "Availability lookup must reject malformed TMDB IDs");
+
   const invalidDubAvailability = await request("/api/dubs?anilistId=not-a-number");
   assert.equal(invalidDubAvailability.status, 400, "MyDubList lookup must reject malformed AniList IDs");
 
   const watchSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const availabilitySource = await readFile(new URL("../app/api/availability/route.ts", import.meta.url), "utf8");
   const justWatchSource = await readFile(new URL("../lib/justwatch-offers.ts", import.meta.url), "utf8");
   const myDubListSource = await readFile(new URL("../lib/mydublist.ts", import.meta.url), "utf8");
   const dubApiSource = await readFile(new URL("../app/api/dubs/route.ts", import.meta.url), "utf8");
@@ -348,12 +352,17 @@ try {
   assert.ok(!pageSource.includes('aria-label="Open provider player in a new tab"') &&
     !pageSource.includes("href={activeStreamlyServer.url}"),
     "The external player toolbar must not expose the removed direct-tab fallback link");
-  assert.ok(watchSource.includes("getJustWatchOffers") &&
+  assert.ok(!watchSource.includes("getJustWatchOffers") &&
+    watchSource.includes("partnerFeedConfigured") &&
     watchSource.includes("buildStreamlyServers") &&
     watchSource.includes('kind: "streamly"') &&
     watchSource.includes("tmdbMediaId") &&
-    !watchSource.includes('kind: "vimeo"'),
-    "Watch API must restore the legacy server fallback after configured playback sources and retain JustWatch links");
+    watchSource.includes("s-maxage=60") &&
+    !watchSource.includes("/watch/providers") &&
+    availabilitySource.includes("getJustWatchOffers") &&
+    availabilitySource.includes("/watch/providers") &&
+    pageSource.includes('fetch("/api/availability?'),
+    "Playback must launch the legacy server without blocking metadata/availability; official provider details load asynchronously");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
     justWatchSource.includes('monetization === "FREE" ? "Free"') &&
     justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
@@ -397,17 +406,21 @@ try {
     !pageSource.includes("EXTERNAL PLAYER · AUDIO UNVERIFIED") &&
     !pageSource.includes('kind: "vimeo"'),
     "Playback servers must stay in the background without visible server controls or misleading reachability probes");
-  assert.ok(watchSource.includes('kind: "source-options"') &&
-    watchSource.includes("matchingSources") && watchSource.includes("resolveProviderPlayback") &&
-    pageSource.includes("selectAuthorizedSource") && pageSource.includes("watchResultCacheRef") &&
+  assert.ok(watchSource.includes("Promise.any") &&
+    watchSource.includes("matchingSources") &&
+    watchSource.includes("resolveProviderPlayback") &&
+    watchSource.includes("fallbackSourceIds") &&
+    pageSource.includes("fallbackSourceIds") &&
+    pageSource.includes("selectAuthorizedSource") &&
+    pageSource.includes("watchResultCacheRef") &&
+    pageSource.includes("&title=") &&
     !pageSource.includes("authorizedSourceMenuOpen"),
-    "Multiple exact-match configured playback sources must be selected automatically and cached without a visible server picker");
+    "First verified Italian-audio stream must be returned directly, with other matching sources retained for failover");
   assert.ok(pageSource.includes("autoLevelCapping") &&
     pageSource.includes("restrictions: { maxHeight: 1080 }"),
     "Adaptive HLS and DASH playback must automatically select the best available quality up to 1080p");
   assert.ok(pageSource.includes("attemptedAuthorizedSourcesRef") &&
     pageSource.includes("selectAuthorizedSource(nextSource, true)") &&
-    pageSource.includes("SELECTING THE BEST AVAILABLE SOURCE") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
     watchSource.includes('playback.delivery !== "embed"'),
     "The player must automatically try the next rights-checked, Italian-audio-declared direct/HLS/DASH source after a failure");
