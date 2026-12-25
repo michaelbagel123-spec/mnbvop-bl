@@ -378,11 +378,13 @@ try {
     "Playback must launch the legacy server without blocking metadata/availability; official provider details load asynchronously");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
     justWatchSource.includes('monetization === "FREE" ? "Free"') &&
-    justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
+    !justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
     justWatchSource.includes('monetization === "FLATRATE" ? "Subscription"') &&
     justWatchSource.includes('monetization === "RENT" ? "Rent"') &&
-    justWatchSource.includes('monetization === "BUY" ? "Buy"'),
-    "JustWatch lookup must cover English movie and TV show free, ad-supported, subscription, rent and buy labels");
+    justWatchSource.includes('monetization === "BUY" ? "Buy"') &&
+    pageSource.includes('offers.filter((offer) => offer.availability !== "With ads")') &&
+    !availabilitySource.includes("regionProviders?.ads"),
+    "JustWatch/TMDB recommendations must omit explicitly ad-supported offers while retaining free and paid options");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
     pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
     "Playback must use the edge-to-edge cinematic player with compact overlay controls");
