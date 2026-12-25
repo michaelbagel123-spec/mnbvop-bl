@@ -453,6 +453,9 @@ export default function Home() {
   const [episodeSeasonDraft, setEpisodeSeasonDraft] = useState("1");
   const [episodeNumberDraft, setEpisodeNumberDraft] = useState("1");
   const [episodePickerOpen, setEpisodePickerOpen] = useState(false);
+  const [seasonOptions, setSeasonOptions] = useState<Array<{ season_number: number; name: string; episode_count: number }>>([]);
+  const [seasonOptionsLoading, setSeasonOptionsLoading] = useState(false);
+  const [seasonOptionsError, setSeasonOptionsError] = useState("");
   const [streamlyServerId, setStreamlyServerId] = useState(1);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
@@ -460,6 +463,30 @@ export default function Home() {
   const [streamlyEpisodeDraft, setStreamlyEpisodeDraft] = useState("1");
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
 
+  useEffect(() => {
+    if (!episodePickerOpen || !watching || watching.mediaType !== "tv") return;
+    const tmdbId = watchResult?.kind === "streamly" ? watchResult.tmdbId : watching.id;
+    if (!tmdbId) return;
+    const controller = new AbortController();
+    setSeasonOptionsLoading(true);
+    setSeasonOptionsError("");
+    fetch("/api/seasons/" + encodeURIComponent(tmdbId), { cache: "force-cache", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Season list unavailable");
+        return response.json() as Promise<{ seasons?: Array<{ season_number: number; name: string; episode_count: number }> }>;
+      })
+      .then((data) => {
+        const seasons = Array.isArray(data.seasons) ? data.seasons.filter((season) => Number.isInteger(season.season_number) && season.episode_count > 0) : [];
+        setSeasonOptions(seasons);
+        if (!seasons.length) setSeasonOptionsError("Season list is unavailable for this title.");
+      })
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setSeasonOptionsError("Season list is unavailable right now.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setSeasonOptionsLoading(false); });
+    return () => controller.abort();
+  }, [episodePickerOpen, watching?.id, watching?.mediaType, watchResult?.kind === "streamly" ? watchResult.tmdbId : ""]);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
   const watchResultCacheRef = useRef(new Map<string, { result: WatchResult; cachedAt: number }>());
@@ -1878,24 +1905,80 @@ export default function Home() {
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
                     </button>
                     {episodePickerOpen && (
-                      <div className="watch-episode-picker" role="dialog" aria-label="Choose season and episode">
-                        <label className="watch-episode-field">
-                          <span>SEASON</span>
-                          <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
-                            value={watchResult?.kind === "streamly" ? streamlySeasonDraft : episodeSeasonDraft}
-                            onChange={(event) => { if (watchResult?.kind === "streamly") setStreamlySeasonDraft(event.target.value); else setEpisodeSeasonDraft(event.target.value); }}
-                            onKeyDown={(event) => { if (event.key === "Enter") { applySelectedEpisode(); setEpisodePickerOpen(false); } if (event.key === "Escape") setEpisodePickerOpen(false); }} />
-                        </label>
-                        <label className="watch-episode-field">
-                          <span>EPISODE</span>
-                          <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
-                            value={watchResult?.kind === "streamly" ? streamlyEpisodeDraft : episodeNumberDraft}
-                            onChange={(event) => { if (watchResult?.kind === "streamly") setStreamlyEpisodeDraft(event.target.value); else setEpisodeNumberDraft(event.target.value); }}
-                            onKeyDown={(event) => { if (event.key === "Enter") { applySelectedEpisode(); setEpisodePickerOpen(false); } if (event.key === "Escape") setEpisodePickerOpen(false); }} />
-                        </label>
-                        <button className="watch-icon-control watch-episode-apply" type="button" title="Go to episode" aria-label="Go to selected episode" onClick={() => { applySelectedEpisode(); setEpisodePickerOpen(false); }}>
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
-                        </button>
+                      <div className="watch-season-menu" role="dialog" aria-label="Choose a season and episode">
+                        <div className="watch-season-menu-heading">
+                          <span>SEASONS</span>
+                          <button type="button" aria-label="Close season menu" onClick={() => setEpisodePickerOpen(false)}>×</button>
+                        </div>
+                        {seasonOptionsLoading ? (
+                          <div className="watch-season-menu-state">Loading seasons…</div>
+                        ) : seasonOptions.length > 0 ? (
+                          <>
+                            <div className="watch-season-list" role="listbox" aria-label="Seasons">
+                              {seasonOptions.map((season) => {
+                                const activeSeason = watchResult?.kind === "streamly" ? streamlySeason : episodeSeason;
+                                return (
+                                  <button
+                                    key={season.season_number}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={activeSeason === season.season_number}
+                                    className={"watch-season-option" + (activeSeason === season.season_number ? " is-active" : "")}
+                                    onClick={() => {
+                                      if (watchResult?.kind === "streamly") {
+                                        setStreamlySeason(season.season_number);
+                                        setStreamlyEpisode(1);
+                                        setStreamlySeasonDraft(String(season.season_number));
+                                        setStreamlyEpisodeDraft("1");
+                                      } else {
+                                        setEpisodeSeason(season.season_number);
+                                        setEpisodeNumberValue(1);
+                                        setEpisodeSeasonDraft(String(season.season_number));
+                                        setEpisodeNumberDraft("1");
+                                      }
+                                    }}
+                                  >
+                                    <span>{season.name || (season.season_number === 0 ? "Specials" : "Season " + season.season_number)}</span>
+                                    <small>{season.episode_count} ep</small>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div className="watch-season-menu-heading watch-episode-menu-heading"><span>EPISODES</span></div>
+                            <div className="watch-episode-list" aria-label="Episodes">
+                              {Array.from({
+                                length: seasonOptions.find((season) => season.season_number === (watchResult?.kind === "streamly" ? streamlySeason : episodeSeason))?.episode_count || 0
+                              }, (_, index) => index + 1).map((episode) => {
+                                const activeEpisode = watchResult?.kind === "streamly" ? streamlyEpisode : episodeNumberValue;
+                                return (
+                                  <button
+                                    type="button"
+                                    key={episode}
+                                    className={"watch-episode-option" + (activeEpisode === episode ? " is-active" : "")}
+                                    aria-pressed={activeEpisode === episode}
+                                    onClick={() => {
+                                      if (watchResult?.kind === "streamly") {
+                                        setStreamlySeasonDraft(String(streamlySeason));
+                                        setStreamlyEpisodeDraft(String(episode));
+                                        setStreamlySeason(streamlySeason);
+                                        setStreamlyEpisode(episode);
+                                        setStreamlyIframeError(false);
+                                      } else {
+                                        setEpisodeSeasonDraft(String(episodeSeason));
+                                        setEpisodeNumberDraft(String(episode));
+                                        setEpisodeNumberValue(episode);
+                                        void reloadAuthorizedEpisode(episodeSeason, episode);
+                                      }
+                                      setEpisodePickerOpen(false);
+                                    }}
+                                  >{String(episode).padStart(2, "0")}</button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="watch-season-menu-state">{seasonOptionsError || "No seasons found."}</div>
+                        )}
                       </div>
                     )}
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
