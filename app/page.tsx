@@ -1144,8 +1144,12 @@ export default function Home() {
     const isStreamly = watchResult?.kind === "streamly";
     const seasonDraft = isStreamly ? streamlySeasonDraft : episodeSeasonDraft;
     const episodeDraft = isStreamly ? streamlyEpisodeDraft : episodeNumberDraft;
-    const season = Math.min(9999, Math.max(1, Number.parseInt(seasonDraft, 10) || 1));
-    const episode = Math.min(9999, Math.max(1, Number.parseInt(episodeDraft, 10) || 1));
+    const requestedSeason = Number.parseInt(seasonDraft, 10) || 1;
+    const season = seasonOptions.some((option) => option.seasonNumber === requestedSeason)
+      ? requestedSeason
+      : seasonOptions[0]?.seasonNumber || 1;
+    const maxEpisode = seasonOptions.find((option) => option.seasonNumber === season)?.episodeCount || 1;
+    const episode = Math.min(maxEpisode, Math.max(1, Number.parseInt(episodeDraft, 10) || 1));
 
     if (isStreamly) {
       setStreamlySeason(season);
@@ -2063,12 +2067,16 @@ export default function Home() {
                     )}
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
                       setEpisodePickerOpen(false);
+                      const currentSeason = watchResult?.kind === "streamly" ? streamlySeason : episodeSeason;
+                      const currentEpisode = watchResult?.kind === "streamly" ? streamlyEpisode : episodeNumberValue;
+                      const maxEpisode = seasonOptions.find((season) => season.seasonNumber === currentSeason)?.episodeCount || 1;
+                      if (currentEpisode >= maxEpisode) return;
+                      const nextEpisode = currentEpisode + 1;
                       if (watchResult?.kind === "streamly") {
-                        setStreamlyEpisode((current) => current + 1);
-                        setStreamlyEpisodeDraft((current) => String((Number.parseInt(current, 10) || 1) + 1));
+                        setStreamlyEpisode(nextEpisode);
+                        setStreamlyEpisodeDraft(String(nextEpisode));
                         setStreamlyIframeError(false);
                       } else {
-                        const nextEpisode = episodeNumberValue + 1;
                         setEpisodeNumberValue(nextEpisode);
                         setEpisodeNumberDraft(String(nextEpisode));
                         void reloadAuthorizedEpisode(episodeSeason, nextEpisode);
