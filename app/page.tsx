@@ -519,9 +519,11 @@ export default function Home() {
     };
 
     document.addEventListener("pointerover", prefetchFromCard, { passive: true });
+    document.addEventListener("pointerdown", prefetchFromCard, { passive: true });
     document.addEventListener("focusin", prefetchFromCard);
     return () => {
       document.removeEventListener("pointerover", prefetchFromCard);
+      document.removeEventListener("pointerdown", prefetchFromCard);
       document.removeEventListener("focusin", prefetchFromCard);
     };
   }, [prefetchTitle]);
