@@ -3874,3 +3874,22 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
     min-width:0;
   }
 }
+
+
+/* Minimal season / episode chooser: one compact trigger, controls only when opened. */
+.watch-episode-control{position:relative;display:flex;align-items:center;gap:4px;flex:none}
+.watch-episode-trigger{height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;border:1px solid rgba(255,255,255,.15);border-radius:9px;background:rgba(18,19,23,.72);color:rgba(255,255,255,.88);font-size:10px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:.025em;cursor:pointer;transition:background .16s,border-color .16s}
+.watch-episode-trigger:hover,.watch-episode-trigger[aria-expanded="true"]{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.10);color:#fff}
+.watch-episode-trigger i{color:rgba(255,255,255,.35);font-style:normal}
+.watch-episode-trigger svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;transition:transform .16s}
+.watch-episode-trigger[aria-expanded="true"] svg{transform:rotate(180deg)}
+.watch-episode-control .watch-episode-picker{position:absolute;z-index:80;top:calc(100% + 8px);right:0;height:auto;min-height:0;display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:8px;padding:11px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(12,13,17,.97);box-shadow:0 16px 44px rgba(0,0,0,.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.watch-episode-control .watch-episode-field{height:auto;display:grid;gap:5px;padding:0;color:rgba(255,255,255,.48);font-size:8px;letter-spacing:.08em}
+.watch-episode-control .watch-episode-field span{width:auto;font-size:8px}
+.watch-episode-control .watch-episode-field input{box-sizing:border-box;width:64px;height:32px;padding:0 7px;border:1px solid rgba(255,255,255,.15);border-radius:7px;background:rgba(255,255,255,.055);font-size:12px;text-align:center}
+.watch-episode-control .watch-episode-apply{width:32px;min-width:32px;height:32px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08)}
+@media(max-width:520px){
+ .watch-episode-trigger{height:30px;gap:4px;padding:0 8px;font-size:9px}
+ .watch-episode-control .watch-episode-picker{right:0;gap:6px;padding:9px}
+ .watch-episode-control .watch-episode-field input{width:58px;height:30px}
+}
