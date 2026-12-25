@@ -388,8 +388,10 @@ try {
     pageSource.includes('event.key !== "Enter"') &&
     pageSource.includes("streamlySeasonDraft") &&
     pageSource.includes("streamlyEpisodeDraft") &&
-    pageSource.includes("setStreamlySeason(streamlySeasonDraft)") &&
-    pageSource.includes("setStreamlyEpisode(streamlyEpisodeDraft)") &&
+    pageSource.includes("episodeSeasonDraft") &&
+    pageSource.includes("episodeNumberDraft") &&
+    pageSource.includes("function applySelectedEpisode()") &&
+    pageSource.includes("void reloadAuthorizedEpisode(season, episode)") &&
     pageSource.includes("watch-episode-apply") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
     pageSource.includes("Official streaming services in Italy"),
