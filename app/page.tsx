@@ -452,6 +452,7 @@ export default function Home() {
   const [episodeNumberValue, setEpisodeNumberValue] = useState(1);
   const [episodeSeasonDraft, setEpisodeSeasonDraft] = useState("1");
   const [episodeNumberDraft, setEpisodeNumberDraft] = useState("1");
+  const [episodePickerOpen, setEpisodePickerOpen] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(1);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
@@ -1870,36 +1871,35 @@ export default function Home() {
               <div className="watch-topbar-actions">
                 {(((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") ||
                   (watchResult?.kind === "streamly" && watchResult.mediaType === "tv")) && (
-                  <div className="watch-episode-picker" aria-label="Episode selection">
-                    <label className="watch-episode-field">
-                      <span>S</span>
-                      <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
-                        value={watchResult?.kind === "streamly" ? streamlySeasonDraft : episodeSeasonDraft}
-                        onChange={(event) => {
-                          if (watchResult?.kind === "streamly") setStreamlySeasonDraft(event.target.value);
-                          else setEpisodeSeasonDraft(event.target.value);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") applySelectedEpisode();
-                        }} />
-                    </label>
-                    <label className="watch-episode-field">
-                      <span>E</span>
-                      <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
-                        value={watchResult?.kind === "streamly" ? streamlyEpisodeDraft : episodeNumberDraft}
-                        onChange={(event) => {
-                          if (watchResult?.kind === "streamly") setStreamlyEpisodeDraft(event.target.value);
-                          else setEpisodeNumberDraft(event.target.value);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") applySelectedEpisode();
-                        }} />
-                    </label>
-                    <button className="watch-icon-control watch-episode-apply" type="button" title="Go to episode" aria-label="Go to selected episode" onClick={applySelectedEpisode}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
-                      <span>GO</span>
+                  <div className="watch-episode-control">
+                    <button className="watch-episode-trigger" type="button" onClick={() => setEpisodePickerOpen((open) => !open)} aria-expanded={episodePickerOpen} aria-haspopup="dialog" aria-label="Choose season and episode" title="Choose season and episode">
+                      <span>S{String(watchResult?.kind === "streamly" ? streamlySeason : episodeSeason).padStart(2, "0")}</span><i>·</i>
+                      <span>E{String(watchResult?.kind === "streamly" ? streamlyEpisode : episodeNumberValue).padStart(2, "0")}</span>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
                     </button>
+                    {episodePickerOpen && (
+                      <div className="watch-episode-picker" role="dialog" aria-label="Choose season and episode">
+                        <label className="watch-episode-field">
+                          <span>SEASON</span>
+                          <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
+                            value={watchResult?.kind === "streamly" ? streamlySeasonDraft : episodeSeasonDraft}
+                            onChange={(event) => { if (watchResult?.kind === "streamly") setStreamlySeasonDraft(event.target.value); else setEpisodeSeasonDraft(event.target.value); }}
+                            onKeyDown={(event) => { if (event.key === "Enter") { applySelectedEpisode(); setEpisodePickerOpen(false); } if (event.key === "Escape") setEpisodePickerOpen(false); }} />
+                        </label>
+                        <label className="watch-episode-field">
+                          <span>EPISODE</span>
+                          <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
+                            value={watchResult?.kind === "streamly" ? streamlyEpisodeDraft : episodeNumberDraft}
+                            onChange={(event) => { if (watchResult?.kind === "streamly") setStreamlyEpisodeDraft(event.target.value); else setEpisodeNumberDraft(event.target.value); }}
+                            onKeyDown={(event) => { if (event.key === "Enter") { applySelectedEpisode(); setEpisodePickerOpen(false); } if (event.key === "Escape") setEpisodePickerOpen(false); }} />
+                        </label>
+                        <button className="watch-icon-control watch-episode-apply" type="button" title="Go to episode" aria-label="Go to selected episode" onClick={() => { applySelectedEpisode(); setEpisodePickerOpen(false); }}>
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+                        </button>
+                      </div>
+                    )}
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
+                      setEpisodePickerOpen(false);
                       if (watchResult?.kind === "streamly") {
                         setStreamlyEpisode((current) => current + 1);
                         setStreamlyEpisodeDraft((current) => String((Number.parseInt(current, 10) || 1) + 1));
@@ -1912,7 +1912,6 @@ export default function Home() {
                       }
                     }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7M3 5v14" /></svg>
-                      <span>NEXT</span>
                     </button>
                   </div>
                 )}
