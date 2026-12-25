@@ -1486,10 +1486,17 @@ export default function Home() {
         const shakaPlayer = new shaka.Player();
         dash = shakaPlayer as unknown as DashPlayerHandle;
         dashRef.current = dash;
-        // Let Shaka choose the highest rendition the manifest offers.
-        // Adaptive bitrate remains enabled so playback can step down if bandwidth drops.
+        // Prefer the highest rendition the connection can sustain, without
+        // restricting quality to the on-screen video box or physical screen.
+        // The 25 Mbps estimate is only the startup fallback when the browser
+        // cannot provide its own network estimate; measured throughput takes over.
         shakaPlayer.configure({
-          abr: { enabled: true }
+          abr: {
+            enabled: true,
+            defaultBandwidthEstimate: 25_000_000,
+            restrictToElementSize: false,
+            restrictToScreenSize: false
+          }
         });
         if (result.drm?.system === "widevine") {
           shakaPlayer.configure({
@@ -1584,6 +1591,8 @@ export default function Home() {
 
       hls = new HlsModule({
         enableWorker: true,
+        // Never cap quality to the CSS/video element size on mobile.
+        capLevelToPlayerSize: false,
         lowLatencyMode: false,
         backBufferLength: 90,
         maxBufferLength: 30
@@ -1680,11 +1689,17 @@ export default function Home() {
       });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
         if (!active || !syncAudioTracks(true)) return;
-        // No fixed resolution ceiling: ABR may use the highest advertised
-        // rendition and can still step down automatically when bandwidth requires it.
+        // Start from the highest advertised video resolution, then leave
+        // quality in automatic mode so ABR can step down if the connection needs it.
         if (hls) {
-          hls.autoLevelCapping = -1;
+          const highestLevelIndex = hls.levels.reduce((bestIndex, level, index, levels) => {
+            const best = levels[bestIndex];
+            if (level.height !== best.height) return level.height > best.height ? index : bestIndex;
+            return level.bitrate > best.bitrate ? index : bestIndex;
+          }, 0);
           hls.currentLevel = -1;
+          hls.startLevel = highestLevelIndex;
+          hls.autoLevelCapping = -1;
         }
         syncSubtitleTracks();
         startItalianAudioPlayback();
