@@ -4173,3 +4173,22 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
 .watch-picker-play svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:520px){.watch-episode-control .watch-episode-picker{width:min(300px,calc(100vw - 18px));padding:10px}.watch-picker-selects{gap:6px}.watch-picker-field select,.watch-picker-play{height:36px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.watch-picker-field select,.watch-picker-play{transition:none}}
+
+
+/* Minimal stepper picker: show only the current season and episode, never a wall of choices. */
+.watch-episode-control .watch-episode-picker{width:min(330px,calc(100vw - 24px));padding:12px;border-radius:13px}
+.watch-picker-steppers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px;align-items:end;gap:9px}
+.watch-picker-step{display:grid;gap:6px;min-width:0}
+.watch-picker-step-label{padding-left:2px;color:rgba(255,255,255,.42);font-size:8px;font-weight:750;letter-spacing:.14em}
+.watch-picker-step-control{height:38px;display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:rgba(255,255,255,.045)}
+.watch-picker-step-control button{height:100%;border:0;background:transparent;color:rgba(255,255,255,.62);font-size:21px;line-height:1;cursor:pointer;transition:background .15s ease,color .15s ease}
+.watch-picker-step-control button:hover:not(:disabled){background:rgba(255,255,255,.09);color:#fff}
+.watch-picker-step-control button:disabled{opacity:.2;cursor:default}
+.watch-picker-step-control strong{overflow:hidden;text-align:center;color:#f7f7f8;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.watch-picker-step-control small{color:rgba(255,255,255,.38);font-size:9px;font-weight:550}
+.watch-picker-play{height:38px;display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:rgba(255,255,255,.11);color:#fff;font-size:10px;font-weight:700;cursor:pointer;transition:background .15s ease,transform .15s ease}
+.watch-picker-play:hover:not(:disabled){background:rgba(255,255,255,.18)}
+.watch-picker-play:active:not(:disabled){transform:scale(.95)}
+.watch-picker-play:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:520px){.watch-episode-control .watch-episode-picker{width:min(310px,calc(100vw - 18px));padding:10px}.watch-picker-steppers{gap:6px}.watch-picker-step-control{height:36px;grid-template-columns:25px minmax(0,1fr) 25px}.watch-picker-play{height:36px}}
+@media(prefers-reduced-motion:reduce){.watch-picker-step-control button,.watch-picker-play{transition:none}}
