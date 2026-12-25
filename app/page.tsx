@@ -1958,15 +1958,17 @@ export default function Home() {
                                     aria-pressed={activeEpisode === episode}
                                     onClick={() => {
                                       if (watchResult?.kind === "streamly") {
-                                        setStreamlyEpisode(episode);
                                         setStreamlySeasonDraft(String(streamlySeason));
                                         setStreamlyEpisodeDraft(String(episode));
+                                        setStreamlySeason(streamlySeason);
+                                        setStreamlyEpisode(episode);
+                                        setStreamlyIframeError(false);
                                       } else {
-                                        setEpisodeNumberValue(episode);
                                         setEpisodeSeasonDraft(String(episodeSeason));
                                         setEpisodeNumberDraft(String(episode));
+                                        setEpisodeNumberValue(episode);
+                                        void reloadAuthorizedEpisode(episodeSeason, episode);
                                       }
-                                      applySelectedEpisode();
                                       setEpisodePickerOpen(false);
                                     }}
                                   >{String(episode).padStart(2, "0")}</button>
