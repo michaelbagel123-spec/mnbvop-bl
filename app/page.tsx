@@ -1563,6 +1563,57 @@ export default function Home() {
     void player.play().catch(() => setPlayerError(true));
   }
 
+
+  const availabilityTitle = watchResult?.kind === "streamly" || watchResult?.kind === "providers"
+    ? watchResult.title
+    : "";
+  const availabilityMediaType = watchResult?.kind === "streamly" || watchResult?.kind === "providers"
+    ? (watchResult.mediaType === "tv" ? "tv" : "movie")
+    : "";
+  const availabilityTmdbId = watchResult?.kind === "streamly" ? watchResult.tmdbId : "";
+  const availabilityYear = watching?.year || "";
+
+  // Provider availability is useful UI enrichment, but it must never delay the
+  // player. Fetch it after the fallback player has already been selected.
+  useEffect(() => {
+    if (!availabilityTitle || !availabilityMediaType) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      title: availabilityTitle,
+      type: availabilityMediaType,
+      year: availabilityYear
+    });
+    if (availabilityTmdbId) params.set("tmdbId", availabilityTmdbId);
+
+    void fetch("/api/availability?" + params.toString(), {
+      signal: controller.signal,
+      cache: "default"
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Availability lookup failed.");
+        return await response.json() as {
+          providers?: Provider[];
+          justWatchOffers?: JustWatchOffer[];
+        };
+      })
+      .then((availability) => {
+        if (controller.signal.aborted) return;
+        setWatchResult((current) => {
+          if (!current || (current.kind !== "streamly" && current.kind !== "providers") ||
+              current.title !== availabilityTitle) return current;
+          if (current.kind === "streamly" && current.tmdbId !== availabilityTmdbId) return current;
+          return {
+            ...current,
+            providers: availability.providers || [],
+            justWatchOffers: availability.justWatchOffers || []
+          };
+        });
+      })
+      .catch(() => undefined);
+
+    return () => controller.abort();
+  }, [availabilityTitle, availabilityMediaType, availabilityTmdbId, availabilityYear]);
+
   const featured = discovery?.featured || null;
   const featuredItems = discovery?.featuredItems?.length ? discovery.featuredItems : featured ? [featured] : [];
   const activeFilmd = featuredItems[Math.min(featuredIndex, Math.max(0, featuredItems.length - 1))] || featured;
