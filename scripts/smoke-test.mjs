@@ -407,7 +407,7 @@ try {
     "Adaptive HLS and DASH playback must automatically select the best available quality up to 1080p");
   assert.ok(pageSource.includes("attemptedAuthorizedSourcesRef") &&
     pageSource.includes("selectAuthorizedSource(nextSource, true)") &&
-    pageSource.includes("Automatically selecting a playback source") &&
+    pageSource.includes("SELECTING THE BEST AVAILABLE SOURCE") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
     watchSource.includes('playback.delivery !== "embed"'),
     "The player must automatically try the next rights-checked, Italian-audio-declared direct/HLS/DASH source after a failure");
