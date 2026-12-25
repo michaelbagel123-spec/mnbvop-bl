@@ -504,10 +504,11 @@ try {
   assert.ok(commonsSource.includes("LicenseUrl") && commonsSource.toLowerCase().includes("attribution"),
     "Commons adapter must require licence metadata and creator attribution");
 
-  assert.ok(watchSource.includes("getJustWatchOffers") && watchSource.includes("justWatchOffers") &&
+  assert.ok(availabilitySource.includes("getJustWatchOffers") && availabilitySource.includes("justWatchOffers") &&
+    !watchSource.includes("getJustWatchOffers") &&
     justWatchSource.includes("standardWebURL") && justWatchSource.includes('country: "IT"') &&
     justWatchSource.includes('"SHOW"') && justWatchSource.includes('"Subscription"') && justWatchSource.includes('"Rent"') && justWatchSource.includes('"Buy"'),
-    "Official Italy-region movie and TV provider links must be returned without relaying video streams");
+    "Official Italy-region movie and TV provider links must load asynchronously without delaying playback or relaying video streams");
   assert.ok(pageSource.includes("JustWatchOffersPanel") && pageSource.includes("watch-justwatch-offers") &&
     pageSource.includes("ALFAMVIES does not host or retransmit videos"),
     "Official provider offers must be labelled as external links and not presented as in-player streams");
