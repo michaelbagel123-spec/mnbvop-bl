@@ -4192,3 +4192,63 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
 .watch-picker-play:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:520px){.watch-episode-control .watch-episode-picker{width:min(310px,calc(100vw - 18px));padding:10px}.watch-picker-steppers{gap:6px}.watch-picker-step-control{height:36px;grid-template-columns:25px minmax(0,1fr) 25px}.watch-picker-play{height:36px}}
 @media(prefers-reduced-motion:reduce){.watch-picker-step-control button,.watch-picker-play{transition:none}}
+
+/* Selected mobile categories and searches: vertical poster grid; homepage shelves stay horizontal. */
+@media (max-width:680px){
+  /* Keep the homepage browse shelves swipeable; only selected/search results become a vertical grid. */
+  .cl-results-grid,
+  .cl-search-results .title-grid,
+  .genre-title-grid{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-flow:row;
+    align-items:start;
+    gap:16px 12px!important;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    padding:6px 0 22px!important;
+    overflow:visible!important;
+    overscroll-behavior:unset;
+    scroll-snap-type:none!important;
+  }
+  .cl-results-grid>.cl-search-card{
+    width:100%!important;
+    min-width:0;
+    max-width:100%;
+    flex:none!important;
+  }
+  .cl-results-grid .title-card,
+  .cl-search-results .title-grid .title-card,
+  .genre-title-grid .title-card{
+    display:block;
+    box-sizing:border-box;
+    width:100%!important;
+    min-width:0;
+    max-width:100%;
+    flex:none!important;
+    scroll-snap-align:none;
+  }
+  .cl-results-grid .poster-wrap,
+  .cl-search-results .title-grid .poster-wrap,
+  .genre-title-grid .poster-wrap{
+    width:100%;
+    aspect-ratio:2/3;
+  }
+  .cl-results-grid .poster-image,
+  .cl-search-results .title-grid .poster-image,
+  .genre-title-grid .poster-image{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+  }
+}
+@media (min-width:461px) and (max-width:680px){
+  .cl-results-grid,
+  .cl-search-results .title-grid,
+  .genre-title-grid{
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:18px 14px!important;
+  }
+}
+
