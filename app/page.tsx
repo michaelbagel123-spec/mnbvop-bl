@@ -446,7 +446,6 @@ export default function Home() {
   const [authorizedSources, setAuthorizedSources] = useState<AuthorizedSourceOption[]>([]);
   const authorizedSourcesRef = useRef<AuthorizedSourceOption[]>([]);
   const [activeAuthorizedSourceId, setActiveAuthorizedSourceId] = useState("");
-  const [authorizedSourceMenuOpen, setAuthorizedSourceMenuOpen] = useState(false);
   const attemptedAuthorizedSourcesRef = useRef(new Set<string>());
   const [episodeSeason, setEpisodeSeason] = useState(1);
   const [episodeNumberValue, setEpisodeNumberValue] = useState(1);
@@ -809,7 +808,6 @@ export default function Home() {
     setAuthorizedSources([]);
     authorizedSourcesRef.current = [];
     setActiveAuthorizedSourceId("");
-    setAuthorizedSourceMenuOpen(false);
     attemptedAuthorizedSourcesRef.current.clear();
     setStreamlyServerId(1);
     setStreamlySeason(1);
@@ -901,7 +899,6 @@ export default function Home() {
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    setAuthorizedSourceMenuOpen(false);
     setActiveAuthorizedSourceId(source.id);
     setWatchLoading(true);
     setPlayerError(false);
