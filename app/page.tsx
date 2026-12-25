@@ -304,17 +304,17 @@ function BrowseShelf({
     const pending = Array.from(track.querySelectorAll<HTMLImageElement>("img[data-src]"));
     if (pending.length === 0) return;
 
-    const loadImage = (image: HTMLImageElement) => {
+    const loadImage = (image: HTMLImageElement, priority: "auto" | "low" = "low") => {
       const source = image.dataset.src;
       if (!source) return;
       image.loading = "eager";
-      image.fetchPriority = "low";
+      image.fetchPriority = priority;
       image.src = source;
       delete image.dataset.src;
     };
 
     if (!("IntersectionObserver" in window)) {
-      pending.forEach(loadImage);
+      pending.forEach((image) => loadImage(image, "auto"));
       return;
     }
 
@@ -322,7 +322,9 @@ function BrowseShelf({
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         const image = entry.target as HTMLImageElement;
-        loadImage(image);
+        // Give on-screen artwork normal browser priority; keep nearby preloads
+        // low-priority so they never compete with the images the viewer sees.
+        loadImage(image, entry.intersectionRatio > 0 ? "auto" : "low");
         observer.unobserve(image);
       }
     }, { rootMargin: "320px 320px" });
