@@ -453,6 +453,8 @@ export default function Home() {
   const [episodeSeasonDraft, setEpisodeSeasonDraft] = useState("1");
   const [episodeNumberDraft, setEpisodeNumberDraft] = useState("1");
   const [episodePickerOpen, setEpisodePickerOpen] = useState(false);
+  const [seasonOptions, setSeasonOptions] = useState<Array<{ seasonNumber: number; episodeCount: number }>>([]);
+  const [seasonOptionsLoading, setSeasonOptionsLoading] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(10);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
@@ -473,6 +475,48 @@ export default function Home() {
   const requestRef = useRef<AbortController | null>(null);
   const lastProgressWriteRef = useRef(0);
   const resumeAppliedRef = useRef("");
+
+  useEffect(() => {
+    if (!watching || watching.mediaType !== "tv") {
+      setSeasonOptions([]);
+      setSeasonOptionsLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setSeasonOptions([]);
+    setSeasonOptionsLoading(true);
+    fetch("/api/tv-seasons?id=" + encodeURIComponent(watching.id) + "&type=tv", {
+      cache: "no-store",
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Season metadata unavailable");
+        const data = await response.json() as { seasons?: Array<{ seasonNumber: number; episodeCount: number }> };
+        const seasons = (data.seasons || []).filter((season) =>
+          Number.isInteger(season.seasonNumber) && season.seasonNumber > 0 &&
+          Number.isInteger(season.episodeCount) && season.episodeCount > 0
+        );
+        if (!controller.signal.aborted) {
+          setSeasonOptions(seasons);
+          const firstSeason = seasons[0];
+          if (firstSeason) {
+            setEpisodeSeason(firstSeason.seasonNumber);
+            setEpisodeSeasonDraft(String(firstSeason.seasonNumber));
+            setEpisodeNumberValue(1);
+            setEpisodeNumberDraft("1");
+            setStreamlySeason(firstSeason.seasonNumber);
+            setStreamlySeasonDraft(String(firstSeason.seasonNumber));
+          }
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSeasonOptions([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSeasonOptionsLoading(false);
+      });
+    return () => controller.abort();
+  }, [watching?.id, watching?.mediaType]);
 
   const prefetchTitle = useCallback((item: CatalogueItem) => {
     const cacheKey = item.id + "|1|1|it";
