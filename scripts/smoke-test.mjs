@@ -386,6 +386,10 @@ try {
     pageSource.includes(">GO</span>") &&
     pageSource.includes(">NEXT</span>") &&
     pageSource.includes('event.key !== "Enter"') &&
+    pageSource.includes("streamlySeasonDraft") &&
+    pageSource.includes("streamlyEpisodeDraft") &&
+    pageSource.includes("setStreamlySeason(streamlySeasonDraft)") &&
+    pageSource.includes("setStreamlyEpisode(streamlyEpisodeDraft)") &&
     pageSource.includes("watch-episode-apply") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
     pageSource.includes("Official streaming services in Italy"),
