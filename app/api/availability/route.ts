@@ -34,7 +34,6 @@ export async function GET(request: NextRequest) {
   const regionProviders = availability?.results?.[region];
   const groups = [
     { label: "Free", items: regionProviders?.free || [] },
-    { label: "With ads", items: regionProviders?.ads || [] },
     { label: "Subscription", items: regionProviders?.flatrate || [] },
     { label: "Rent", items: regionProviders?.rent || [] },
     { label: "Buy", items: regionProviders?.buy || [] }

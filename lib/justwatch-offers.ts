@@ -1,7 +1,7 @@
 export type JustWatchOffer = {
   provider: string;
   url: string;
-  availability: "Free" | "With ads" | "Subscription" | "Rent" | "Buy";
+  availability: "Free" | "Subscription" | "Rent" | "Buy";
 };
 
 type JustWatchContent = {
@@ -138,7 +138,6 @@ export async function getJustWatchOffers(
       const provider = packageName;
       const availability: JustWatchOffer["availability"] | null =
         monetization === "FREE" ? "Free"
-          : monetization === "ADS" ? "With ads"
           : monetization === "FLATRATE" ? "Subscription"
           : monetization === "RENT" ? "Rent"
           : monetization === "BUY" ? "Buy"
@@ -149,10 +148,9 @@ export async function getJustWatchOffers(
 
     const order: Record<JustWatchOffer["availability"], number> = {
       Free: 0,
-      "With ads": 1,
-      Subscription: 2,
-      Rent: 3,
-      Buy: 4
+      Subscription: 1,
+      Rent: 2,
+      Buy: 3
     };
     const offers = [...byProvider.values()]
       .sort((a, b) => order[a.availability] - order[b.availability] || a.provider.localeCompare(b.provider))
