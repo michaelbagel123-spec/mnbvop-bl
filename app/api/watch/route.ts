@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/lib/cinemeta";
-
 import { getAniListAnime } from "@/lib/anilist";
-import { regionCode, tmdbConfigured, tmdbRequest, ProviderRegion } from "@/lib/tmdb";
+import { regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
+import { partnerFeedConfigured } from "@/lib/streaming/adapters/partner-feed";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
-import { getJustWatchOffers } from "@/lib/justwatch-offers";
 import { buildStreamlyServers } from "@/lib/streamly-servers";
 import type { ResolvedPlayback } from "@/lib/streaming/contracts";
 
@@ -20,14 +19,6 @@ type TmdbContent = {
   id?: number;
   media_type?: "movie" | "tv" | "person";
 };
-type AvailabilityResponse = { results?: Record<string, ProviderRegion> };
-type AuthorizedSourceOption = {
-  id: string;
-  providerId: string;
-  name: string;
-  delivery: "file" | "hls" | "dash";
-};
-
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -156,7 +147,6 @@ export async function GET(request: NextRequest) {
   let title = "";
   let mediaType: "movie" | "tv" = "movie";
   let mediaYear = "";
-  let availability: AvailabilityResponse | null = null;
 
   const tmdbMatch = /^tmdb:(movie|tv):(\d+)$/.exec(id) || /^tmdb:(\d+)$/.exec(id);
   const tmdbType = tmdbMatch ? (tmdbMatch[1] === "tv" ? "tv" : "movie") : null;
@@ -164,6 +154,30 @@ export async function GET(request: NextRequest) {
   let tmdbMediaId: string | null = tmdbId;
   const cinemetaMatch = /^cinemeta:(movie|series):(tt\d{5,12})$/.exec(id) || /^cinemeta:(tt\d{5,12})$/.exec(id);
   const anilistMatch = /^anilist:(\d+)$/.exec(id);
+
+  // Catalogue cards already carry the TMDB ID and display title. When there
+  // is no configured authorised source adapter, launch the existing player
+  // immediately instead of waiting on metadata and availability APIs.
+  if (tmdbMatch && !partnerFeedConfigured() && !stremioAddonConfigured()) {
+    const fallbackTitle = (request.nextUrl.searchParams.get("title") || "").trim().slice(0, 100);
+    if (fallbackTitle) {
+      const fallbackMediaType: "movie" | "tv" = tmdbMatch[1] === "tv" ? "tv" : "movie";
+      const fallbackTmdbId = tmdbMatch[2] || tmdbMatch[1];
+      return NextResponse.json({
+        kind: "streamly",
+        title: fallbackTitle,
+        mediaType: fallbackMediaType,
+        region,
+        tmdbId: fallbackTmdbId,
+        providerPage: justWatchSearchUrl(fallbackTitle, region),
+        providers: [],
+        justWatchOffers: [],
+        message: "Opening the available player. Official service availability is available separately."
+      }, {
+        headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" }
+      });
+    }
+  }
   let sourceCategory: "movie" | "series" | "anime" = "movie";
   const cinemetaType: CinemetaType | null = cinemetaMatch
     ? (cinemetaMatch[1] === "series" ? "series" : "movie")
@@ -177,10 +191,7 @@ export async function GET(request: NextRequest) {
     mediaType = tmdbType;
     sourceCategory = tmdbType === "tv" ? "series" : "movie";
     const endpoint = tmdbType === "tv" ? "/tv/" : "/movie/";
-    const [content, providers] = await Promise.all([
-      tmdbRequest<TmdbContent>(endpoint + tmdbId, { language: "en-US" }),
-      tmdbRequest<AvailabilityResponse>(endpoint + tmdbId + "/watch/providers")
-    ]);
+    const content = await tmdbRequest<TmdbContent>(endpoint + tmdbId, { language: "en-US" });
     if (!content || !(content.title || content.name)) {
       return NextResponse.json({
         kind: "alternative",
@@ -189,7 +200,6 @@ export async function GET(request: NextRequest) {
     }
     title = content.title || content.name || "";
     mediaYear = (content.release_date || content.first_air_date || "").slice(0, 4);
-    availability = providers;
   } else if (imdbId && cinemetaType && validImdbId(imdbId)) {
     sourceCategory = cinemetaType === "series" ? "series" : "movie";
     const item = await getCinemetaItem(cinemetaType, imdbId);
@@ -205,12 +215,6 @@ export async function GET(request: NextRequest) {
     mediaYear = item.year ? String(item.year) : item.released?.slice(0, 4) || "";
     if (item.moviedb_id && Number.isInteger(item.moviedb_id)) tmdbMediaId = String(item.moviedb_id);
 
-    if (item.moviedb_id && tmdbConfigured()) {
-      const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
-      availability = await tmdbRequest<AvailabilityResponse>(
-        endpoint + item.moviedb_id + "/watch/providers"
-      );
-    }
   } else if (anilistMatch) {
     sourceCategory = "anime";
     const anime = await getAniListAnime(Number(anilistMatch[1]));
@@ -242,8 +246,6 @@ export async function GET(request: NextRequest) {
       });
       if (tmdbMatch?.id) {
         tmdbMediaId = String(tmdbMatch.id);
-        const endpoint = mediaType === "tv" ? "/tv/" : "/movie/";
-        availability = await tmdbRequest<AvailabilityResponse>(endpoint + tmdbMatch.id + "/watch/providers");
       }
     }
 
@@ -306,125 +308,61 @@ export async function GET(request: NextRequest) {
     return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1;
   });
 
-  const resolvedSources = (await Promise.all(matchingSources.map(async (candidate) => ({
-    candidate,
-    playback: await resolveProviderPlayback(candidate.id, playbackContext)
-  })))).filter((entry): entry is typeof entry & { playback: ResolvedPlayback } =>
-    Boolean(entry.playback && entry.playback.delivery !== "embed" && hasItalianAudioDeclaration(entry.playback))
-  );
 
-  const sourceNames: Record<string, string> = {
-    "partner-feed": "Authorised partner",
-    "stremio-addons": "Configured Stremio add-on"
-  };
-  const sourceOptions: AuthorizedSourceOption[] = resolvedSources.flatMap(({ candidate, playback }) =>
-    playback.delivery === "file" || playback.delivery === "hls" || playback.delivery === "dash"
-      ? [{
-          id: candidate.id,
-          providerId: candidate.providerId,
-          name: sourceNames[candidate.providerId] || "Authorised provider",
-          delivery: playback.delivery
-        }]
-      : []
-  );
+  // Resolve providers concurrently and use the first source that actually
+  // returns a playable file/HLS/DASH rendition with Italian audio metadata.
+  // The browser receives the resolved URL directly; it does not resolve it a
+  // second time. Other matching IDs remain available for failover.
+  const firstPlayableSource = await Promise.any(matchingSources.map(async (candidate) => {
+    const playback = await resolveProviderPlayback(candidate.id, playbackContext);
+    if (!playback || playback.delivery === "embed" || !hasItalianAudioDeclaration(playback)) {
+      throw new Error("Candidate is not a verified Italian-audio stream.");
+    }
+    return { candidate, playback };
+  })).catch(() => null);
 
-  if (sourceOptions.length > 1) {
-    return NextResponse.json({
-      kind: "source-options",
-      title,
-      mediaType,
-      sources: sourceOptions,
-      message: "Multiple ALFAMVIES sources passed the configured rights and Italian-audio checks. The player will try the first source and automatically switch if playback fails."
-    }, { headers: { "Cache-Control": "no-store" } });
-  }
+  if (firstPlayableSource) {
+    const { candidate, playback: resolved } = firstPlayableSource;
+    const fallbackSourceIds = matchingSources
+      .filter((other) => other.id !== candidate.id)
+      .map((other) => other.id);
+    const film = {
+      title: resolved.title,
+      year: resolved.year,
+      overview: resolved.overview,
+      videoUrl: resolved.url,
+      pageUrl: resolved.referenceUrl || resolved.url,
+      licenseName: resolved.licenseName || (resolved.delivery === "file" ? "Declared open licence" : "Partner entitlement"),
+      licenseUrl: resolved.licenseUrl || "",
+      attribution: resolved.attribution,
+      captions: resolved.captions || [],
+      audioLanguages: resolved.audioLanguages || (resolved.humanDubs || []).map((dub) => dub.language),
+      humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
+    };
 
-  if (resolvedSources.length === 1) {
-    const resolved = resolvedSources[0].playback;
     if (resolved.delivery === "file") {
       return NextResponse.json({
-        kind: "direct",
-        mediaType: resolved.mediaType === "tv" ? "tv" : mediaType,
-        sourceId: resolvedSources[0].candidate.id,
-        film: {
-          title: resolved.title,
-          year: resolved.year,
-          overview: resolved.overview,
-          videoUrl: resolved.url,
-          pageUrl: resolved.referenceUrl || resolved.url,
-          licenseName: resolved.licenseName || "Declared open licence",
-          licenseUrl: resolved.licenseUrl || "",
-          attribution: resolved.attribution,
-          captions: resolved.captions || [],
-          audioLanguages: resolved.audioLanguages || ["it"],
-          humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
-        }
+        kind: "direct", mediaType: resolved.mediaType === "tv" ? "tv" : mediaType,
+        sourceId: candidate.id, fallbackSourceIds, film
       }, { headers: { "Cache-Control": "no-store" } });
     }
     if (resolved.delivery === "hls") {
-      const film = {
-        title: resolved.title,
-        year: resolved.year,
-        overview: resolved.overview,
-        videoUrl: resolved.url,
-        pageUrl: resolved.referenceUrl || resolved.url,
-        licenseName: resolved.licenseName || "Partner entitlement",
-        licenseUrl: resolved.licenseUrl || "",
-        attribution: resolved.attribution,
-        captions: resolved.captions || [],
-        audioLanguages: resolved.audioLanguages || ["it"],
-        humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
-      };
       return NextResponse.json({
-        kind: "hls",
-        film,
-        playlistUrl: resolved.url,
+        kind: "hls", film, playlistUrl: resolved.url,
         mediaType: resolved.mediaType === "tv" ? "tv" : mediaType,
-        sourceId: resolvedSources[0].candidate.id
-      }, {
-        headers: { "Cache-Control": "no-store" }
-      });
+        sourceId: candidate.id, fallbackSourceIds
+      }, { headers: { "Cache-Control": "no-store" } });
     }
     if (resolved.delivery === "dash") {
-      const film = {
-        title: resolved.title,
-        year: resolved.year,
-        overview: resolved.overview,
-        videoUrl: resolved.url,
-        pageUrl: resolved.referenceUrl || resolved.url,
-        licenseName: resolved.licenseName || "Partner entitlement",
-        licenseUrl: resolved.licenseUrl || "",
-        attribution: resolved.attribution,
-        captions: resolved.captions || [],
-        audioLanguages: resolved.audioLanguages || ["it"],
-        humanDubs: (resolved.humanDubs || []).map(({ language, label, renditionName }) => ({ language, label, renditionName }))
-      };
       return NextResponse.json({
-        kind: "dash",
-        film,
-        manifestUrl: resolved.url,
-        drm: resolved.drm || null,
+        kind: "dash", film, manifestUrl: resolved.url, drm: resolved.drm || null,
         mediaType: resolved.mediaType === "tv" ? "tv" : mediaType,
-        sourceId: resolvedSources[0].candidate.id
+        sourceId: candidate.id, fallbackSourceIds
       }, { headers: { "Cache-Control": "no-store" } });
     }
   }
 
-  const justWatchOffers = await getJustWatchOffers(title, mediaYear, mediaType);
-
-  const regionProviders = availability?.results?.[region];
-  const groups = [
-    { label: "Free", items: regionProviders?.free || [] },
-    { label: "With ads", items: regionProviders?.ads || [] },
-    { label: "Subscription", items: regionProviders?.flatrate || [] },
-    { label: "Rent", items: regionProviders?.rent || [] },
-    { label: "Buy", items: regionProviders?.buy || [] }
-  ];
-  const providers = groups.flatMap((group) => group.items.map((provider) => ({
-    id: provider.provider_id,
-    name: provider.provider_name,
-    logo: provider.logo_path ? "https://image.tmdb.org/t/p/w92" + provider.logo_path : null,
-    type: group.label
-  })));
+  const providers: Array<{ id: number; name: string; logo: string | null; type: string }> = [];
 
   // Preserve the historical server selector as a fallback after configured,
   // Italian-audio-qualified playback sources have been checked above.
@@ -437,9 +375,9 @@ export async function GET(request: NextRequest) {
       mediaType,
       region,
       tmdbId: tmdbMediaId,
-      providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
+      providerPage: title ? justWatchSearchUrl(title, region) : null,
       providers,
-      justWatchOffers,
+      justWatchOffers: [],
       message: "Choose an external playback server. ALFAMVIES cannot verify its audio tracks or distribution rights; check that the host provides spoken Italian audio."
     }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -449,12 +387,10 @@ export async function GET(request: NextRequest) {
     title,
     mediaType,
     region,
-    providerPage: regionProviders?.link || (title ? justWatchSearchUrl(title, region) : null),
+    providerPage: title ? justWatchSearchUrl(title, region) : null,
     providers,
-    justWatchOffers,
-    message: (providers.length > 0 || justWatchOffers.length > 0)
-      ? "No compatible source declaring Italian audio is connected for this title. Official service links open outside ALFAMVIES; check the audio language on that service."
-      : "This title is in the catalogue, but ALFAMVIES could not verify an Italian-audio source. It will not be played in another language."
+    justWatchOffers: [],
+    message: "No compatible source declaring Italian audio is connected for this title. Official service links open outside ALFAMVIES; check the audio language on that service."
   }, {
     headers: { "Cache-Control": "no-store" }
   });

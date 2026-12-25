@@ -354,10 +354,11 @@ export async function searchStremioAddonsByExternalIds(
   )).slice(0, 4);
   if (!metaIds.length) return [];
 
-  const results: StreamingCatalogueItem[] = [];
-  for (const addon of parseAddonConfig()) {
+  // Providers are independent. Check them concurrently so one slow add-on
+  // does not serialize every other configured source behind its timeout.
+  const addonResults = await Promise.all(parseAddonConfig().map(async (addon) => {
     const manifest = await loadManifest(addon);
-    if (!manifest) continue;
+    if (!manifest) return [];
 
     for (const metaId of metaIds) {
       if (!manifestSupports(manifest, type, metaId)) continue;
@@ -387,12 +388,12 @@ export async function searchStremioAddonsByExternalIds(
         if (oldest) itemCache.delete(oldest);
       }
       itemCache.set(id, { item, expiresAt: Date.now() + 10 * 60_000 });
-      results.push(item);
-      break;
+      return [item];
     }
-  }
+    return [];
+  }));
 
-  return results;
+  return addonResults.flat();
 }
 
 export const stremioAddonAdapter: StreamingProviderAdapter = {
@@ -409,13 +410,8 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
     const addons = parseAddonConfig();
     if (!addons.length) return [];
 
-    const results: StreamingCatalogueItem[] = [];
     const resultLimit = Math.min(4, Math.max(1, limit));
-    const seen = new Set<string>();
-
-    // Sequential provider calls keep third-party load bounded and predictable.
-    for (const addon of addons) {
-      if (results.length >= resultLimit) break;
+    const addonResults = await Promise.all(addons.map(async (addon) => {
       const manifest = await loadManifest(addon);
       const catalogs = (manifest?.catalogs || []).filter((catalog) => {
         if (catalog.type !== type || !cleanText(catalog.id, 100)) return false;
@@ -423,7 +419,6 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
       });
 
       for (const catalog of catalogs.slice(0, 1)) {
-        if (results.length >= resultLimit) break;
         const catalogId = cleanText(catalog.id, 100);
         const url = getCatalogUrl(addon, type, catalogId, clean);
         if (!url) continue;
@@ -436,18 +431,16 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
           3 * 60_000
         );
         const metas = isRecord(value) && Array.isArray(value.metas) ? value.metas : [];
+        const localResults: StreamingCatalogueItem[] = [];
 
         for (const rawMeta of metas) {
-          if (results.length >= resultLimit || !isRecord(rawMeta)) break;
+          if (localResults.length >= resultLimit || !isRecord(rawMeta)) break;
           const meta = rawMeta as StremioMeta;
           const metaId = cleanText(meta.id, 512);
           const title = cleanText(meta.name, 240);
           if (!metaId || !title || (meta.type && meta.type !== type)) continue;
 
           const id = makeItemId(addon.id, type, metaId);
-          if (seen.has(id)) continue;
-          seen.add(id);
-
           const item: StreamingCatalogueItem = {
             id,
             providerId: "stremio-addons",
@@ -466,14 +459,19 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
             if (oldest) itemCache.delete(oldest);
           }
           itemCache.set(id, { item, expiresAt: Date.now() + 10 * 60_000 });
-          results.push(item);
+          localResults.push(item);
         }
-
-        if (results.length > 0) break;
+        if (localResults.length) return localResults;
       }
-    }
+      return [];
+    }));
 
-    return results;
+    const seen = new Set<string>();
+    return addonResults.flat().filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    }).slice(0, resultLimit);
   },
 
   async resolve(id: string, context?: PlaybackContext): Promise<ResolvedPlayback | null> {
