@@ -396,6 +396,19 @@ try {
     pageSource.includes("reloadAuthorizedEpisode") &&
     pageSource.includes("Official streaming services in Italy"),
     "The full-screen player must preserve episodic playback controls and display official Italian provider links");
+  assert.ok(pageSource.includes("cl-search-backdrop") &&
+    pageSource.includes("cl-search-input-wrap") &&
+    pageSource.includes("cl-search-clear") &&
+    pageSource.includes("cl-search-submit") &&
+    pageSource.includes('aria-modal="true"') &&
+    cssSource.includes(".cl-search-backdrop") &&
+    cssSource.includes("@media(max-width:560px)") &&
+    pageSource.includes('placeholder="What do you want to watch?"'),
+    "Search must have a focused responsive overlay, clear action, category filter and accessible submit control");
+  assert.ok(cssSource.includes(".watch-episode-picker{height:34px;min-height:34px") &&
+    cssSource.includes(".watch-episode-apply span,.watch-next-episode span{display:none}") &&
+    cssSource.includes(".watch-episode-picker{height:32px;min-height:32px"),
+    "Season and episode controls must remain compact on desktop and mobile");
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
     searchSource.includes("!hasStrongPrimaryMatch") && !searchSource.includes("Promise.all(queryVariants.map"),
     "Title alias provider requests must be deferred until the primary search has no strong match");
