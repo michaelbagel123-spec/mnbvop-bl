@@ -25,6 +25,10 @@ const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity",
 const CATEGORIES = new Set<EntertainmentCategory>(["movie", "series", "anime", "cartoon", "documentary", "live-tv", "sports"]);
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 
+const FEED_CACHE_TTL_MS = 8_000;
+let feedCache: { expiresAt: number; entries: PartnerEntry[] } | null = null;
+let feedRequest: Promise<PartnerEntry[]> | null = null;
+
 function config() {
   const providerId = process.env.ALFAMVIES_PARTNER_PROVIDER_ID || "";
   const feedUrlValue = process.env.ALFAMVIES_PARTNER_FEED_URL || "";
@@ -206,7 +210,7 @@ async function readLimitedBody(response: Response, maxBytes: number): Promise<st
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
-async function loadFeed(): Promise<PartnerEntry[]> {
+async function fetchFeedUncached(): Promise<PartnerEntry[]> {
   const settings = config();
   if (!settings) return [];
   try {
@@ -242,6 +246,23 @@ async function loadFeed(): Promise<PartnerEntry[]> {
     if (feed.schemaVersion !== 1 || feed.providerId !== settings.providerId || !Array.isArray(feed.entries)) return [];
     return feed.entries.map((entry) => parseEntry(entry, settings.allowedHosts)).filter((entry): entry is PartnerEntry => entry !== null);
   } catch { return []; }
+}
+
+async function loadFeed(): Promise<PartnerEntry[]> {
+  if (feedCache && feedCache.expiresAt > Date.now()) return feedCache.entries;
+  if (feedRequest) return feedRequest;
+
+  feedRequest = fetchFeedUncached()
+    .then((entries) => {
+      // Keep a short in-memory snapshot so search and resolve share one feed
+      // request. Short expiry limits the stale-rights window.
+      feedCache = { entries, expiresAt: Date.now() + FEED_CACHE_TTL_MS };
+      return entries;
+    })
+    .finally(() => {
+      feedRequest = null;
+    });
+  return feedRequest;
 }
 
 export const partnerFeedAdapter: StreamingProviderAdapter = {
