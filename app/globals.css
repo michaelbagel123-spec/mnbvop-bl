@@ -4129,3 +4129,32 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
  .cl-search-hint{font-size:8px}
 }
 @media(prefers-reduced-motion:reduce){.cl-search-backdrop,.cl-search-panel{animation:none!important}.watch-episode-control .watch-episode-field select{transition:none}}
+
+
+/* Clean, tactile season and episode choices — no native number menus. */
+.watch-episode-picker{display:grid;gap:14px;width:min(340px,calc(100vw - 24px));padding:15px}
+.watch-picker-section{display:grid;gap:8px;min-width:0}
+.watch-picker-label{display:flex;align-items:center;gap:5px;color:rgba(255,255,255,.42);font-size:8px;font-weight:750;letter-spacing:.13em}
+.watch-picker-label i{font-style:normal;opacity:.45}
+.watch-season-options{display:flex;gap:6px;overflow-x:auto;padding:1px 1px 5px;scrollbar-width:none}
+.watch-season-options::-webkit-scrollbar,.watch-episode-options::-webkit-scrollbar{display:none}
+.watch-episode-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-height:154px;overflow-y:auto;padding:1px 2px 2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent}
+.watch-choice{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:38px;height:34px;padding:0 10px;border:1px solid rgba(255,255,255,.075);border-radius:8px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.66);font-size:10px;font-weight:550;white-space:nowrap;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease}
+.watch-choice b{font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}
+.watch-choice:hover:not(:disabled){background:rgba(255,255,255,.09);color:#fff;border-color:rgba(255,255,255,.16)}
+.watch-choice:active:not(:disabled){transform:scale(.94)}
+.watch-choice.active{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);color:#fff;box-shadow:inset 0 1px rgba(255,255,255,.08)}
+.watch-choice:disabled{opacity:.4;cursor:not-allowed}
+.watch-picker-loading{padding:8px 2px;color:rgba(255,255,255,.45);font-size:10px}
+@media(max-width:560px){.watch-episode-picker{width:min(330px,calc(100vw - 20px));padding:12px;gap:12px}.watch-episode-options{grid-template-columns:repeat(5,minmax(0,1fr));max-height:140px}.watch-choice{height:33px}}
+/* Search category pills: compact horizontal filter, not a long native select. */
+.cl-search-category{display:grid;gap:7px;min-width:0;flex:1}
+.cl-search-category>span{font-size:8px;font-weight:750;letter-spacing:.13em;color:rgba(255,255,255,.4)}
+.cl-search-category-options{display:flex;align-items:center;gap:5px;overflow-x:auto;padding:1px 1px 4px;scrollbar-width:none}
+.cl-search-category-options::-webkit-scrollbar{display:none}
+.cl-search-category-options button{flex:none;height:29px;padding:0 10px;border:1px solid rgba(255,255,255,.075);border-radius:7px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.54);font-size:9px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease}
+.cl-search-category-options button:hover{background:rgba(255,255,255,.09);color:#fff}
+.cl-search-category-options button.active{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.26);color:#fff}
+.cl-search-actions{align-items:flex-end}
+@media(max-width:680px){.cl-search-category{gap:6px}.cl-search-category-options{max-width:calc(100vw - 44px)}.cl-search-category-options button{height:27px;padding:0 9px;font-size:8px}.cl-search-actions{align-items:flex-end;flex-wrap:wrap}.cl-search-submit{margin-left:auto}}
+@media(prefers-reduced-motion:reduce){.watch-choice,.cl-search-category-options button{transition:none}}
