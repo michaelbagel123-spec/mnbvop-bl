@@ -376,7 +376,12 @@ try {
   assert.ok(pageSource.includes("async function openTitle") && !pageSource.includes("selectedTitle") &&
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
-  assert.ok(pageSource.includes("watch-episode-picker") && pageSource.includes("reloadAuthorizedEpisode") &&
+  assert.ok(pageSource.includes("watch-episode-picker") &&
+    pageSource.includes("watch-episode-field") &&
+    pageSource.includes('aria-label="Season number"') &&
+    pageSource.includes('aria-label="Episode number"') &&
+    pageSource.includes("watch-episode-apply") &&
+    pageSource.includes("reloadAuthorizedEpisode") &&
     pageSource.includes("Official streaming services in Italy"),
     "The full-screen player must preserve episodic playback controls and display official Italian provider links");
   assert.ok(searchSource.includes("hasStrongPrimaryMatch") && searchSource.includes("secondaryQuery") &&
