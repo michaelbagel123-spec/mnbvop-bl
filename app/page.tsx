@@ -178,6 +178,9 @@ type WatchResult =
   | { kind: "alternative"; message?: string };
 
 function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchOffer[]; floating?: boolean }) {
+  const adFreeOffers = offers.filter((offer) => offer.availability !== "With ads");
+  if (adFreeOffers.length === 0) return null;
+
   return (
     <section className={"watch-justwatch-offers" + (floating ? " is-floating" : "")} aria-label="Official streaming services in Italy">
       <div className="watch-justwatch-heading">
@@ -185,7 +188,7 @@ function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchO
         <span>JustWatch · movies and TV</span>
       </div>
       <div className="watch-justwatch-list">
-        {offers.map((offer) => (
+        {adFreeOffers.map((offer) => (
           <a
             className="watch-justwatch-link"
             href={offer.url}
