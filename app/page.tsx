@@ -681,7 +681,6 @@ export default function Home() {
     setItalianAudioReady(false);
     setSubtitleTracks([]);
     setActiveSubtitleTrack("off");
-    setStreamlyServerMenuOpen(false);
     setStreamlyIframeError(false);
   }, [savePlaybackProgress]);
 
@@ -816,7 +815,6 @@ export default function Home() {
     setStreamlySeason(1);
     setStreamlyEpisode(1);
     setStreamlyIframeError(false);
-    setStreamlyServerMenuOpen(false);
 
     const watchCacheKey = item.id + "|1|1|it";
     const cachedWatch = watchResultCacheRef.current.get(watchCacheKey);
