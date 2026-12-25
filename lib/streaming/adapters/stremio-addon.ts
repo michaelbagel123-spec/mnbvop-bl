@@ -350,7 +350,7 @@ export async function searchStremioAddonsByExternalIds(
 
   const metaIds = Array.from(new Set(externalIds
     .map((value) => value.trim())
-    .filter((value) => /^(?:tt\\d{5,12}|tmdb:\\d{1,12})$/i.test(value))
+    .filter((value) => /^(?:tt\d{5,12}|tmdb:\d{1,12})$/i.test(value))
   )).slice(0, 4);
   if (!metaIds.length) return [];
 
