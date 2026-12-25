@@ -392,13 +392,14 @@ try {
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") &&
-    pageSource.includes("watch-episode-field") &&
-    pageSource.includes("<span>S{String(") &&
-    pageSource.includes("<span>E{String(") &&
-    pageSource.includes('<select aria-label="Season number"') &&
-    pageSource.includes('<select aria-label="Episode number"') &&
+    pageSource.includes("watch-picker-steppers") &&
+    pageSource.includes('aria-label="Choose season and episode"') &&
+    pageSource.includes('aria-label="Previous season"') &&
+    pageSource.includes('aria-label="Next season"') &&
+    pageSource.includes('aria-label="Previous episode"') &&
+    pageSource.includes('aria-label="Next episode"') &&
     !pageSource.includes('type="number"') &&
-    pageSource.includes("seasonOptions.map") &&
+    pageSource.includes("seasonOptions.findIndex") &&
     pageSource.includes("seasonOptions.find") &&
     pageSource.includes("seasonOptionsLoading") &&
     !pageSource.includes("Array.from({ length: 20 }") &&
@@ -406,21 +407,16 @@ try {
     tvSeasonsRouteSource.includes('"/tv/" + tmdbId') &&
     tvSeasonsRouteSource.includes("episode_count") &&
     tvSeasonsRouteSource.includes("season_number") &&
-    pageSource.includes('aria-label="Go to selected episode"') &&
-    pageSource.includes('aria-label="Next episode"') &&
-    pageSource.includes('title="Go to episode"') &&
     pageSource.includes('title="Next episode"') &&
-    pageSource.includes('event.key === "Enter"') &&
     pageSource.includes("streamlySeasonDraft") &&
     pageSource.includes("streamlyEpisodeDraft") &&
     pageSource.includes("episodeSeasonDraft") &&
     pageSource.includes("episodeNumberDraft") &&
     pageSource.includes("function applySelectedEpisode()") &&
-    pageSource.includes("void reloadAuthorizedEpisode(season, episode)") &&
-    pageSource.includes("watch-episode-apply") &&
+    pageSource.includes("applySelectedEpisode();") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
     pageSource.includes("Official streaming services in Italy"),
-    "The full-screen player must preserve episodic playback controls and display official Italian provider links");
+    "The full-screen player must preserve the compact season/episode steppers and official Italian provider links");
   assert.ok(pageSource.includes("cl-search-backdrop") &&
     pageSource.includes("cl-search-input-wrap") &&
     pageSource.includes("cl-search-clear") &&
