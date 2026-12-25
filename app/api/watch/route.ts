@@ -19,7 +19,6 @@ type TmdbContent = {
   id?: number;
   media_type?: "movie" | "tv" | "person";
 };
-unused lookup types
 function normalizeTitle(value: string): string {
   return value.toLocaleLowerCase().normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
