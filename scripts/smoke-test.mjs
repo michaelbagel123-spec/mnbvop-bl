@@ -385,7 +385,7 @@ try {
     pageSource.includes('aria-label="Go to selected episode"') &&
     pageSource.includes(">GO</span>") &&
     pageSource.includes(">NEXT</span>") &&
-    pageSource.includes('event.key !== "Enter"') &&
+    pageSource.includes('event.key === "Enter"') &&
     pageSource.includes("streamlySeasonDraft") &&
     pageSource.includes("streamlyEpisodeDraft") &&
     pageSource.includes("episodeSeasonDraft") &&
