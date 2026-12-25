@@ -1822,8 +1822,9 @@ export default function Home() {
                 {(((watchResult?.kind === "direct" || watchResult?.kind === "hls" || watchResult?.kind === "dash") && watchResult.mediaType === "tv") ||
                   (watchResult?.kind === "streamly" && watchResult.mediaType === "tv")) && (
                   <div className="watch-episode-picker" aria-label="Episode selection">
-                    <label>SEASON
-                      <input type="number" min="1" max="9999"
+                    <label className="watch-episode-field">
+                      <span aria-hidden="true">S</span>
+                      <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
                         value={watchResult?.kind === "streamly" ? streamlySeason : episodeSeason}
                         onChange={(event) => {
                           const next = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
@@ -1831,8 +1832,10 @@ export default function Home() {
                           else setEpisodeSeason(next);
                         }} />
                     </label>
-                    <label>EPISODE
-                      <input type="number" min="1" max="9999"
+                    <span className="watch-episode-divider" aria-hidden="true" />
+                    <label className="watch-episode-field">
+                      <span aria-hidden="true">E</span>
+                      <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
                         value={watchResult?.kind === "streamly" ? streamlyEpisode : episodeNumberValue}
                         onChange={(event) => {
                           const next = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
@@ -1840,11 +1843,11 @@ export default function Home() {
                           else setEpisodeNumberValue(next);
                         }} />
                     </label>
-                    <button className="watch-icon-control" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
+                    <button className="watch-icon-control watch-episode-apply" type="button" title="Load episode" aria-label="Load episode" onClick={() => {
                       if (watchResult?.kind === "streamly") setStreamlyIframeError(false);
                       else void reloadAuthorizedEpisode(episodeSeason, episodeNumberValue);
                     }}>
-                      Load
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
                     </button>
                     <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
                       if (watchResult?.kind === "streamly") {
