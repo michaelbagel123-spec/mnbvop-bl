@@ -1978,17 +1978,34 @@ export default function Home() {
                       <div className="watch-episode-picker" role="dialog" aria-label="Choose season and episode">
                         <label className="watch-episode-field">
                           <span>SEASON</span>
-                          <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
+                          <select aria-label="Season number"
                             value={watchResult?.kind === "streamly" ? streamlySeasonDraft : episodeSeasonDraft}
-                            onChange={(event) => { if (watchResult?.kind === "streamly") setStreamlySeasonDraft(event.target.value); else setEpisodeSeasonDraft(event.target.value); }}
-                            onKeyDown={(event) => { if (event.key === "Enter") { applySelectedEpisode(); setEpisodePickerOpen(false); } if (event.key === "Escape") setEpisodePickerOpen(false); }} />
+                            onChange={(event) => {
+                              if (watchResult?.kind === "streamly") {
+                                setStreamlySeasonDraft(event.target.value);
+                                setStreamlyEpisodeDraft("1");
+                              } else {
+                                setEpisodeSeasonDraft(event.target.value);
+                                setEpisodeNumberDraft("1");
+                              }
+                            }}>
+                            {Array.from({ length: 20 }, (_, index) => index + 1).map((season) => (
+                              <option value={String(season)} key={season}>Season {season}</option>
+                            ))}
+                          </select>
                         </label>
                         <label className="watch-episode-field">
                           <span>EPISODE</span>
-                          <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
+                          <select aria-label="Episode number"
                             value={watchResult?.kind === "streamly" ? streamlyEpisodeDraft : episodeNumberDraft}
-                            onChange={(event) => { if (watchResult?.kind === "streamly") setStreamlyEpisodeDraft(event.target.value); else setEpisodeNumberDraft(event.target.value); }}
-                            onKeyDown={(event) => { if (event.key === "Enter") { applySelectedEpisode(); setEpisodePickerOpen(false); } if (event.key === "Escape") setEpisodePickerOpen(false); }} />
+                            onChange={(event) => {
+                              if (watchResult?.kind === "streamly") setStreamlyEpisodeDraft(event.target.value);
+                              else setEpisodeNumberDraft(event.target.value);
+                            }}>
+                            {Array.from({ length: 60 }, (_, index) => index + 1).map((episode) => (
+                              <option value={String(episode)} key={episode}>Episode {episode}</option>
+                            ))}
+                          </select>
                         </label>
                         <button className="watch-icon-control watch-episode-apply" type="button" title="Go to episode" aria-label="Go to selected episode" onClick={() => { applySelectedEpisode(); setEpisodePickerOpen(false); }}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
