@@ -422,7 +422,7 @@ try {
   assert.ok(pageSource.includes("attemptedAuthorizedSourcesRef") &&
     pageSource.includes("selectAuthorizedSource(nextSource, true)") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
-    watchSource.includes('playback.delivery !== "embed"'),
+    watchSource.includes('playback.delivery === "embed"'),
     "The player must automatically try the next rights-checked, Italian-audio-declared direct/HLS/DASH source after a failure");
   const dubOptions = pageSource.slice(
     pageSource.indexOf("const DUB_LANGUAGE_OPTIONS"),
