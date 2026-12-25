@@ -69,13 +69,16 @@ export async function GET(request: NextRequest) {
     preferredAudioLanguage
   };
 
-  const playback = await resolveProviderPlayback(id, playbackContext);
-  if (playback && (playback.delivery === "embed" || !hasItalianAudioDeclaration(playback))) {
-    return NextResponse.json({
-      kind: "alternative",
-      message: "This source does not declare an Italian audio track for this title. ALFAMVIES will not play it in another language."
-    }, { status: 200, headers: { "Cache-Control": "no-store" } });
-  }
+  // A provider embed (or a file with no Italian-audio declaration) is not
+  // a verified direct stream. Ignore that candidate and continue through the
+  // normal catalogue and external-player fallback flow instead of returning
+  // early and preventing the configured fallback players from being reached.
+  const initialPlayback = await resolveProviderPlayback(id, playbackContext);
+  const playback = initialPlayback &&
+    initialPlayback.delivery !== "embed" &&
+    hasItalianAudioDeclaration(initialPlayback)
+    ? initialPlayback
+    : null;
   if (playback?.delivery === "dash") {
     const film = {
       title: playback.title,
