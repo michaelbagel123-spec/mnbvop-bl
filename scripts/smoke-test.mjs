@@ -392,8 +392,9 @@ try {
     pageSource.includes("watch-episode-field") &&
     pageSource.includes("<span>S{String(") &&
     pageSource.includes("<span>E{String(") &&
-    pageSource.includes('aria-label="Season number"') &&
-    pageSource.includes('aria-label="Episode number"') &&
+    pageSource.includes('<select aria-label="Season number"') &&
+    pageSource.includes('<select aria-label="Episode number"') &&
+    !pageSource.includes('type="number"') &&
     pageSource.includes('aria-label="Go to selected episode"') &&
     pageSource.includes('aria-label="Next episode"') &&
     pageSource.includes('title="Go to episode"') &&
