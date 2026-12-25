@@ -3900,3 +3900,28 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
 .watch-retry-source:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.26);color:#fff}
 .watch-retry-source svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:520px){.watch-retry-source{width:30px;min-width:30px;height:30px}}
+
+
+/* Season and episode are picked from compact dropdowns, never typed manually. */
+.watch-episode-control .watch-episode-field select{
+  box-sizing:border-box;
+  width:112px;
+  height:34px;
+  padding:0 24px 0 9px;
+  border:1px solid rgba(255,255,255,.15);
+  border-radius:7px;
+  background:#17181d;
+  color:rgba(255,255,255,.92);
+  font:600 11px/1 inherit;
+  letter-spacing:0;
+  text-align:left;
+  color-scheme:dark;
+  cursor:pointer;
+}
+.watch-episode-control .watch-episode-field select:focus-visible{
+  outline:2px solid rgba(255,255,255,.5);
+  outline-offset:2px;
+}
+@media(max-width:520px){
+  .watch-episode-control .watch-episode-field select{width:104px;height:32px;padding-left:7px;font-size:10px}
+}
