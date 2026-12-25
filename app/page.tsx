@@ -1879,7 +1879,7 @@ export default function Home() {
                 </div>
                 <p className="cl-hero-description">{activeFilmd.overview}</p>
                 <div className="cl-hero-actions">
-                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFilmd)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Watch</span></button>
+                  <button className="cl-button cl-button-primary" type="button" data-watch-id={activeFilmd.id} data-watch-title={activeFilmd.title} data-watch-type={activeFilmd.mediaType} data-watch-year={activeFilmd.year} onClick={() => openTitle(activeFilmd)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Watch</span></button>
                   
                   <button className={myList.some((item) => item.id === activeFilmd.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFilmd)} aria-label="Add or remove from My List" title="Add to library">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFilmd.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
