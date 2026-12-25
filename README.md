@@ -33,6 +33,12 @@ When multiple configured partner or add-on sources match a title and pass ALFAMV
 
 This automatic failover applies only to configured direct-file, HLS and DASH sources whose rights and Italian-audio declarations can be checked. It does not automatically cycle through the 11 legacy external iframe hosters: browsers cannot inspect cross-origin players to tell whether their internal video actually started or which audio track is playing. A generic iframe load event or network response is not a playback-health signal.
 
+### Automatic quality selection
+
+ALFAMVIES prefers the highest available picture quality automatically. HLS playback starts from the highest advertised video rendition without a player-size cap, then adaptive bitrate can step down if the connection cannot sustain it. DASH uses adaptive bitrate with no video-element or screen-size cap, and Stremio source ranking prefers the highest advertised resolution after Italian-audio eligibility is checked. Direct MP4/WebM files play at the resolution encoded by that single source.
+
+Third-party iframe players manage their own quality settings. ALFAMVIES cannot force maximum quality inside those cross-origin players or guarantee a resolution their source does not provide. Actual playback quality is limited by the source, device decoding capability and available bandwidth.
+
 ### Legacy external player fallback
 
 The player retains the 11 historical Streamly-compatible external server entries from `lib/streamly-servers.ts`: VidFast Pro, VidKing, StreamFlix, VidSrc To, VidLink Pro, Smashy Stream, VidCore, XPass, VidRock, VidNest and PrimeSrc. They are a fallback after configured direct/HLS/DASH sources, not the 13-entry homepage provider directory.
