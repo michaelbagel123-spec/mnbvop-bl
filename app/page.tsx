@@ -83,7 +83,7 @@ type AuthorizedSourceOption = {
   id: string;
   providerId: string;
   name: string;
-  delivery: "file" | "hls" | "dash";
+  delivery?: "file" | "hls" | "dash";
 };
 type NativeAudioTrack = { label?: string; language?: string; enabled: boolean };
 type NativeAudioTrackList = {
@@ -171,9 +171,9 @@ type JustWatchOffer = {
 
 type WatchResult =
   | { kind: "source-options"; title: string; mediaType: "movie" | "tv"; sources: AuthorizedSourceOption[]; message: string }
-  | { kind: "direct"; film: OpenFilm; mediaType?: "movie" | "tv"; sourceId?: string }
-  | { kind: "hls"; film: OpenFilm; playlistUrl: string; mediaType?: "movie" | "tv"; sourceId?: string }
-  | { kind: "dash"; film: OpenFilm; manifestUrl: string; drm?: { system: "widevine"; licenseUrl: string } | null; mediaType?: "movie" | "tv"; sourceId?: string }
+  | { kind: "direct"; film: OpenFilm; mediaType?: "movie" | "tv"; sourceId?: string; fallbackSourceIds?: string[] }
+  | { kind: "hls"; film: OpenFilm; playlistUrl: string; mediaType?: "movie" | "tv"; sourceId?: string; fallbackSourceIds?: string[] }
+  | { kind: "dash"; film: OpenFilm; manifestUrl: string; drm?: { system: "widevine"; licenseUrl: string } | null; mediaType?: "movie" | "tv"; sourceId?: string; fallbackSourceIds?: string[] }
   | { kind: "streamly"; title: string; mediaType: "movie" | "tv"; region: string; tmdbId: string; providerPage: string | null; providers: Provider[]; justWatchOffers?: JustWatchOffer[]; message: string }
   | { kind: "providers"; title: string; mediaType?: MediaType; region: string; providerPage: string | null; providers: Provider[]; justWatchOffers?: JustWatchOffer[]; message: string }
   | { kind: "alternative"; message?: string };
@@ -817,11 +817,21 @@ export default function Home() {
     const watchCacheKey = item.id + "|1|1|it";
     const cachedWatch = watchResultCacheRef.current.get(watchCacheKey);
     if (cachedWatch && Date.now() - cachedWatch.cachedAt < 5 * 60_000) {
-      setWatchResult(cachedWatch.result);
-      setWatchLoading(false);
-      if (cachedWatch.result.kind === "source-options" && cachedWatch.result.sources[0]) {
-        void selectAuthorizedSource(cachedWatch.result.sources[0], true);
+      const cachedResult = cachedWatch.result;
+      if (cachedResult.kind === "direct" || cachedResult.kind === "hls" || cachedResult.kind === "dash") {
+        const fallbackSources: AuthorizedSourceOption[] = (cachedResult.fallbackSourceIds || []).map((id) => ({
+          id,
+          providerId: id.startsWith("partner:") ? "partner-feed" : "stremio-addons",
+          name: "Authorised provider"
+        }));
+        setAuthorizedSources(fallbackSources);
+        authorizedSourcesRef.current = fallbackSources;
+        attemptedAuthorizedSourcesRef.current.clear();
+        if (cachedResult.sourceId) attemptedAuthorizedSourcesRef.current.add(cachedResult.sourceId);
+        setActiveAuthorizedSourceId(cachedResult.sourceId || "");
       }
+      setWatchResult(cachedResult);
+      setWatchLoading(false);
       return;
     }
     if (cachedWatch) watchResultCacheRef.current.delete(watchCacheKey);
@@ -852,32 +862,32 @@ export default function Home() {
 
     try {
       const episodeQuery = item.mediaType === "tv" ? "&season=1&episode=1" : "";
-      const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id) + episodeQuery + audioLanguageQuery(), {
+      const response = await fetch("/api/watch?id=" + encodeURIComponent(item.id) + episodeQuery + "&title=" + encodeURIComponent(item.title) + "&year=" + encodeURIComponent(item.year || "") + audioLanguageQuery(), {
         cache: "no-store",
         signal: controller.signal
       });
       const result = await response.json() as WatchResult;
       if (!response.ok) throw new Error("Playback lookup failed.");
       if (!controller.signal.aborted) {
-        if (result.kind === "source-options") {
-          setAuthorizedSources(result.sources);
-          authorizedSourcesRef.current = result.sources;
-          setActiveAuthorizedSourceId("");
+        if (result.kind === "direct" || result.kind === "hls" || result.kind === "dash") {
+          const fallbackSources: AuthorizedSourceOption[] = (result.fallbackSourceIds || []).map((id) => ({
+            id,
+            providerId: id.startsWith("partner:") ? "partner-feed" : "stremio-addons",
+            name: "Authorised provider"
+          }));
+          setAuthorizedSources(fallbackSources);
+          authorizedSourcesRef.current = fallbackSources;
           attemptedAuthorizedSourcesRef.current.clear();
-          setWatchResult(result);
-          if (result.sources.length > 0) {
-            void selectAuthorizedSource(result.sources[0], true);
-          }
-          return;
+          if (result.sourceId) attemptedAuthorizedSourcesRef.current.add(result.sourceId);
+          setActiveAuthorizedSourceId(result.sourceId || "");
         } else {
           setAuthorizedSources([]);
           authorizedSourcesRef.current = [];
-          setActiveAuthorizedSourceId(
-            result.kind === "direct" || result.kind === "hls" || result.kind === "dash" ? result.sourceId || "" : ""
-          );
+          setActiveAuthorizedSourceId("");
+          attemptedAuthorizedSourcesRef.current.clear();
         }
         setWatchResult(result);
-        if (result.kind === "direct" || result.kind === "hls" || result.kind === "dash") {
+        if (result.kind !== "alternative") {
           watchResultCacheRef.current.set(watchCacheKey, { result, cachedAt: Date.now() });
         }
       }
@@ -1948,14 +1958,7 @@ export default function Home() {
                 />
               )}
 
-              {!watchLoading && watchResult?.kind === "source-options" && (
-                <div className="watch-loading" role="status">
-                  <div className="watch-loading-ring" />
-                  <span>SELECTING THE BEST AVAILABLE SOURCE</span>
-                </div>
-              )}
-
-              {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
+remove source options loader              {!watchLoading && (watchResult?.kind === "providers" || watchResult?.kind === "alternative" || !watchResult) && (
                 <div className="watch-unavailable">
                   <img className="watch-unavailable-mark brand-logo" src="/icon.svg" alt="ALFAMVIES" />
                   <h2>{watchResult?.kind === "providers" ? "No in-player source available" : watchResult?.kind === "alternative" ? "This title cannot be played right now" : "Preparing stream"}</h2>
