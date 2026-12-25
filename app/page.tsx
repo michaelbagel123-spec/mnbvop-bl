@@ -464,7 +464,7 @@ export default function Home() {
   const [streamlySeasonDraft, setStreamlySeasonDraft] = useState("1");
   const [streamlyEpisodeDraft, setStreamlyEpisodeDraft] = useState("1");
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
-  const streamlyAttemptedServersRef = useRef(new Set<number>([1]));
+  const streamlyAttemptedServersRef = useRef(new Set<number>([10]));
 
   const searchRef = useRef<HTMLInputElement>(null);
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
@@ -596,14 +596,9 @@ export default function Home() {
     setStreamlyIframeError(true);
   }, [streamlyServers]);
 
-  // Cross-origin iframe onLoad only confirms that the player page rendered;
-  // it does not mean a video stream started. Advance when a player stays
-  // stuck for 20 seconds, even if the iframe itself reported a successful load.
-  useEffect(() => {
-    if (watchResult?.kind !== "streamly" || !activeStreamlyServer || streamlyIframeError) return;
-    const timeout = window.setTimeout(handleStreamlyFrameError, 20_000);
-    return () => window.clearTimeout(timeout);
-  }, [watchResult?.kind, activeStreamlyServer?.url, streamlyIframeError, handleStreamlyFrameError]);
+  // Cross-origin iframe playback status is private to the provider.
+  // Never rotate a server on a timer: the page may already be playing.
+  // Advance only after an iframe error or an explicit viewer retry.
 
   useEffect(() => {
     if (!playerError) return;
@@ -2091,6 +2086,7 @@ export default function Home() {
                       if (watchResult?.kind === "streamly") {
                         setStreamlyEpisode(nextEpisode);
                         setStreamlyEpisodeDraft(String(nextEpisode));
+                        streamlyAttemptedServersRef.current = new Set([streamlyServerId]);
                         setStreamlyIframeError(false);
                       } else {
                         setEpisodeNumberValue(nextEpisode);
