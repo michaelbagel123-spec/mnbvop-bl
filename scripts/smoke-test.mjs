@@ -44,6 +44,7 @@ try {
   const configSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
   const packageConfig = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   const watchRouteSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const tvSeasonsRouteSource = await readFile(new URL("../app/api/tv-seasons/route.ts", import.meta.url), "utf8");
   const partnerFeedSource = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
   const ciSource = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -395,6 +396,14 @@ try {
     pageSource.includes('<select aria-label="Season number"') &&
     pageSource.includes('<select aria-label="Episode number"') &&
     !pageSource.includes('type="number"') &&
+    pageSource.includes("seasonOptions.map") &&
+    pageSource.includes("seasonOptions.find") &&
+    pageSource.includes("seasonOptionsLoading") &&
+    !pageSource.includes("Array.from({ length: 20 }") &&
+    !pageSource.includes("Array.from({ length: 60 }") &&
+    tvSeasonsRouteSource.includes('"/tv/" + tmdbId') &&
+    tvSeasonsRouteSource.includes("episode_count") &&
+    tvSeasonsRouteSource.includes("season_number") &&
     pageSource.includes('aria-label="Go to selected episode"') &&
     pageSource.includes('aria-label="Next episode"') &&
     pageSource.includes('title="Go to episode"') &&
