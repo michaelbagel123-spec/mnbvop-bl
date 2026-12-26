@@ -14,6 +14,7 @@ type AddonConfig = {
   baseUrl: URL;
   allowedHosts: Set<string>;
   rightsReference: string;
+  adFreeReference: string;
   territories: string[];
 };
 
@@ -91,11 +92,13 @@ function parseAddonConfig(): AddonConfig[] {
     const name = cleanText(value.name, 100);
     const manifestRaw = cleanText(value.manifestUrl, 2048);
     const rightsReference = cleanText(value.rightsReference, 200);
+    const adFreeReference = cleanText(value.adFreeReference, 200);
     const territories = Array.isArray(value.territories)
       ? value.territories.filter((entry): entry is string => typeof entry === "string").map((entry) => entry.toUpperCase())
       : [];
 
-    if (!/^[a-zA-Z0-9._-]{1,48}$/.test(id) || !name || !rightsReference || !territories.length) continue;
+    if (!/^[a-zA-Z0-9._-]{1,48}$/.test(id) || !name || !rightsReference || !territories.length ||
+        value.adFreeAttested !== true || !adFreeReference) continue;
     if (!territories.includes("*") && !territories.includes("WORLDWIDE") && !territories.includes(region)) continue;
 
     const rawHosts = Array.isArray(value.allowedHosts)
@@ -120,6 +123,7 @@ function parseAddonConfig(): AddonConfig[] {
         baseUrl,
         allowedHosts,
         rightsReference,
+        adFreeReference,
         territories
       });
     } catch {
@@ -535,6 +539,7 @@ export const stremioAddonAdapter: StreamingProviderAdapter = {
       return {
         providerId: "stremio-addons",
         itemId: id,
+        adPolicy: "ad-free-attested",
         delivery: resolved.delivery,
         url: resolved.url,
         mimeType: resolved.mimeType,
