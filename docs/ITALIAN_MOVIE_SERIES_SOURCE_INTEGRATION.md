@@ -35,9 +35,9 @@ The Stremio adapter deliberately rejects streams marked `notWebReady` and stream
 
 ## Stremio add-on configuration
 
-The existing Stremio adapter can read up to four reviewed add-ons using `ALFAMVIES_STREMIO_ADDONS_JSON`. Each entry must include its manifest URL, exact allowed HTTPS media hosts, territory and a rights/entitlement reference. Set `ALFAMVIES_STREMIO_ADDONS_REVIEWED=true` only after the operator has reviewed the add-on and the right to use the specific source.
+The existing Stremio adapter can read up to four reviewed add-ons using `ALFAMVIES_STREMIO_ADDONS_JSON`. Each entry must include its manifest URL, exact allowed HTTPS media hosts, territory and a rights/entitlement reference, plus `adFreeAttested: true` and `adFreeReference` pointing to the written no-ad commitment for that exact source. Set `ALFAMVIES_STREMIO_ADDONS_REVIEWED=true` only after the operator has reviewed the add-on, the right to use the specific source, and the ad-free commitment.
 
-A source is accepted only if it resolves to an allowlisted direct MP4/WebM file, HLS manifest or clear DASH manifest. A provider returning `notWebReady`, `proxyHeaders`, a magnet/torrent, or an external page is not treated as an in-player source.
+A source is accepted only if it resolves to an allowlisted direct MP4/WebM file, HLS manifest or clear DASH manifest and its add-on has an explicit operator-reviewed ad-free attestation. A provider returning `notWebReady`, `proxyHeaders`, a magnet/torrent, or an external page is not treated as an in-player source.
 
 ## Pluto TV authorised partner-feed slot
 
@@ -51,7 +51,7 @@ ALFAMVIES_PARTNER_ALLOWED_HOSTS=partner.example,media.example,license.example
 ALFAMVIES_PARTNER_ENTITLEMENTS_REVIEWED=true
 ```
 
-All manifest, media, reference and licence hosts must be explicitly allowlisted. The feed must assert reviewed title-level rights and territory/window availability. The sample below is a schema illustration, not a Pluto API response or usable credential:
+All manifest, media, reference and licence hosts must be explicitly allowlisted. The feed must assert reviewed title-level rights and territory/window availability. Each entry must also contain `advertising: { "mode": "none", "supplierAttested": true, "reference": "signed-ad-free-commitment" }`; otherwise ALFAMVIES rejects it. This is a contractual supplier attestation, not a technical guarantee against undisclosed or hidden SSAI advertising. The sample below is a schema illustration, not a Pluto API response or usable credential:
 
 ```json
 {
