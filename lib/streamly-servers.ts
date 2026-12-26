@@ -106,7 +106,9 @@ export function buildStreamlyServers(
         : `https://vidrock.net/movie/${id}`
     },
 
-    // --- ADDITIONAL UNVERIFIED CANDIDATE ENDPOINTS ---
+    // --- ADDITIONAL CANDIDATE ENDPOINTS ---
+    // These are iframe endpoints, not direct media files. Provider-side
+    // availability and rights must be configured for each title.
     {
       id: 100,
       name: "VidSrc v2",
@@ -145,12 +147,12 @@ export function buildStreamlyServers(
     {
       id: 400,
       name: "2Embed",
-      url: `https://www.2embed.cc/embed/${kind}/${id}${kind === "tv" ? `&season=${s}&episode=${e}` : ""}`
+      url: `https://www.2embed.cc/embed/${kind}/${id}${kind === "tv" ? `?season=${s}&episode=${e}` : ""}`
     },
     {
       id: 401,
       name: "2Embed Direct",
-      url: `https://www.2embed.to/embed/${kind}/${id}${kind === "tv" ? `&season=${s}&episode=${e}` : ""}`
+      url: `https://www.2embed.to/embed/${kind}/${id}${kind === "tv" ? `?season=${s}&episode=${e}` : ""}`
     },
     {
       id: 500,
@@ -272,25 +274,5 @@ export function buildStreamlyServers(
       name: "SaveFrom Helper",
       url: `https://savefrom.net/embed/${kind}/${id}${episodePath}`
     },
-    {
-      id: 2300,
-      name: "Dailymotion",
-      url: `https://www.dailymotion.com/embed/video/${id}`
-    },
-    {
-      id: 2400,
-      name: "YouTube",
-      url: `https://www.youtube.com/embed/${id}`
-    },
-    {
-      id: 2500,
-      name: "Vimeo",
-      url: `https://player.vimeo.com/video/${id}`
-    },
-    {
-      id: 9999,
-      name: "Generic Proxy",
-      url: `https://iframe-proxy.example.com/embed?url=https://vidsrc.to/embed/${kind}/${id}${episodePath}`
-    }
   ];
 }
