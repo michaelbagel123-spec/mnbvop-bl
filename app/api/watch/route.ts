@@ -68,14 +68,6 @@ export async function GET(request: NextRequest) {
     preferredAudioLanguage
   };
 
-  const earlyPlayerFallback = getLegacyPlayerFallback({
-    id,
-    title: request.nextUrl.searchParams.get("title") || "",
-    region,
-    onlyWhenNoConfiguredAdapters: true
-  });
-  if (earlyPlayerFallback) return earlyPlayerFallback;
-
   // A provider embed (or a file with no Italian-audio declaration) is not
   // a verified direct stream. Ignore that candidate and continue through the
   // authorised catalogue adapters; never fall back to an unverified iframe.
@@ -164,6 +156,14 @@ export async function GET(request: NextRequest) {
       }
     }, { headers: { "Cache-Control": "no-store" } });
   }
+
+  const earlyPlayerFallback = getLegacyPlayerFallback({
+    id,
+    title: request.nextUrl.searchParams.get("title") || "",
+    region,
+    onlyWhenNoConfiguredAdapters: true
+  });
+  if (earlyPlayerFallback) return earlyPlayerFallback;
 
   let sourceCategory: "movie" | "series" | "anime" = "movie";
   const cinemetaType: CinemetaType | null = cinemetaMatch
