@@ -119,6 +119,10 @@ try {
   assert.ok(watchRouteSource.includes("isSupportedTitleId") &&
     watchRouteSource.includes("value.length > 4700"),
     "Playback IDs must be rejected before external provider resolution when malformed or oversized");
+  assert.ok(watchRouteSource.indexOf("if (tmdbMatch && !partnerFeedConfigured()") >= 0 &&
+    watchRouteSource.indexOf("const initialPlayback = await resolveProviderPlayback") >
+      watchRouteSource.indexOf("if (tmdbMatch && !partnerFeedConfigured()"),
+    "When no authorised playback adapter is configured, the existing external player must be returned before waiting on provider resolution");
   assert.ok(partnerFeedSource.includes("readLimitedBody") &&
     partnerFeedSource.includes("reader.read()") &&
     partnerFeedSource.includes("MAX_FEED_BYTES"),
