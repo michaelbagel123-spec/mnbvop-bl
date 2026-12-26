@@ -281,7 +281,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const [catalogueCandidates, directIdCandidates] = await Promise.all([
+  // Keep the click-to-player path bounded. Independent providers can be slow
+  // or offline; do not make the viewer wait for every catalogue to time out.
+  const sourceLookup = Promise.all([
     searchPlayableCatalogue(title, sourceCategory, 12),
     sourceCategory === "movie" || sourceCategory === "series"
       ? searchStremioAddonsByExternalIds(
@@ -291,6 +293,12 @@ export async function GET(request: NextRequest) {
           playbackContext
         )
       : Promise.resolve([])
+  ]);
+  const [catalogueCandidates, directIdCandidates] = await Promise.race([
+    sourceLookup,
+    new Promise<[Awaited<ReturnType<typeof searchPlayableCatalogue>>, Awaited<ReturnType<typeof searchStremioAddonsByExternalIds>>]>(
+      (resolve) => setTimeout(() => resolve([[], []]), 2200)
+    )
   ]);
   const candidateIds = new Set<string>();
   const sourceCandidates = [...catalogueCandidates, ...directIdCandidates].filter((candidate) => {
