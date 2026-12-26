@@ -2248,7 +2248,6 @@ export default function Home() {
                   src={activeStreamlyServer.url}
                   title={watching.title + " — " + activeStreamlyServer.name}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
                   referrerPolicy="no-referrer"
                   allowFullScreen
                   onError={handleStreamlyFrameError}
