@@ -45,6 +45,18 @@ The player retains the 11 historical Streamly-compatible external server entries
 
 These are third-party iframe players. ALFAMVIES does not host or proxy their media and cannot inspect their audio tracks, title availability, playback quality or distribution rights. The player therefore labels them as external and audio-unverified. A network response only means the host answered; check that the external player actually offers spoken Italian audio. Subtitles do not count as Italian audio.
 
+### Read-only HLS/DASH advertising-marker inspection
+
+ALFAMVIES includes a conservative diagnostic utility for HLS and DASH manifest text. It recognises explicit HLS cue-out/cue-in and SCTE-35 tags, ad-labelled HLS date ranges, SCTE/ad-related DASH EventStream schemes, and weak ad-related DASH Period labels.
+
+This inspection is deliberately **not connected to the playback startup path**: it does not fetch manifests, rewrite playlists, remove segments, change URLs, or block playback. That keeps it from adding network latency or damaging otherwise playable streams. A clean result means only that no recognised marker was found; it does not prove a stream is ad-free. Server-side ad insertion can have no visible ad markers, and some markers may be informational rather than proof that a particular segment is an advert. Do not use these findings to block or rewrite playback without provider-specific validation and regression tests.
+
+Run the regression tests with:
+
+```bash
+npm run test:ad-markers
+```
+
 ### Stremio add-on playback adapter
 
 ALFAMVIES can connect an operator-reviewed Stremio add-on manifest for movies and TV episodes through `ALFAMVIES_STREMIO_ADDONS_JSON`. This is a generic Stremio protocol adapter; no public add-on is enabled by default. Each configured entry must include:
