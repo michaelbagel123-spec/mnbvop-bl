@@ -57,6 +57,8 @@ export type HumanDubTrack = {
 };
 
 export type ResolvedPlayback = {
+  /** Supplier/operator attestation that this exact rendition contains no inserted advertising. */
+  adPolicy: "ad-free-attested";
   providerId: string;
   itemId: string;
   delivery: PlaybackDelivery;
