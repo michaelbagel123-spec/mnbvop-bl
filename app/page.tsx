@@ -2054,7 +2054,7 @@ export default function Home() {
                             if (isStreamly) setStreamlyEpisodeDraft(value);
                             else setEpisodeNumberDraft(value);
                           };
-                          return <div className="watch-picker-steppers">
+                          return <div className="watch-picker-steppers watch-picker-season-select">
                             <div className="watch-picker-step">
                               <span className="watch-picker-step-label">SEASON</span>
                               <div className="watch-picker-step-control">

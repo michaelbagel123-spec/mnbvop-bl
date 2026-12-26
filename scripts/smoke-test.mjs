@@ -396,9 +396,11 @@ try {
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") &&
     pageSource.includes("watch-picker-steppers") &&
+    pageSource.includes("watch-picker-season-select") &&
     pageSource.includes('aria-label="Choose season and episode"') &&
     pageSource.includes('aria-label="Previous season"') &&
     pageSource.includes('aria-label="Next season"') &&
+    pageSource.includes("Season {String(seasonValue).padStart(2, \"0\")}") &&
     pageSource.includes('aria-label="Previous episode"') &&
     pageSource.includes('aria-label="Next episode"') &&
     !pageSource.includes('type="number"') &&
