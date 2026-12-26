@@ -3,6 +3,7 @@ import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/li
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
+import { getLegacyPlayerFallback } from "@/lib/streaming/legacy-player-fallback";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 import type { ResolvedPlayback } from "@/lib/streaming/contracts";
 
@@ -66,6 +67,14 @@ export async function GET(request: NextRequest) {
     episode: episodeNumber(request.nextUrl.searchParams.get("episode")),
     preferredAudioLanguage
   };
+
+  const earlyPlayerFallback = getLegacyPlayerFallback({
+    id,
+    title: request.nextUrl.searchParams.get("title") || "",
+    region,
+    onlyWhenNoConfiguredAdapters: true
+  });
+  if (earlyPlayerFallback) return earlyPlayerFallback;
 
   // A provider embed (or a file with no Italian-audio declaration) is not
   // a verified direct stream. Ignore that candidate and continue through the
@@ -353,8 +362,18 @@ export async function GET(request: NextRequest) {
 
   const providers: Array<{ id: number; name: string; logo: string | null; type: string }> = [];
 
-  // Ad-free policy: never return third-party iframe servers. Only direct files,
-  // HLS or DASH sources from configured, reviewed adapters may enter the player.
+  const legacyPlayerFallback = getLegacyPlayerFallback({
+    id,
+    title,
+    mediaType,
+    region,
+    tmdbMediaId,
+    onlyWhenNoConfiguredAdapters: false
+  });
+  if (legacyPlayerFallback) return legacyPlayerFallback;
+
+  // No configured external player can handle this identifier. Keep official
+  // service links as the non-player alternative.
   return NextResponse.json({
     kind: "providers",
     title,
