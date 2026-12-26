@@ -178,6 +178,9 @@ type WatchResult =
   | { kind: "alternative"; message?: string };
 
 function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchOffer[]; floating?: boolean }) {
+  const adFreeOffers = offers.filter((offer) => offer.availability !== "With ads");
+  if (adFreeOffers.length === 0) return null;
+
   return (
     <section className={"watch-justwatch-offers" + (floating ? " is-floating" : "")} aria-label="Official streaming services in Italy">
       <div className="watch-justwatch-heading">
@@ -185,7 +188,7 @@ function JustWatchOffersPanel({ offers, floating = false }: { offers: JustWatchO
         <span>JustWatch · movies and TV</span>
       </div>
       <div className="watch-justwatch-list">
-        {offers.map((offer) => (
+        {adFreeOffers.map((offer) => (
           <a
             className="watch-justwatch-link"
             href={offer.url}
@@ -248,7 +251,7 @@ function TitleCard({
 }) {
   return (
     <div className="cl-search-card">
-      <button className={rank ? "title-card ranked-card" : "title-card"} type="button" onClick={() => void openTitle(item)}>
+      <button className={rank ? "title-card ranked-card" : "title-card"} type="button" data-watch-id={item.id} data-watch-title={item.title} data-watch-type={item.mediaType} data-watch-year={item.year} onClick={() => void openTitle(item)}>
         <span className="poster-wrap">
           {item.poster
             ? <img className="poster-image" src={item.poster} alt="" width={342} height={513} loading="lazy" decoding="async" />
@@ -361,7 +364,7 @@ function BrowseShelf({
       </div>
       <div ref={trackRef} className={"cl-slider-track cl-gutter" + (isTopTen ? " cl-slider-topten" : isWide ? " cl-slider-wide" : "")}>
         {shelf.items.map((item, index) => (
-          <button type="button" key={item.id} className={isTopTen ? "cl-topten-card" : isWide ? "cl-wide-card" : "cl-poster-card"} onClick={() => void openTitle(item)} aria-label={"Open " + item.title}>
+          <button type="button" key={item.id} data-watch-id={item.id} data-watch-title={item.title} data-watch-type={item.mediaType} data-watch-year={item.year} className={isTopTen ? "cl-topten-card" : isWide ? "cl-wide-card" : "cl-poster-card"} onClick={() => void openTitle(item)} aria-label={"Open " + item.title}>
             {isTopTen ? (
               <>
                 <span className="cl-topten-artline">
@@ -453,17 +456,20 @@ export default function Home() {
   const [episodeSeasonDraft, setEpisodeSeasonDraft] = useState("1");
   const [episodeNumberDraft, setEpisodeNumberDraft] = useState("1");
   const [episodePickerOpen, setEpisodePickerOpen] = useState(false);
+  const [seasonOptions, setSeasonOptions] = useState<Array<{ seasonNumber: number; episodeCount: number }>>([]);
+  const [seasonOptionsLoading, setSeasonOptionsLoading] = useState(false);
   const [streamlyServerId, setStreamlyServerId] = useState(10);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
   const [streamlySeasonDraft, setStreamlySeasonDraft] = useState("1");
   const [streamlyEpisodeDraft, setStreamlyEpisodeDraft] = useState("1");
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
-  const streamlyAttemptedServersRef = useRef(new Set<number>([1]));
+  const streamlyAttemptedServersRef = useRef(new Set<number>([10]));
 
   const searchRef = useRef<HTMLInputElement>(null);
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
   const watchResultCacheRef = useRef(new Map<string, { result: WatchResult; cachedAt: number }>());
+  const watchPrefetchInFlightRef = useRef(new Map<string, Promise<void>>());
   const playerShellRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -472,6 +478,102 @@ export default function Home() {
   const requestRef = useRef<AbortController | null>(null);
   const lastProgressWriteRef = useRef(0);
   const resumeAppliedRef = useRef("");
+
+  useEffect(() => {
+    if (!watching || watching.mediaType !== "tv") {
+      setSeasonOptions([]);
+      setSeasonOptionsLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setSeasonOptions([]);
+    setSeasonOptionsLoading(true);
+    fetch("/api/tv-seasons?id=" + encodeURIComponent(watching.id) + "&type=tv", {
+      cache: "no-store",
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Season metadata unavailable");
+        const data = await response.json() as { seasons?: Array<{ seasonNumber: number; episodeCount: number }> };
+        const seasons = (data.seasons || []).filter((season) =>
+          Number.isInteger(season.seasonNumber) && season.seasonNumber > 0 &&
+          Number.isInteger(season.episodeCount) && season.episodeCount > 0
+        );
+        if (!controller.signal.aborted) {
+          setSeasonOptions(seasons);
+          const firstSeason = seasons[0];
+          if (firstSeason) {
+            setEpisodeSeason(firstSeason.seasonNumber);
+            setEpisodeSeasonDraft(String(firstSeason.seasonNumber));
+            setEpisodeNumberValue(1);
+            setEpisodeNumberDraft("1");
+            setStreamlySeason(firstSeason.seasonNumber);
+            setStreamlySeasonDraft(String(firstSeason.seasonNumber));
+          }
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSeasonOptions([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSeasonOptionsLoading(false);
+      });
+    return () => controller.abort();
+  }, [watching?.id, watching?.mediaType]);
+
+  const prefetchTitle = useCallback((item: CatalogueItem) => {
+    const cacheKey = item.id + "|1|1|it";
+    const cached = watchResultCacheRef.current.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < 5 * 60_000) return;
+    if (watchPrefetchInFlightRef.current.has(cacheKey)) return;
+
+    const episodeQuery = item.mediaType === "tv" ? "&season=1&episode=1" : "";
+    const request = fetch("/api/watch?id=" + encodeURIComponent(item.id) + episodeQuery + "&title=" + encodeURIComponent(item.title) + "&year=" + encodeURIComponent(item.year || "") + audioLanguageQuery(), {
+      cache: "no-store"
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result = await response.json() as WatchResult;
+        if (result.kind !== "alternative") {
+          watchResultCacheRef.current.set(cacheKey, { result, cachedAt: Date.now() });
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => watchPrefetchInFlightRef.current.delete(cacheKey));
+
+    watchPrefetchInFlightRef.current.set(cacheKey, request);
+  }, []);
+
+  useEffect(() => {
+    const prefetchFromCard = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const card = target.closest<HTMLElement>("[data-watch-id]");
+      if (!card) return;
+      const id = card.dataset.watchId;
+      const title = card.dataset.watchTitle;
+      const mediaType = card.dataset.watchType;
+      if (!id || !title || (mediaType !== "movie" && mediaType !== "tv" && mediaType !== "live")) return;
+      prefetchTitle({
+        id,
+        title,
+        mediaType,
+        year: card.dataset.watchYear || "",
+        overview: "",
+        poster: null,
+        rating: null
+      });
+    };
+
+    document.addEventListener("pointerover", prefetchFromCard, { passive: true });
+    document.addEventListener("pointerdown", prefetchFromCard, { passive: true });
+    document.addEventListener("focusin", prefetchFromCard);
+    return () => {
+      document.removeEventListener("pointerover", prefetchFromCard);
+      document.removeEventListener("pointerdown", prefetchFromCard);
+      document.removeEventListener("focusin", prefetchFromCard);
+    };
+  }, [prefetchTitle]);
 
   const streamlyMediaType = watchResult?.kind === "streamly" ? watchResult.mediaType : null;
   const streamlyTmdbId = watchResult?.kind === "streamly" ? watchResult.tmdbId : null;
@@ -494,14 +596,9 @@ export default function Home() {
     setStreamlyIframeError(true);
   }, [streamlyServers]);
 
-  // Cross-origin iframe onLoad only confirms that the player page rendered;
-  // it does not mean a video stream started. Advance when a player stays
-  // stuck for 20 seconds, even if the iframe itself reported a successful load.
-  useEffect(() => {
-    if (watchResult?.kind !== "streamly" || !activeStreamlyServer || streamlyIframeError) return;
-    const timeout = window.setTimeout(handleStreamlyFrameError, 20_000);
-    return () => window.clearTimeout(timeout);
-  }, [watchResult?.kind, activeStreamlyServer?.url, streamlyIframeError, handleStreamlyFrameError]);
+  // Cross-origin iframe playback status is private to the provider.
+  // Never rotate a server on a timer: the page may already be playing.
+  // Advance only after an iframe error or an explicit viewer retry.
 
   useEffect(() => {
     if (!playerError) return;
@@ -852,6 +949,9 @@ export default function Home() {
     setStreamlyIframeError(false);
 
     const watchCacheKey = item.id + "|1|1|it";
+    const pendingPrefetch = watchPrefetchInFlightRef.current.get(watchCacheKey);
+    if (pendingPrefetch) await pendingPrefetch;
+    if (controller.signal.aborted) return;
     const cachedWatch = watchResultCacheRef.current.get(watchCacheKey);
     if (cachedWatch && Date.now() - cachedWatch.cachedAt < 5 * 60_000) {
       const cachedResult = cachedWatch.result;
@@ -1042,8 +1142,12 @@ export default function Home() {
     const isStreamly = watchResult?.kind === "streamly";
     const seasonDraft = isStreamly ? streamlySeasonDraft : episodeSeasonDraft;
     const episodeDraft = isStreamly ? streamlyEpisodeDraft : episodeNumberDraft;
-    const season = Math.min(9999, Math.max(1, Number.parseInt(seasonDraft, 10) || 1));
-    const episode = Math.min(9999, Math.max(1, Number.parseInt(episodeDraft, 10) || 1));
+    const requestedSeason = Number.parseInt(seasonDraft, 10) || 1;
+    const season = seasonOptions.some((option) => option.seasonNumber === requestedSeason)
+      ? requestedSeason
+      : seasonOptions[0]?.seasonNumber || 1;
+    const maxEpisode = seasonOptions.find((option) => option.seasonNumber === season)?.episodeCount || 1;
+    const episode = Math.min(maxEpisode, Math.max(1, Number.parseInt(episodeDraft, 10) || 1));
 
     if (isStreamly) {
       setStreamlySeason(season);
@@ -1377,10 +1481,17 @@ export default function Home() {
         const shakaPlayer = new shaka.Player();
         dash = shakaPlayer as unknown as DashPlayerHandle;
         dashRef.current = dash;
-        // Let Shaka choose the highest rendition the manifest offers.
-        // Adaptive bitrate remains enabled so playback can step down if bandwidth drops.
+        // Prefer the highest rendition the connection can sustain, without
+        // restricting quality to the on-screen video box or physical screen.
+        // The 25 Mbps estimate is only the startup fallback when the browser
+        // cannot provide its own network estimate; measured throughput takes over.
         shakaPlayer.configure({
-          abr: { enabled: true }
+          abr: {
+            enabled: true,
+            defaultBandwidthEstimate: 25_000_000,
+            restrictToElementSize: false,
+            restrictToScreenSize: false
+          }
         });
         if (result.drm?.system === "widevine") {
           shakaPlayer.configure({
@@ -1475,6 +1586,8 @@ export default function Home() {
 
       hls = new HlsModule({
         enableWorker: true,
+        // Never cap quality to the CSS/video element size on mobile.
+        capLevelToPlayerSize: false,
         lowLatencyMode: false,
         backBufferLength: 90,
         maxBufferLength: 30
@@ -1571,11 +1684,17 @@ export default function Home() {
       });
       hls.on(HlsModule.Events.MANIFEST_PARSED, () => {
         if (!active || !syncAudioTracks(true)) return;
-        // No fixed resolution ceiling: ABR may use the highest advertised
-        // rendition and can still step down automatically when bandwidth requires it.
+        // Start from the highest advertised video resolution, then leave
+        // quality in automatic mode so ABR can step down if the connection needs it.
         if (hls) {
-          hls.autoLevelCapping = -1;
+          const highestLevelIndex = hls.levels.reduce((bestIndex, level, index, levels) => {
+            const best = levels[bestIndex];
+            if (level.height !== best.height) return level.height > best.height ? index : bestIndex;
+            return level.bitrate > best.bitrate ? index : bestIndex;
+          }, 0);
           hls.currentLevel = -1;
+          hls.startLevel = highestLevelIndex;
+          hls.autoLevelCapping = -1;
         }
         syncSubtitleTracks();
         startItalianAudioPlayback();
@@ -1769,12 +1888,12 @@ export default function Home() {
                 <button className="cl-search-close" type="button" onClick={() => setSearchOpen(false)} aria-label="Close search">×</button>
               </div>
               <div className="cl-search-actions">
-                <label className="cl-search-category">
+                <div className="cl-search-category">
                   <span>SEARCH IN</span>
-                  <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Search category">
-                    {categoryLabels.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
-                  </select>
-                </label>
+                  <div className="cl-search-category-options" role="group" aria-label="Search category">
+                    {categoryLabels.map((item) => <button key={item.id} type="button" className={category === item.id ? "active" : ""} aria-pressed={category === item.id} onClick={() => setCategory(item.id)}>{item.label}</button>)}
+                  </div>
+                </div>
                 <button className="cl-search-submit" type="submit" disabled={!query.trim() || searchLoading}>
                   {searchLoading ? <><span className="cl-search-spinner" />Searching</> : <>Search <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></>}
                 </button>
@@ -1823,7 +1942,7 @@ export default function Home() {
                 </div>
                 <p className="cl-hero-description">{activeFilmd.overview}</p>
                 <div className="cl-hero-actions">
-                  <button className="cl-button cl-button-primary" type="button" onClick={() => openTitle(activeFilmd)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Watch</span></button>
+                  <button className="cl-button cl-button-primary" type="button" data-watch-id={activeFilmd.id} data-watch-title={activeFilmd.title} data-watch-type={activeFilmd.mediaType} data-watch-year={activeFilmd.year} onClick={() => openTitle(activeFilmd)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>Watch</span></button>
                   
                   <button className={myList.some((item) => item.id === activeFilmd.id) ? "cl-button cl-button-icon is-saved" : "cl-button cl-button-icon"} type="button" onClick={() => toggleMyList(activeFilmd)} aria-label="Add or remove from My List" title="Add to library">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{myList.some((item) => item.id === activeFilmd.id) ? <path d="m5 12 4.5 4.5L19 7" /> : <path d="M12 5v14M5 12h14" />}</svg>
@@ -1918,33 +2037,58 @@ export default function Home() {
                     </button>
                     {episodePickerOpen && (
                       <div className="watch-episode-picker" role="dialog" aria-label="Choose season and episode">
-                        <label className="watch-episode-field">
-                          <span>SEASON</span>
-                          <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Season number"
-                            value={watchResult?.kind === "streamly" ? streamlySeasonDraft : episodeSeasonDraft}
-                            onChange={(event) => { if (watchResult?.kind === "streamly") setStreamlySeasonDraft(event.target.value); else setEpisodeSeasonDraft(event.target.value); }}
-                            onKeyDown={(event) => { if (event.key === "Enter") { applySelectedEpisode(); setEpisodePickerOpen(false); } if (event.key === "Escape") setEpisodePickerOpen(false); }} />
-                        </label>
-                        <label className="watch-episode-field">
-                          <span>EPISODE</span>
-                          <input type="number" min="1" max="9999" step="1" inputMode="numeric" aria-label="Episode number"
-                            value={watchResult?.kind === "streamly" ? streamlyEpisodeDraft : episodeNumberDraft}
-                            onChange={(event) => { if (watchResult?.kind === "streamly") setStreamlyEpisodeDraft(event.target.value); else setEpisodeNumberDraft(event.target.value); }}
-                            onKeyDown={(event) => { if (event.key === "Enter") { applySelectedEpisode(); setEpisodePickerOpen(false); } if (event.key === "Escape") setEpisodePickerOpen(false); }} />
-                        </label>
-                        <button className="watch-icon-control watch-episode-apply" type="button" title="Go to episode" aria-label="Go to selected episode" onClick={() => { applySelectedEpisode(); setEpisodePickerOpen(false); }}>
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
-                        </button>
+                        {(() => {
+                          const isStreamly = watchResult?.kind === "streamly";
+                          const seasonValue = Number(isStreamly ? streamlySeasonDraft : episodeSeasonDraft);
+                          const episodeValue = Number(isStreamly ? streamlyEpisodeDraft : episodeNumberDraft);
+                          const seasonIndex = seasonOptions.findIndex((item) => item.seasonNumber === seasonValue);
+                          const selectedSeason = seasonOptions[seasonIndex];
+                          const episodeCount = selectedSeason?.episodeCount || 0;
+                          const setSeason = (nextIndex: number) => {
+                            const next = String(seasonOptions[nextIndex]?.seasonNumber ?? seasonValue);
+                            if (isStreamly) { setStreamlySeasonDraft(next); setStreamlyEpisodeDraft("1"); }
+                            else { setEpisodeSeasonDraft(next); setEpisodeNumberDraft("1"); }
+                          };
+                          const setEpisode = (next: number) => {
+                            const value = String(Math.max(1, Math.min(episodeCount, next)));
+                            if (isStreamly) setStreamlyEpisodeDraft(value);
+                            else setEpisodeNumberDraft(value);
+                          };
+                          return <div className="watch-picker-steppers watch-picker-season-select">
+                            <div className="watch-picker-step">
+                              <span className="watch-picker-step-label">SEASON</span>
+                              <div className="watch-picker-step-control">
+                                <button type="button" aria-label="Previous season" disabled={seasonOptionsLoading || seasonIndex <= 0} onClick={() => setSeason(seasonIndex - 1)}>‹</button>
+                                <strong>Season {String(seasonValue).padStart(2, "0")}</strong>
+                                <button type="button" aria-label="Next season" disabled={seasonOptionsLoading || seasonIndex < 0 || seasonIndex >= seasonOptions.length - 1} onClick={() => setSeason(seasonIndex + 1)}>›</button>
+                              </div>
+                            </div>
+                            <div className="watch-picker-step">
+                              <span className="watch-picker-step-label">EPISODE</span>
+                              <div className="watch-picker-step-control">
+                                <button type="button" aria-label="Previous episode" disabled={seasonOptionsLoading || episodeValue <= 1} onClick={() => setEpisode(episodeValue - 1)}>‹</button>
+                                <strong>{String(episodeValue).padStart(2, "0")} <small>/ {String(episodeCount).padStart(2, "0")}</small></strong>
+                                <button type="button" aria-label="Next episode" disabled={seasonOptionsLoading || episodeValue >= episodeCount} onClick={() => setEpisode(episodeValue + 1)}>›</button>
+                              </div>
+                            </div>
+                            <button className="watch-picker-play" type="button" disabled={seasonOptionsLoading || seasonOptions.length === 0} onClick={() => { applySelectedEpisode(); setEpisodePickerOpen(false); }}>Go <span>→</span></button>
+                          </div>;
+                        })()}
                       </div>
                     )}
-                    <button className="watch-icon-control watch-next-episode" type="button" title="Next episode" aria-label="Next episode" onClick={() => {
+                    <button className="watch-icon-control watch-next-episode" type="button" disabled={seasonOptionsLoading || seasonOptions.length === 0 || (watchResult?.kind === "streamly" ? streamlyEpisode : episodeNumberValue) >= (seasonOptions.find((season) => season.seasonNumber === (watchResult?.kind === "streamly" ? streamlySeason : episodeSeason))?.episodeCount || 1)} title="Next episode" aria-label="Next episode" onClick={() => {
                       setEpisodePickerOpen(false);
+                      const currentSeason = watchResult?.kind === "streamly" ? streamlySeason : episodeSeason;
+                      const currentEpisode = watchResult?.kind === "streamly" ? streamlyEpisode : episodeNumberValue;
+                      const maxEpisode = seasonOptions.find((season) => season.seasonNumber === currentSeason)?.episodeCount || 1;
+                      if (currentEpisode >= maxEpisode) return;
+                      const nextEpisode = currentEpisode + 1;
                       if (watchResult?.kind === "streamly") {
-                        setStreamlyEpisode((current) => current + 1);
-                        setStreamlyEpisodeDraft((current) => String((Number.parseInt(current, 10) || 1) + 1));
+                        setStreamlyEpisode(nextEpisode);
+                        setStreamlyEpisodeDraft(String(nextEpisode));
+                        streamlyAttemptedServersRef.current = new Set([streamlyServerId]);
                         setStreamlyIframeError(false);
                       } else {
-                        const nextEpisode = episodeNumberValue + 1;
                         setEpisodeNumberValue(nextEpisode);
                         setEpisodeNumberDraft(String(nextEpisode));
                         void reloadAuthorizedEpisode(episodeSeason, nextEpisode);

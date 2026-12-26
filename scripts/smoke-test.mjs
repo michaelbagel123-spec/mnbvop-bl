@@ -44,6 +44,7 @@ try {
   const configSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
   const packageConfig = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   const watchRouteSource = await readFile(new URL("../app/api/watch/route.ts", import.meta.url), "utf8");
+  const tvSeasonsRouteSource = await readFile(new URL("../app/api/tv-seasons/route.ts", import.meta.url), "utf8");
   const partnerFeedSource = await readFile(new URL("../lib/streaming/adapters/partner-feed.ts", import.meta.url), "utf8");
   const ciSource = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   const cssSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -118,6 +119,10 @@ try {
   assert.ok(watchRouteSource.includes("isSupportedTitleId") &&
     watchRouteSource.includes("value.length > 4700"),
     "Playback IDs must be rejected before external provider resolution when malformed or oversized");
+  assert.ok(watchRouteSource.indexOf("if (tmdbMatch && !partnerFeedConfigured()") >= 0 &&
+    watchRouteSource.indexOf("const initialPlayback = await resolveProviderPlayback") >
+      watchRouteSource.indexOf("if (tmdbMatch && !partnerFeedConfigured()"),
+    "When no authorised playback adapter is configured, the existing external player must be returned before waiting on provider resolution");
   assert.ok(partnerFeedSource.includes("readLimitedBody") &&
     partnerFeedSource.includes("reader.read()") &&
     partnerFeedSource.includes("MAX_FEED_BYTES"),
@@ -349,11 +354,14 @@ try {
     "Providers with responsive player interfaces must be attempted before the provider that stalled in the live check"
   );
   assert.ok(
-    pageSource.includes("20_000") &&
-    pageSource.includes("Cross-origin iframe onLoad only confirms") &&
+    !pageSource.includes("20_000") &&
+    !pageSource.includes("window.setTimeout(handleStreamlyFrameError") &&
     pageSource.includes("handleStreamlyFrameError") &&
+    pageSource.includes("onError={handleStreamlyFrameError}") &&
+    pageSource.includes("onClick={tryNextStreamlyServer}") &&
+    pageSource.includes("streamlyAttemptedServersRef.current = new Set([10])") &&
     !pageSource.includes("onLoad={() => setStreamlyIframeError(false)}"),
-    "A loaded iframe must not be treated as successful playback; a watchdog must advance stalled external players"
+    "External servers must not be rotated by a timer; keep the active player stable and advance only on an iframe error or explicit retry"
   );
   assert.ok(streamlyServers.includes("vidfast.vc") && !streamlyServers.includes("vidfast.pro") &&
     streamlyServers.includes("vidking.net") && streamlyServers.includes("vidsrc.to") &&
@@ -377,11 +385,13 @@ try {
     "Playback must launch the legacy server without blocking metadata/availability; official provider details load asynchronously");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
     justWatchSource.includes('monetization === "FREE" ? "Free"') &&
-    justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
+    !justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
     justWatchSource.includes('monetization === "FLATRATE" ? "Subscription"') &&
     justWatchSource.includes('monetization === "RENT" ? "Rent"') &&
-    justWatchSource.includes('monetization === "BUY" ? "Buy"'),
-    "JustWatch lookup must cover English movie and TV show free, ad-supported, subscription, rent and buy labels");
+    justWatchSource.includes('monetization === "BUY" ? "Buy"') &&
+    pageSource.includes('offers.filter((offer) => offer.availability !== "With ads")') &&
+    !availabilitySource.includes("regionProviders?.ads"),
+    "JustWatch/TMDB recommendations must omit explicitly ad-supported offers while retaining free and paid options");
   assert.ok(pageSource.includes("watch-player-overlay") && pageSource.includes("watch-canvas") &&
     pageSource.includes("watch-topbar") && pageSource.includes("watch-server-menu"),
     "Playback must use the edge-to-edge cinematic player with compact overlay controls");
@@ -389,26 +399,33 @@ try {
     !pageSource.includes("startPlayback"),
     "Selecting a title must open the player directly without an intermediate detail screen");
   assert.ok(pageSource.includes("watch-episode-picker") &&
-    pageSource.includes("watch-episode-field") &&
-    pageSource.includes("<span>S{String(") &&
-    pageSource.includes("<span>E{String(") &&
-    pageSource.includes('aria-label="Season number"') &&
-    pageSource.includes('aria-label="Episode number"') &&
-    pageSource.includes('aria-label="Go to selected episode"') &&
+    pageSource.includes("watch-picker-steppers") &&
+    pageSource.includes("watch-picker-season-select") &&
+    pageSource.includes('aria-label="Choose season and episode"') &&
+    pageSource.includes('aria-label="Previous season"') &&
+    pageSource.includes('aria-label="Next season"') &&
+    pageSource.includes("Season {String(seasonValue).padStart(2, \"0\")}") &&
+    pageSource.includes('aria-label="Previous episode"') &&
     pageSource.includes('aria-label="Next episode"') &&
-    pageSource.includes('title="Go to episode"') &&
+    !pageSource.includes('type="number"') &&
+    pageSource.includes("seasonOptions.findIndex") &&
+    pageSource.includes("seasonOptions.find") &&
+    pageSource.includes("seasonOptionsLoading") &&
+    !pageSource.includes("Array.from({ length: 20 }") &&
+    !pageSource.includes("Array.from({ length: 60 }") &&
+    tvSeasonsRouteSource.includes('"/tv/" + tmdbId') &&
+    tvSeasonsRouteSource.includes("episode_count") &&
+    tvSeasonsRouteSource.includes("season_number") &&
     pageSource.includes('title="Next episode"') &&
-    pageSource.includes('event.key === "Enter"') &&
     pageSource.includes("streamlySeasonDraft") &&
     pageSource.includes("streamlyEpisodeDraft") &&
     pageSource.includes("episodeSeasonDraft") &&
     pageSource.includes("episodeNumberDraft") &&
     pageSource.includes("function applySelectedEpisode()") &&
-    pageSource.includes("void reloadAuthorizedEpisode(season, episode)") &&
-    pageSource.includes("watch-episode-apply") &&
+    pageSource.includes("applySelectedEpisode();") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
     pageSource.includes("Official streaming services in Italy"),
-    "The full-screen player must preserve episodic playback controls and display official Italian provider links");
+    "The full-screen player must preserve the compact season/episode steppers and official Italian provider links");
   assert.ok(pageSource.includes("cl-search-backdrop") &&
     pageSource.includes("cl-search-input-wrap") &&
     pageSource.includes("cl-search-clear") &&
@@ -459,10 +476,18 @@ try {
     pageSource.includes("&title=") &&
     !pageSource.includes("authorizedSourceMenuOpen"),
     "First verified Italian-audio stream must be returned directly, with other matching sources retained for failover");
-  assert.ok(pageSource.includes("autoLevelCapping = -1") &&
+  assert.ok(pageSource.includes("capLevelToPlayerSize: false") &&
+    pageSource.includes("const highestLevelIndex = hls.levels.reduce") &&
+    pageSource.includes("hls.startLevel = highestLevelIndex") &&
+    pageSource.includes("autoLevelCapping = -1") &&
     pageSource.includes("currentLevel = -1") &&
+    pageSource.includes("defaultBandwidthEstimate: 25_000_000") &&
+    pageSource.includes("restrictToElementSize: false") &&
+    pageSource.includes("restrictToScreenSize: false") &&
+    stremioAdapter.includes("advertisedResolutionScore") &&
+    stremioAdapter.includes("b.resolution - a.resolution") &&
     !pageSource.includes("restrictions: { maxHeight: 1080 }"),
-    "Adaptive HLS and DASH playback must be allowed to select the highest available rendition without a fixed 1080p ceiling");
+    "HLS must start at its highest advertised resolution; HLS/DASH remain adaptive and are not capped by player or screen dimensions; Stremio prefers the highest Italian-audio source");
   assert.ok(pageSource.includes("attemptedAuthorizedSourcesRef") &&
     pageSource.includes("selectAuthorizedSource(nextSource, true)") &&
     watchSource.includes("hasItalianAudioDeclaration") &&
@@ -515,7 +540,8 @@ try {
     watchSource.includes("playbackContext") &&
     watchSource.includes("resolveProviderPlayback(candidate.id, playbackContext)") &&
     pageSource.includes("reloadAuthorizedEpisode") &&
-    pageSource.includes('title="Go to episode"') &&
+    pageSource.includes('aria-label="Choose season and episode"') &&
+    pageSource.includes("applySelectedEpisode();") &&
     pageSource.includes('sourceId?: string'),
     "Movie/series playback must resolve the selected Stremio season and episode through the same provider contract");
   assert.ok(envExample.includes("ALFAMVIES_STREMIO_ADDONS_JSON") &&

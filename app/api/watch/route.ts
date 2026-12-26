@@ -73,6 +73,40 @@ export async function GET(request: NextRequest) {
   // a verified direct stream. Ignore that candidate and continue through the
   // normal catalogue and external-player fallback flow instead of returning
   // early and preventing the configured fallback players from being reached.
+  let title = "";
+  let mediaType: "movie" | "tv" = "movie";
+  let mediaYear = "";
+
+  const tmdbMatch = /^tmdb:(movie|tv):(\d+)$/.exec(id) || /^tmdb:(\d+)$/.exec(id);
+  const tmdbType = tmdbMatch ? (tmdbMatch[1] === "tv" ? "tv" : "movie") : null;
+  const tmdbId = tmdbMatch ? (tmdbMatch[2] || tmdbMatch[1]) : null;
+  let tmdbMediaId: string | null = tmdbId;
+  const cinemetaMatch = /^cinemeta:(movie|series):(tt\d{5,12})$/.exec(id) || /^cinemeta:(tt\d{5,12})$/.exec(id);
+  const anilistMatch = /^anilist:(\d+)$/.exec(id);
+
+  // Catalogue cards already carry the TMDB ID and display title. When there
+  // is no configured authorised source adapter, launch the existing player
+  // immediately instead of waiting on metadata and availability APIs.
+  if (tmdbMatch && !partnerFeedConfigured() && !stremioAddonConfigured()) {
+    const fallbackTitle = (request.nextUrl.searchParams.get("title") || "").trim().slice(0, 100);
+    if (fallbackTitle) {
+      const fallbackMediaType: "movie" | "tv" = tmdbMatch[1] === "tv" ? "tv" : "movie";
+      const fallbackTmdbId = tmdbMatch[2] || tmdbMatch[1];
+      return NextResponse.json({
+        kind: "streamly",
+        title: fallbackTitle,
+        mediaType: fallbackMediaType,
+        region,
+        tmdbId: fallbackTmdbId,
+        providerPage: justWatchSearchUrl(fallbackTitle, region),
+        providers: [],
+        justWatchOffers: [],
+        message: "Opening the available player. Official service availability is available separately."
+      }, {
+        headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" }
+      });
+    }
+  }
   const initialPlayback = await resolveProviderPlayback(id, playbackContext);
   const playback = initialPlayback &&
     initialPlayback.delivery !== "embed" &&
@@ -147,40 +181,6 @@ export async function GET(request: NextRequest) {
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  let title = "";
-  let mediaType: "movie" | "tv" = "movie";
-  let mediaYear = "";
-
-  const tmdbMatch = /^tmdb:(movie|tv):(\d+)$/.exec(id) || /^tmdb:(\d+)$/.exec(id);
-  const tmdbType = tmdbMatch ? (tmdbMatch[1] === "tv" ? "tv" : "movie") : null;
-  const tmdbId = tmdbMatch ? (tmdbMatch[2] || tmdbMatch[1]) : null;
-  let tmdbMediaId: string | null = tmdbId;
-  const cinemetaMatch = /^cinemeta:(movie|series):(tt\d{5,12})$/.exec(id) || /^cinemeta:(tt\d{5,12})$/.exec(id);
-  const anilistMatch = /^anilist:(\d+)$/.exec(id);
-
-  // Catalogue cards already carry the TMDB ID and display title. When there
-  // is no configured authorised source adapter, launch the existing player
-  // immediately instead of waiting on metadata and availability APIs.
-  if (tmdbMatch && !partnerFeedConfigured() && !stremioAddonConfigured()) {
-    const fallbackTitle = (request.nextUrl.searchParams.get("title") || "").trim().slice(0, 100);
-    if (fallbackTitle) {
-      const fallbackMediaType: "movie" | "tv" = tmdbMatch[1] === "tv" ? "tv" : "movie";
-      const fallbackTmdbId = tmdbMatch[2] || tmdbMatch[1];
-      return NextResponse.json({
-        kind: "streamly",
-        title: fallbackTitle,
-        mediaType: fallbackMediaType,
-        region,
-        tmdbId: fallbackTmdbId,
-        providerPage: justWatchSearchUrl(fallbackTitle, region),
-        providers: [],
-        justWatchOffers: [],
-        message: "Opening the available player. Official service availability is available separately."
-      }, {
-        headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" }
-      });
-    }
-  }
   let sourceCategory: "movie" | "series" | "anime" = "movie";
   const cinemetaType: CinemetaType | null = cinemetaMatch
     ? (cinemetaMatch[1] === "series" ? "series" : "movie")
