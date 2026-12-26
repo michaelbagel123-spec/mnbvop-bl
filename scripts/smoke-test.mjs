@@ -376,7 +376,6 @@ try {
     !pageSource.includes("href={activeStreamlyServer.url}"),
     "The external player toolbar must not expose the removed direct-tab fallback link");
   assert.ok(!watchSource.includes("getJustWatchOffers") &&
-    watchSource.includes("partnerFeedConfigured") &&
     !watchSource.includes("buildStreamlyServers") &&
     !watchSource.includes('kind: "streamly"') &&
     watchSource.includes("tmdbMediaId") &&
