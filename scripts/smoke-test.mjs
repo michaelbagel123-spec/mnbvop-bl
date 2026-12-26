@@ -119,10 +119,13 @@ try {
   assert.ok(watchRouteSource.includes("isSupportedTitleId") &&
     watchRouteSource.includes("value.length > 4700"),
     "Playback IDs must be rejected before external provider resolution when malformed or oversized");
-  assert.ok(watchRouteSource.indexOf("if (tmdbMatch && !partnerFeedConfigured()") >= 0 &&
-    watchRouteSource.indexOf("const initialPlayback = await resolveProviderPlayback") >
-      watchRouteSource.indexOf("if (tmdbMatch && !partnerFeedConfigured()"),
-    "When no authorised playback adapter is configured, the existing external player must be returned before waiting on provider resolution");
+  assert.ok(watchRouteSource.includes("const initialPlayback = await resolveProviderPlayback") &&
+    watchRouteSource.includes('initialPlayback.adPolicy === "ad-free-attested"') &&
+    watchRouteSource.includes('playback.adPolicy !== "ad-free-attested"') &&
+    watchRouteSource.includes('kind: "providers"') &&
+    !watchRouteSource.includes("buildStreamlyServers") &&
+    !watchRouteSource.includes('kind: "streamly"'),
+    "Playback API must return only explicitly attested direct/HLS/DASH sources and never fall back to unverified iframe servers");
   assert.ok(partnerFeedSource.includes("readLimitedBody") &&
     partnerFeedSource.includes("reader.read()") &&
     partnerFeedSource.includes("MAX_FEED_BYTES"),
@@ -374,15 +377,14 @@ try {
     "The external player toolbar must not expose the removed direct-tab fallback link");
   assert.ok(!watchSource.includes("getJustWatchOffers") &&
     watchSource.includes("partnerFeedConfigured") &&
-    watchSource.includes("buildStreamlyServers") &&
-    watchSource.includes('kind: "streamly"') &&
+    !watchSource.includes("buildStreamlyServers") &&
+    !watchSource.includes('kind: "streamly"') &&
     watchSource.includes("tmdbMediaId") &&
-    watchSource.includes("s-maxage=60") &&
     !watchSource.includes("/watch/providers") &&
     availabilitySource.includes("getJustWatchOffers") &&
     availabilitySource.includes("/watch/providers") &&
     pageSource.includes('fetch("/api/availability?'),
-    "Playback must launch the legacy server without blocking metadata/availability; official provider details load asynchronously");
+    "Playback must stay isolated from external iframe servers and JustWatch availability must load asynchronously");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
     justWatchSource.includes('monetization === "FREE" ? "Free"') &&
     !justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
@@ -596,7 +598,7 @@ try {
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
   console.log("PASS allowlisted Stremio adapter, Italian-only stream selection and TV episode resolution");
-  console.log("PASS legacy 11-server fallback selector, TV episode controls, and external-audio warning");
+  console.log("PASS controlled direct/HLS/DASH playback policy, TV episode controls and no unverified iframe fallback");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
 } catch (error) {
