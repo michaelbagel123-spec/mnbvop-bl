@@ -27,7 +27,7 @@ function justWatchSearchUrl(title: string, region: string): string | null {
  * Streamly player path.
  */
 export function getLegacyPlayerFallback(input: LegacyFallbackInput) {
-  const tmdbMatch = /^tmdb:(movie|tv):(\\d+)$/.exec(input.id) || /^tmdb:(\\d+)$/.exec(input.id);
+  const tmdbMatch = /^tmdb:(movie|tv):(\d+)$/.exec(input.id) || /^tmdb:(\d+)$/.exec(input.id);
   if (!tmdbMatch) return null;
 
   const tmdbId = input.tmdbMediaId || tmdbMatch[2] || tmdbMatch[1];
