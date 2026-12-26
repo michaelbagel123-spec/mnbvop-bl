@@ -3,7 +3,6 @@ import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/li
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
-import { partnerFeedConfigured } from "@/lib/streaming/adapters/partner-feed";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 import type { ResolvedPlayback } from "@/lib/streaming/contracts";
 
@@ -70,8 +69,7 @@ export async function GET(request: NextRequest) {
 
   // A provider embed (or a file with no Italian-audio declaration) is not
   // a verified direct stream. Ignore that candidate and continue through the
-  // normal catalogue and external-player fallback flow instead of returning
-  // early and preventing the configured fallback players from being reached.
+  // authorised catalogue adapters; never fall back to an unverified iframe.
   let title = "";
   let mediaType: "movie" | "tv" = "movie";
   let mediaYear = "";
