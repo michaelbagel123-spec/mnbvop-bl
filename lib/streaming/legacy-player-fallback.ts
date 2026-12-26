@@ -28,10 +28,10 @@ function justWatchSearchUrl(title: string, region: string): string | null {
  */
 export function getLegacyPlayerFallback(input: LegacyFallbackInput) {
   const tmdbMatch = /^tmdb:(movie|tv):(\d+)$/.exec(input.id) || /^tmdb:(\d+)$/.exec(input.id);
-  if (!tmdbMatch) return null;
+  const tmdbId = input.tmdbMediaId || (tmdbMatch ? tmdbMatch[2] || tmdbMatch[1] : null);
+  if (!tmdbId) return null;
 
-  const tmdbId = input.tmdbMediaId || tmdbMatch[2] || tmdbMatch[1];
-  const mediaType = input.mediaType || (tmdbMatch[1] === "tv" ? "tv" : "movie");
+  const mediaType = input.mediaType || (tmdbMatch?.[1] === "tv" ? "tv" : "movie");
   if (!tmdbId || buildStreamlyServers(mediaType, tmdbId).length === 0) return null;
 
   if (input.onlyWhenNoConfiguredAdapters && (partnerFeedConfigured() || stremioAddonConfigured())) {
