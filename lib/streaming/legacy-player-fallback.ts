@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { partnerFeedConfigured } from "@/lib/streaming/adapters/partner-feed";
 import { stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
 import { buildStreamlyServers } from "@/lib/streamly-servers";
