@@ -86,6 +86,7 @@ export async function GET(request: NextRequest) {
   const initialPlayback = await resolveProviderPlayback(id, playbackContext);
   const playback = initialPlayback &&
     initialPlayback.delivery !== "embed" &&
+    initialPlayback.adPolicy === "ad-free-attested" &&
     hasItalianAudioDeclaration(initialPlayback)
     ? initialPlayback
     : null;
@@ -303,7 +304,7 @@ export async function GET(request: NextRequest) {
   const firstPlayableSource = await Promise.race([
     Promise.any(matchingSources.map(async (candidate) => {
       const playback = await resolveProviderPlayback(candidate.id, playbackContext);
-      if (!playback || playback.delivery === "embed" || !hasItalianAudioDeclaration(playback)) {
+      if (!playback || playback.delivery === "embed" || playback.adPolicy !== "ad-free-attested" || !hasItalianAudioDeclaration(playback)) {
         throw new Error("Candidate is not a verified playable stream.");
       }
       return { candidate, playback };
