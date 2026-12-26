@@ -184,7 +184,8 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
       validFrom: typeof rights.validFrom === "string" ? rights.validFrom : undefined,
       validUntil: typeof rights.validUntil === "string" ? rights.validUntil : undefined,
       attribution: typeof rights.attribution === "string" ? rights.attribution.slice(0, 500) : undefined
-    }
+    },
+    advertising: { mode: "none", supplierAttested: true, reference: advertising.reference.trim() }
   };
 }
 
