@@ -4252,3 +4252,33 @@ html:has(.cl-home),body:has(.cl-home){background:#000!important;background-color
   }
 }
 
+
+/* Search overlay refinement */
+.cl-search-backdrop{align-items:flex-start;padding:clamp(76px,11vh,112px) 18px 24px;background:rgba(0,0,0,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:cl-search-fade .16s ease-out both}
+.cl-search-panel{width:min(760px,100%);padding:16px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:rgba(13,15,19,.97);box-shadow:0 28px 100px rgba(0,0,0,.72);animation:cl-search-rise .2s cubic-bezier(.2,.75,.25,1) both}
+.cl-search-panel form{gap:12px}
+.cl-search-input-wrap{height:62px;gap:14px;padding:0 16px;border-radius:13px;border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.035);transition:border-color .2s ease,background .2s ease,box-shadow .2s ease}
+.cl-search-input-wrap:focus-within{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.055);box-shadow:0 0 0 3px rgba(255,255,255,.035)}
+.cl-search-panel input{font-size:17px;letter-spacing:.005em}
+.cl-search-panel input::placeholder{color:rgba(225,227,232,.38)}
+.cl-search-category{min-width:0;gap:12px}
+.cl-search-category-options{display:flex;align-items:center;gap:5px;max-width:min(590px,65vw);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.cl-search-category-options::-webkit-scrollbar{display:none}
+.cl-search-category-options button{flex:none;height:31px;padding:0 11px;border:1px solid transparent;border-radius:999px;background:transparent;color:rgba(255,255,255,.55);font-size:10px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background .16s ease,color .16s ease}
+.cl-search-category-options button:hover{background:rgba(255,255,255,.07);color:#fff}
+.cl-search-category-options button.active{border-color:rgba(255,255,255,.13);background:rgba(255,255,255,.1);color:#fff}
+.cl-search-submit{height:38px;min-width:104px;border-radius:10px;transition:background .16s ease,transform .16s ease}
+.cl-search-submit:hover:not(:disabled){background:#fff;color:#101114;transform:translateY(-1px)}
+.cl-search-submit:active:not(:disabled){transform:scale(.97)}
+.cl-search-hint{margin:11px 2px 0;color:rgba(255,255,255,.34);font-size:9px}
+.watch-picker-season-select{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 42px}
+.watch-picker-season-wrap{position:relative;display:block;min-width:0}
+.watch-picker-season-wrap select{width:100%;height:38px;appearance:none;padding:0 34px 0 11px;border:1px solid rgba(255,255,255,.12);border-radius:9px;outline:0;background:rgba(255,255,255,.055);color:#f7f7f8;font-size:11px;font-weight:650;cursor:pointer}
+.watch-picker-season-wrap select:focus-visible{border-color:rgba(255,255,255,.38)}
+.watch-picker-season-wrap select:disabled{opacity:.45;cursor:wait}
+.watch-picker-season-wrap select option{background:#15171c;color:#fff}
+.watch-picker-season-wrap>svg{position:absolute;right:11px;top:50%;width:13px;height:13px;transform:translateY(-50%);pointer-events:none;fill:none;stroke:rgba(255,255,255,.6);stroke-width:1.8}
+@keyframes cl-search-fade{from{opacity:0}to{opacity:1}}
+@keyframes cl-search-rise{from{opacity:0;transform:translateY(-8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:560px){.cl-search-backdrop{padding:72px 10px 16px}.cl-search-panel{padding:11px;border-radius:15px}.cl-search-input-wrap{height:52px;gap:10px;padding:0 11px}.cl-search-panel input{font-size:15px}.cl-search-actions{align-items:stretch;flex-direction:column;gap:10px}.cl-search-category{align-items:flex-start;flex-direction:column;gap:5px}.cl-search-category-options{width:100%;max-width:100%;padding-bottom:2px}.cl-search-submit{width:100%;height:39px}.cl-search-hint{margin-top:9px}.watch-picker-season-select{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 38px;gap:6px}.watch-picker-season-wrap select{height:36px;padding-left:8px;font-size:10px}}
+@media(prefers-reduced-motion:reduce){.cl-search-backdrop,.cl-search-panel{animation:none}.cl-search-input-wrap,.cl-search-category-options button,.cl-search-submit{transition:none}}
