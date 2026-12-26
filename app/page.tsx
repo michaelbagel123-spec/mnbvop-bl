@@ -2055,16 +2055,14 @@ export default function Home() {
                             else setEpisodeNumberDraft(value);
                           };
                           return <div className="watch-picker-steppers watch-picker-season-select">
-                            <label className="watch-picker-step">
+                            <div className="watch-picker-step">
                               <span className="watch-picker-step-label">SEASON</span>
-                              <span className="watch-picker-season-wrap">
-                                <select aria-label="Choose season" value={String(seasonValue)} disabled={seasonOptionsLoading || seasonOptions.length === 0}
-                                  onChange={(event) => setSeason(seasonOptions.findIndex((item) => item.seasonNumber === Number(event.target.value)))}>
-                                  {seasonOptions.map((season) => <option key={season.seasonNumber} value={season.seasonNumber}>Season {String(season.seasonNumber).padStart(2, "0")}</option>)}
-                                </select>
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
-                              </span>
-                            </label>
+                              <div className="watch-picker-step-control">
+                                <button type="button" aria-label="Previous season" disabled={seasonOptionsLoading || seasonIndex <= 0} onClick={() => setSeason(seasonIndex - 1)}>‹</button>
+                                <strong>Season {String(seasonValue).padStart(2, "0")}</strong>
+                                <button type="button" aria-label="Next season" disabled={seasonOptionsLoading || seasonIndex < 0 || seasonIndex >= seasonOptions.length - 1} onClick={() => setSeason(seasonIndex + 1)}>›</button>
+                              </div>
+                            </div>
                             <div className="watch-picker-step">
                               <span className="watch-picker-step-label">EPISODE</span>
                               <div className="watch-picker-step-control">
