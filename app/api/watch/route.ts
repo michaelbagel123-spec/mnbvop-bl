@@ -281,7 +281,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const [catalogueCandidates, directIdCandidates] = await Promise.all([
+  // Keep the click-to-player path bounded. Independent providers can be slow
+  // or offline; do not make the viewer wait for every catalogue to time out.
+  const sourceLookup = Promise.all([
     searchPlayableCatalogue(title, sourceCategory, 12),
     sourceCategory === "movie" || sourceCategory === "series"
       ? searchStremioAddonsByExternalIds(
@@ -291,6 +293,12 @@ export async function GET(request: NextRequest) {
           playbackContext
         )
       : Promise.resolve([])
+  ]);
+  const [catalogueCandidates, directIdCandidates] = await Promise.race([
+    sourceLookup,
+    new Promise<[Awaited<ReturnType<typeof searchPlayableCatalogue>>, Awaited<ReturnType<typeof searchStremioAddonsByExternalIds>>]>(
+      (resolve) => setTimeout(() => resolve([[], []]), 2200)
+    )
   ]);
   const candidateIds = new Set<string>();
   const sourceCandidates = [...catalogueCandidates, ...directIdCandidates].filter((candidate) => {
@@ -316,13 +324,16 @@ export async function GET(request: NextRequest) {
   // returns a playable file/HLS/DASH rendition with Italian audio metadata.
   // The browser receives the resolved URL directly; it does not resolve it a
   // second time. Other matching IDs remain available for failover.
-  const firstPlayableSource = await Promise.any(matchingSources.map(async (candidate) => {
-    const playback = await resolveProviderPlayback(candidate.id, playbackContext);
-    if (!playback || playback.delivery === "embed" || !hasItalianAudioDeclaration(playback)) {
-      throw new Error("Candidate is not a verified Italian-audio stream.");
-    }
-    return { candidate, playback };
-  })).catch(() => null);
+  const firstPlayableSource = await Promise.race([
+    Promise.any(matchingSources.map(async (candidate) => {
+      const playback = await resolveProviderPlayback(candidate.id, playbackContext);
+      if (!playback || playback.delivery === "embed" || !hasItalianAudioDeclaration(playback)) {
+        throw new Error("Candidate is not a verified playable stream.");
+      }
+      return { candidate, playback };
+    })).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2200))
+  ]);
 
   if (firstPlayableSource) {
     const { candidate, playback: resolved } = firstPlayableSource;
