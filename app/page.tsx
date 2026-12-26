@@ -949,8 +949,8 @@ export default function Home() {
     setStreamlyIframeError(false);
 
     const watchCacheKey = item.id + "|1|1|it";
-    const pendingPrefetch = watchPrefetchInFlightRef.current.get(watchCacheKey);
-    if (pendingPrefetch) await pendingPrefetch;
+    // Never block a deliberate click on a speculative hover-prefetch request.
+    // Use an already completed cache entry; otherwise start the click request immediately.
     if (controller.signal.aborted) return;
     const cachedWatch = watchResultCacheRef.current.get(watchCacheKey);
     if (cachedWatch && Date.now() - cachedWatch.cachedAt < 5 * 60_000) {
