@@ -17,12 +17,13 @@ function safeEpisode(value: string | number, fallback: number): string {
 }
 
 /**
- * The 11 legacy iframe endpoints that are actually allowed by the site's
- * frame-src CSP. Ordered by the best available public ad-intrusiveness
- * signals, not by provider ID. Unknown is not the same as ad-free.
+ * The 11 legacy iframe endpoints allowed by the site's frame-src CSP.
+ * Ordered using the provisional public ad/pop-up risk ranking. This is not
+ * a live browser test: the middle entries have limited evidence, and unknown
+ * behavior must not be interpreted as ad-free.
  *
- * This only changes the initial preference and fallback order. It does not
- * rewrite any provider URL or claim that a cross-origin player is ad-free.
+ * The order controls the automatic initial preference/fallback sequence only.
+ * Provider URLs and server implementations are left unchanged.
  */
 export function buildStreamlyServers(
   mediaType: StreamlyMediaType,
@@ -38,14 +39,11 @@ export function buildStreamlyServers(
   const e = safeEpisode(episode, 1);
   const episodePath = kind === "tv" ? `/${s}/${e}` : "";
 
-  // Lower observed ad/popup signals first; clearly intrusive providers last.
-  // PrimeSrc had zero popups in a recent passive scan (clicks were not tested).
-  // Smashy Stream's published FAQ claims its primary server is ad-free.
-  // VidRock, XPass and StreamFlix have insufficient reliable ad-behavior data.
-  // VidLink has conflicting reports; VidFast has popunder-removal scripts.
-  // VidCore's ad-free claim conflicts with independent player observations.
-  // VidKing reports ads; VidSrc has click-triggered popups; VidNest reports
-  // repeated popups/VAST and redirect complaints.
+  // Provisional order: lowest reported ad/pop-up risk first.
+  // PrimeSrc, Smashy Stream: comparatively favorable public signals.
+  // VidLink Pro, XPass, StreamFlix, VidRock, VidFast Pro, VidKing:
+  // limited or mixed evidence; order among these is not strongly established.
+  // VidNest and VidCore: more concerning reports; VidSrc To: pop-up reports.
   return [
     {
       id: 11,
@@ -60,11 +58,9 @@ export function buildStreamlyServers(
       url: `https://player.smashy.stream/${kind}/${id}${kind === "tv" ? `?s=${s}&e=${e}` : ""}`
     },
     {
-      id: 9,
-      name: "VidRock",
-      url: kind === "tv"
-        ? `https://vidrock.net/tv/${id}/${s}/${e}`
-        : `https://vidrock.net/movie/${id}`
+      id: 5,
+      name: "VidLink Pro",
+      url: `https://vidlink.pro/${kind}/${id}${episodePath}`
     },
     {
       id: 8,
@@ -79,14 +75,28 @@ export function buildStreamlyServers(
       url: `https://watch.streamflix.one/${kind}/${id}/watch?server=1${kind === "tv" ? `&season=${s}&episode=${e}` : ""}`
     },
     {
-      id: 5,
-      name: "VidLink Pro",
-      url: `https://vidlink.pro/${kind}/${id}${episodePath}`
+      id: 9,
+      name: "VidRock",
+      url: kind === "tv"
+        ? `https://vidrock.net/tv/${id}/${s}/${e}`
+        : `https://vidrock.net/movie/${id}`
     },
     {
       id: 1,
       name: "VidFast Pro",
       url: `https://player.vidfast.vc/${kind}/${id}${episodePath}?autoPlay=true&theme=9165FF`
+    },
+    {
+      id: 2,
+      name: "VidKing",
+      url: `https://www.vidking.net/embed/${kind}/${id}${episodePath}`
+    },
+    {
+      id: 10,
+      name: "VidNest",
+      url: kind === "tv"
+        ? `https://vidnest.fun/tv/${id}/${s}/${e}`
+        : `https://vidnest.fun/movie/${id}`
     },
     {
       id: 7,
@@ -96,21 +106,9 @@ export function buildStreamlyServers(
         : `https://vidcore.org/embed/movie/${id}?theme=9165FF`
     },
     {
-      id: 2,
-      name: "VidKing",
-      url: `https://www.vidking.net/embed/${kind}/${id}${episodePath}`
-    },
-    {
       id: 4,
       name: "VidSrc To",
       url: `https://vidsrc.to/embed/${kind}/${id}${episodePath}`
-    },
-    {
-      id: 10,
-      name: "VidNest",
-      url: kind === "tv"
-        ? `https://vidnest.fun/tv/${id}/${s}/${e}`
-        : `https://vidnest.fun/movie/${id}`
     }
   ];
 }
