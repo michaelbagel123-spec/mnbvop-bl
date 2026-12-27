@@ -352,8 +352,8 @@ try {
     assert.ok(streamlyServers.includes(serverName), "Streamly adapter must include " + serverName);
   }
   const adPriority = [
-    "PrimeSrc", "Smashy Stream", "VidRock", "XPass", "StreamFlix",
-    "VidLink Pro", "VidFast Pro", "VidCore", "VidKing", "VidSrc To", "VidNest"
+    "PrimeSrc", "Smashy Stream", "VidLink Pro", "XPass", "StreamFlix",
+    "VidRock", "VidFast Pro", "VidKing", "VidNest", "VidCore", "VidSrc To"
   ];
   let previousProviderPosition = -1;
   for (const providerName of adPriority) {
