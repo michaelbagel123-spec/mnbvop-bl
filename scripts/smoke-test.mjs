@@ -351,18 +351,25 @@ try {
   ]) {
     assert.ok(streamlyServers.includes(serverName), "Streamly adapter must include " + serverName);
   }
-  assert.ok(
-    streamlyServers.indexOf('name: "VidNest"') < streamlyServers.indexOf('name: "VidFast Pro"') &&
-    streamlyServers.indexOf('name: "VidLink Pro"') < streamlyServers.indexOf('name: "VidFast Pro"'),
-    "Providers with responsive player interfaces must be attempted before the provider that stalled in the live check"
-  );
+  const adPriority = [
+    "PrimeSrc", "Smashy Stream", "VidRock", "XPass", "StreamFlix",
+    "VidLink Pro", "VidFast Pro", "VidCore", "VidKing", "VidSrc To", "VidNest"
+  ];
+  let previousProviderPosition = -1;
+  for (const providerName of adPriority) {
+    const position = streamlyServers.indexOf('name: "' + providerName + '"');
+    assert.ok(position > previousProviderPosition, "External players must retain the researched lower-ad-risk-first order: " + providerName);
+    previousProviderPosition = position;
+  }
+  assert.equal((streamlyServers.match(/name: "/g) || []).length, 11,
+    "Only the 11 CSP-allowed historical players may be offered; unapproved extra candidates must not appear");
   assert.ok(
     !pageSource.includes("20_000") &&
     !pageSource.includes("window.setTimeout(handleStreamlyFrameError") &&
     pageSource.includes("handleStreamlyFrameError") &&
     pageSource.includes("onError={handleStreamlyFrameError}") &&
     pageSource.includes("onClick={tryNextStreamlyServer}") &&
-    pageSource.includes("streamlyAttemptedServersRef.current = new Set([10])") &&
+    pageSource.includes("streamlyAttemptedServersRef.current = new Set([11])") &&
     !pageSource.includes("onLoad={() => setStreamlyIframeError(false)}"),
     "External servers must not be rotated by a timer; keep the active player stable and advance only on an iframe error or explicit retry"
   );
