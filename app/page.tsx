@@ -458,13 +458,13 @@ export default function Home() {
   const [episodePickerOpen, setEpisodePickerOpen] = useState(false);
   const [seasonOptions, setSeasonOptions] = useState<Array<{ seasonNumber: number; episodeCount: number }>>([]);
   const [seasonOptionsLoading, setSeasonOptionsLoading] = useState(false);
-  const [streamlyServerId, setStreamlyServerId] = useState(10);
+  const [streamlyServerId, setStreamlyServerId] = useState(11);
   const [streamlySeason, setStreamlySeason] = useState(1);
   const [streamlyEpisode, setStreamlyEpisode] = useState(1);
   const [streamlySeasonDraft, setStreamlySeasonDraft] = useState("1");
   const [streamlyEpisodeDraft, setStreamlyEpisodeDraft] = useState("1");
   const [streamlyIframeError, setStreamlyIframeError] = useState(false);
-  const streamlyAttemptedServersRef = useRef(new Set<number>([10]));
+  const streamlyAttemptedServersRef = useRef(new Set<number>([11]));
 
   const searchRef = useRef<HTMLInputElement>(null);
   const searchCacheRef = useRef(new Map<string, SearchCacheEntry>());
@@ -940,8 +940,8 @@ export default function Home() {
     authorizedSourcesRef.current = [];
     setActiveAuthorizedSourceId("");
     attemptedAuthorizedSourcesRef.current.clear();
-    setStreamlyServerId(10);
-    streamlyAttemptedServersRef.current = new Set([10]);
+    setStreamlyServerId(11);
+    streamlyAttemptedServersRef.current = new Set([11]);
     setStreamlySeason(1);
     setStreamlyEpisode(1);
     setStreamlySeasonDraft("1");
@@ -949,8 +949,8 @@ export default function Home() {
     setStreamlyIframeError(false);
 
     const watchCacheKey = item.id + "|1|1|it";
-    const pendingPrefetch = watchPrefetchInFlightRef.current.get(watchCacheKey);
-    if (pendingPrefetch) await pendingPrefetch;
+    // Never block a deliberate click on a speculative hover-prefetch request.
+    // Use an already completed cache entry; otherwise start the click request immediately.
     if (controller.signal.aborted) return;
     const cachedWatch = watchResultCacheRef.current.get(watchCacheKey);
     if (cachedWatch && Date.now() - cachedWatch.cachedAt < 5 * 60_000) {
@@ -2248,7 +2248,7 @@ export default function Home() {
                   src={activeStreamlyServer.url}
                   title={watching.title + " — " + activeStreamlyServer.name}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                  referrerPolicy="strict-origin-when-cross-origin"
+                  referrerPolicy="no-referrer"
                   allowFullScreen
                   onError={handleStreamlyFrameError}
                 />

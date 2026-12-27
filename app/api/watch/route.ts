@@ -3,9 +3,8 @@ import { CinemetaType, getCinemetaItem, searchCinemeta, validImdbId } from "@/li
 import { getAniListAnime } from "@/lib/anilist";
 import { regionCode, tmdbConfigured, tmdbRequest } from "@/lib/tmdb";
 import { searchPlayableCatalogue, resolveProviderPlayback } from "@/lib/streaming/adapters";
-import { partnerFeedConfigured } from "@/lib/streaming/adapters/partner-feed";
+import { getLegacyPlayerFallback } from "@/lib/streaming/legacy-player-fallback";
 import { searchStremioAddonsByExternalIds, stremioAddonConfigured } from "@/lib/streaming/adapters/stremio-addon";
-import { buildStreamlyServers } from "@/lib/streamly-servers";
 import type { ResolvedPlayback } from "@/lib/streaming/contracts";
 
 export const dynamic = "force-dynamic";
@@ -71,8 +70,7 @@ export async function GET(request: NextRequest) {
 
   // A provider embed (or a file with no Italian-audio declaration) is not
   // a verified direct stream. Ignore that candidate and continue through the
-  // normal catalogue and external-player fallback flow instead of returning
-  // early and preventing the configured fallback players from being reached.
+  // authorised catalogue adapters; never fall back to an unverified iframe.
   let title = "";
   let mediaType: "movie" | "tv" = "movie";
   let mediaYear = "";
@@ -84,32 +82,10 @@ export async function GET(request: NextRequest) {
   const cinemetaMatch = /^cinemeta:(movie|series):(tt\d{5,12})$/.exec(id) || /^cinemeta:(tt\d{5,12})$/.exec(id);
   const anilistMatch = /^anilist:(\d+)$/.exec(id);
 
-  // Catalogue cards already carry the TMDB ID and display title. When there
-  // is no configured authorised source adapter, launch the existing player
-  // immediately instead of waiting on metadata and availability APIs.
-  if (tmdbMatch && !partnerFeedConfigured() && !stremioAddonConfigured()) {
-    const fallbackTitle = (request.nextUrl.searchParams.get("title") || "").trim().slice(0, 100);
-    if (fallbackTitle) {
-      const fallbackMediaType: "movie" | "tv" = tmdbMatch[1] === "tv" ? "tv" : "movie";
-      const fallbackTmdbId = tmdbMatch[2] || tmdbMatch[1];
-      return NextResponse.json({
-        kind: "streamly",
-        title: fallbackTitle,
-        mediaType: fallbackMediaType,
-        region,
-        tmdbId: fallbackTmdbId,
-        providerPage: justWatchSearchUrl(fallbackTitle, region),
-        providers: [],
-        justWatchOffers: [],
-        message: "Opening the available player. Official service availability is available separately."
-      }, {
-        headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" }
-      });
-    }
-  }
   const initialPlayback = await resolveProviderPlayback(id, playbackContext);
   const playback = initialPlayback &&
     initialPlayback.delivery !== "embed" &&
+    initialPlayback.adPolicy === "ad-free-attested" &&
     hasItalianAudioDeclaration(initialPlayback)
     ? initialPlayback
     : null;
@@ -180,6 +156,14 @@ export async function GET(request: NextRequest) {
       }
     }, { headers: { "Cache-Control": "no-store" } });
   }
+
+  const earlyPlayerFallback = getLegacyPlayerFallback({
+    id,
+    title: request.nextUrl.searchParams.get("title") || "",
+    region,
+    onlyWhenNoConfiguredAdapters: true
+  });
+  if (earlyPlayerFallback) return earlyPlayerFallback;
 
   let sourceCategory: "movie" | "series" | "anime" = "movie";
   const cinemetaType: CinemetaType | null = cinemetaMatch
@@ -281,7 +265,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const [catalogueCandidates, directIdCandidates] = await Promise.all([
+  // Keep the click-to-player path bounded. Independent providers can be slow
+  // or offline; do not make the viewer wait for every catalogue to time out.
+  const sourceLookup = Promise.all([
     searchPlayableCatalogue(title, sourceCategory, 12),
     sourceCategory === "movie" || sourceCategory === "series"
       ? searchStremioAddonsByExternalIds(
@@ -291,6 +277,12 @@ export async function GET(request: NextRequest) {
           playbackContext
         )
       : Promise.resolve([])
+  ]);
+  const [catalogueCandidates, directIdCandidates] = await Promise.race([
+    sourceLookup,
+    new Promise<[Awaited<ReturnType<typeof searchPlayableCatalogue>>, Awaited<ReturnType<typeof searchStremioAddonsByExternalIds>>]>(
+      (resolve) => setTimeout(() => resolve([[], []]), 2200)
+    )
   ]);
   const candidateIds = new Set<string>();
   const sourceCandidates = [...catalogueCandidates, ...directIdCandidates].filter((candidate) => {
@@ -316,13 +308,16 @@ export async function GET(request: NextRequest) {
   // returns a playable file/HLS/DASH rendition with Italian audio metadata.
   // The browser receives the resolved URL directly; it does not resolve it a
   // second time. Other matching IDs remain available for failover.
-  const firstPlayableSource = await Promise.any(matchingSources.map(async (candidate) => {
-    const playback = await resolveProviderPlayback(candidate.id, playbackContext);
-    if (!playback || playback.delivery === "embed" || !hasItalianAudioDeclaration(playback)) {
-      throw new Error("Candidate is not a verified Italian-audio stream.");
-    }
-    return { candidate, playback };
-  })).catch(() => null);
+  const firstPlayableSource = await Promise.race([
+    Promise.any(matchingSources.map(async (candidate) => {
+      const playback = await resolveProviderPlayback(candidate.id, playbackContext);
+      if (!playback || playback.delivery === "embed" || playback.adPolicy !== "ad-free-attested" || !hasItalianAudioDeclaration(playback)) {
+        throw new Error("Candidate is not a verified playable stream.");
+      }
+      return { candidate, playback };
+    })).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2200))
+  ]);
 
   if (firstPlayableSource) {
     const { candidate, playback: resolved } = firstPlayableSource;
@@ -367,24 +362,18 @@ export async function GET(request: NextRequest) {
 
   const providers: Array<{ id: number; name: string; logo: string | null; type: string }> = [];
 
-  // Preserve the historical server selector as a fallback after configured,
-  // Italian-audio-qualified playback sources have been checked above.
-  // External iframe players cannot expose audio tracks to ALFAMVIES, so the UI
-  // labels them as unverified and asks viewers to check the spoken language.
-  if (tmdbMediaId && buildStreamlyServers(mediaType, tmdbMediaId).length > 0) {
-    return NextResponse.json({
-      kind: "streamly",
-      title,
-      mediaType,
-      region,
-      tmdbId: tmdbMediaId,
-      providerPage: title ? justWatchSearchUrl(title, region) : null,
-      providers,
-      justWatchOffers: [],
-      message: "Choose an external playback server. ALFAMVIES cannot verify its audio tracks or distribution rights; check that the host provides spoken Italian audio."
-    }, { headers: { "Cache-Control": "no-store" } });
-  }
+  const legacyPlayerFallback = getLegacyPlayerFallback({
+    id,
+    title,
+    mediaType,
+    region,
+    tmdbMediaId,
+    onlyWhenNoConfiguredAdapters: false
+  });
+  if (legacyPlayerFallback) return legacyPlayerFallback;
 
+  // No configured external player can handle this identifier. Keep official
+  // service links as the non-player alternative.
   return NextResponse.json({
     kind: "providers",
     title,
@@ -393,7 +382,7 @@ export async function GET(request: NextRequest) {
     providerPage: title ? justWatchSearchUrl(title, region) : null,
     providers,
     justWatchOffers: [],
-    message: "No compatible source declaring Italian audio is connected for this title. Official service links open outside ALFAMVIES; check the audio language on that service."
+    message: "No approved ad-free playback source is connected for this title. Official service links open outside ALFAMVIES."
   }, {
     headers: { "Cache-Control": "no-store" }
   });

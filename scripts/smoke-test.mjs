@@ -119,10 +119,13 @@ try {
   assert.ok(watchRouteSource.includes("isSupportedTitleId") &&
     watchRouteSource.includes("value.length > 4700"),
     "Playback IDs must be rejected before external provider resolution when malformed or oversized");
-  assert.ok(watchRouteSource.indexOf("if (tmdbMatch && !partnerFeedConfigured()") >= 0 &&
-    watchRouteSource.indexOf("const initialPlayback = await resolveProviderPlayback") >
-      watchRouteSource.indexOf("if (tmdbMatch && !partnerFeedConfigured()"),
-    "When no authorised playback adapter is configured, the existing external player must be returned before waiting on provider resolution");
+  assert.ok(watchRouteSource.includes("const initialPlayback = await resolveProviderPlayback") &&
+    watchRouteSource.includes('initialPlayback.adPolicy === "ad-free-attested"') &&
+    watchRouteSource.includes('playback.adPolicy !== "ad-free-attested"') &&
+    watchRouteSource.includes('kind: "providers"') &&
+    !watchRouteSource.includes("buildStreamlyServers") &&
+    !watchRouteSource.includes('kind: "streamly"'),
+    "Playback API must return only explicitly attested direct/HLS/DASH sources and never fall back to unverified iframe servers");
   assert.ok(partnerFeedSource.includes("readLimitedBody") &&
     partnerFeedSource.includes("reader.read()") &&
     partnerFeedSource.includes("MAX_FEED_BYTES"),
@@ -348,18 +351,25 @@ try {
   ]) {
     assert.ok(streamlyServers.includes(serverName), "Streamly adapter must include " + serverName);
   }
-  assert.ok(
-    streamlyServers.indexOf('name: "VidNest"') < streamlyServers.indexOf('name: "VidFast Pro"') &&
-    streamlyServers.indexOf('name: "VidLink Pro"') < streamlyServers.indexOf('name: "VidFast Pro"'),
-    "Providers with responsive player interfaces must be attempted before the provider that stalled in the live check"
-  );
+  const adPriority = [
+    "PrimeSrc", "Smashy Stream", "VidLink Pro", "XPass", "StreamFlix",
+    "VidRock", "VidFast Pro", "VidKing", "VidNest", "VidCore", "VidSrc To"
+  ];
+  let previousProviderPosition = -1;
+  for (const providerName of adPriority) {
+    const position = streamlyServers.indexOf('name: "' + providerName + '"');
+    assert.ok(position > previousProviderPosition, "External players must retain the researched lower-ad-risk-first order: " + providerName);
+    previousProviderPosition = position;
+  }
+  assert.equal((streamlyServers.match(/name: "/g) || []).length, 11,
+    "Only the 11 CSP-allowed historical players may be offered; unapproved extra candidates must not appear");
   assert.ok(
     !pageSource.includes("20_000") &&
     !pageSource.includes("window.setTimeout(handleStreamlyFrameError") &&
     pageSource.includes("handleStreamlyFrameError") &&
     pageSource.includes("onError={handleStreamlyFrameError}") &&
     pageSource.includes("onClick={tryNextStreamlyServer}") &&
-    pageSource.includes("streamlyAttemptedServersRef.current = new Set([10])") &&
+    pageSource.includes("streamlyAttemptedServersRef.current = new Set([11])") &&
     !pageSource.includes("onLoad={() => setStreamlyIframeError(false)}"),
     "External servers must not be rotated by a timer; keep the active player stable and advance only on an iframe error or explicit retry"
   );
@@ -373,16 +383,14 @@ try {
     !pageSource.includes("href={activeStreamlyServer.url}"),
     "The external player toolbar must not expose the removed direct-tab fallback link");
   assert.ok(!watchSource.includes("getJustWatchOffers") &&
-    watchSource.includes("partnerFeedConfigured") &&
-    watchSource.includes("buildStreamlyServers") &&
-    watchSource.includes('kind: "streamly"') &&
+    !watchSource.includes("buildStreamlyServers") &&
+    !watchSource.includes('kind: "streamly"') &&
     watchSource.includes("tmdbMediaId") &&
-    watchSource.includes("s-maxage=60") &&
     !watchSource.includes("/watch/providers") &&
     availabilitySource.includes("getJustWatchOffers") &&
     availabilitySource.includes("/watch/providers") &&
     pageSource.includes('fetch("/api/availability?'),
-    "Playback must launch the legacy server without blocking metadata/availability; official provider details load asynchronously");
+    "Playback must stay isolated from external iframe servers and JustWatch availability must load asynchronously");
   assert.ok(justWatchSource.includes('mediaType === "tv" ? "SHOW" : "MOVIE"') &&
     justWatchSource.includes('monetization === "FREE" ? "Free"') &&
     !justWatchSource.includes('monetization === "ADS" ? "With ads"') &&
@@ -596,7 +604,7 @@ try {
   console.log("PASS Wikimedia Commons open-licence source adapter checks and attribution");
   console.log("PASS authorised partner feed hostname, rights-territory, validity, approval and bearer-token guards");
   console.log("PASS allowlisted Stremio adapter, Italian-only stream selection and TV episode resolution");
-  console.log("PASS legacy 11-server fallback selector, TV episode controls, and external-audio warning");
+  console.log("PASS controlled direct/HLS/DASH playback policy, TV episode controls and no unverified iframe fallback");
   console.log("PASS Internet Archive is not a source");
   console.log("NOTE: mainstream commercial movie and TV catalogue rights are not supplied by Commons.");
 } catch (error) {

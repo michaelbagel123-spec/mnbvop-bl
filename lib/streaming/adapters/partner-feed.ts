@@ -19,6 +19,7 @@ type PartnerEntry = {
   humanDubs?: HumanDubTrack[];
   audioLanguages?: string[];
   rights: { reference: string; territories: string[]; operatorApproved: true; validFrom?: string; validUntil?: string; attribution?: string };
+  advertising: { mode: "none"; supplierAttested: true; reference: string };
 };
 type Feed = { schemaVersion: 1; providerId: PartnerId; entries: unknown[] };
 const PROVIDERS = new Set<PartnerId>(["sofast", "fast-channels-tv", "vubiquity", "pluto-tv"]);
@@ -92,6 +93,9 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
     drm = { system: "widevine", licenseUrl };
   }
   if (rights.operatorApproved !== true) return null;
+  const advertising = raw.advertising as Record<string, unknown> | undefined;
+  if (!advertising || advertising.mode !== "none" || advertising.supplierAttested !== true ||
+      typeof advertising.reference !== "string" || !advertising.reference.trim() || advertising.reference.length > 200) return null;
   if (typeof rights.reference !== "string" || !rights.reference.trim() || rights.reference.length > 200) return null;
   if (!Array.isArray(rights.territories) || !rights.territories.every((item) => typeof item === "string")) return null;
   const territories = rights.territories.map((item) => item.toUpperCase());
@@ -180,7 +184,8 @@ function parseEntry(value: unknown, hosts: Set<string>): PartnerEntry | null {
       validFrom: typeof rights.validFrom === "string" ? rights.validFrom : undefined,
       validUntil: typeof rights.validUntil === "string" ? rights.validUntil : undefined,
       attribution: typeof rights.attribution === "string" ? rights.attribution.slice(0, 500) : undefined
-    }
+    },
+    advertising: { mode: "none", supplierAttested: true, reference: advertising.reference.trim() }
   };
 }
 
@@ -299,7 +304,7 @@ export const partnerFeedAdapter: StreamingProviderAdapter = {
     );
     if (!entry) return null;
     return {
-      providerId: "partner-feed", itemId: entry.id, delivery: entry.playback.delivery, url: entry.playback.url,
+      providerId: "partner-feed", itemId: entry.id, adPolicy: "ad-free-attested", delivery: entry.playback.delivery, url: entry.playback.url,
       mimeType: entry.playback.mimeType, drm: entry.playback.drm, title: entry.episodeTitle || entry.title, year: entry.year, overview: entry.overview, poster: entry.poster,
       mediaType: entry.mediaType,
       rightsBasis: "operator-managed-catalogue", referenceUrl: entry.referenceUrl,
