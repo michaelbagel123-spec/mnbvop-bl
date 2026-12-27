@@ -45,6 +45,12 @@ The player retains the 11 historical Streamly-compatible external server entries
 
 These are third-party iframe players. ALFAMVIES does not host or proxy their media and cannot inspect their audio tracks, title availability, playback quality or distribution rights. The player therefore labels them as external and audio-unverified. A network response only means the host answered; check that the external player actually offers spoken Italian audio. Subtitles do not count as Italian audio.
 
+### External-player ad-risk order
+
+The 11 legacy iframe servers are ordered by the best available public evidence about popups, popunders and advertising. PrimeSrc is the initial choice because a recent passive browser scan recorded no popups or aggressive-ad hosts on initial load; that scan did not test clicks, and community filter rules document click-triggered ad behavior. Smashy Stream is next based on its published claim that its primary server has no ads, but the exact player hostname used here has not been independently verified against that claim. VidRock, XPass and StreamFlix have insufficient reliable ad-behavior evidence, so they remain ahead of providers with explicit ad reports but are not labelled ad-free. VidLink has conflicting reports, VidFast has community popunder-removal scripts, VidCore's ad-free claim conflicts with independent observations, VidKing has reports of player ads, VidSrc has click-triggered popups, and VidNest has repeated popup/VAST/redirect complaints.
+
+The 29 additional candidate URLs previously present in the builder were not in the site's frame-src allowlist and therefore were not actually usable in the player. They are not offered until their domains and playback behavior are reviewed and deliberately allowlisted. Provider URLs and playback connection behavior for the 11 existing servers are unchanged; only the default and fallback order changes. Cross-origin iframe contents cannot be reliably inspected by ALFAMVIES, so this ranking is a best-effort priority order, not a guarantee that any third-party player is ad-free.
+
 ### Read-only HLS/DASH advertising-marker inspection
 
 ALFAMVIES includes a conservative diagnostic utility for HLS and DASH manifest text. It recognises explicit HLS cue-out/cue-in and SCTE-35 tags, ad-labelled HLS date ranges, SCTE/ad-related DASH EventStream schemes, and weak ad-related DASH Period labels.
