@@ -36,26 +36,10 @@ export function buildStreamlyServers(
   const e = safeEpisode(episode, 1);
   const episodePath = kind === "tv" ? `/${s}/${e}` : "";
 
-  // Prioritise the providers that responded with an actual player interface
-  // in the live connectivity check. Keep every configured fallback available.
+  // Provisional order: least reported ad interference first. This is based
+  // on public reports, not a completed hands-on desktop/mobile ad test.
+  // Keep every configured fallback available.
   return [
-    {
-      id: 10,
-      name: "VidNest",
-      url: kind === "tv"
-        ? `https://vidnest.fun/tv/${id}/${s}/${e}`
-        : `https://vidnest.fun/movie/${id}`
-    },
-    {
-      id: 5,
-      name: "VidLink Pro",
-      url: `https://vidlink.pro/${kind}/${id}${episodePath}`
-    },
-    {
-      id: 4,
-      name: "VidSrc To",
-      url: `https://vidsrc.to/embed/${kind}/${id}${episodePath}`
-    },
     {
       id: 11,
       name: "PrimeSrc",
@@ -64,9 +48,14 @@ export function buildStreamlyServers(
         : `https://primesrc.me/embed/movie?tmdb=${id}`
     },
     {
-      id: 1,
-      name: "VidFast Pro",
-      url: `https://player.vidfast.vc/${kind}/${id}${episodePath}?autoPlay=true&theme=9165FF`
+      id: 6,
+      name: "Smashy Stream",
+      url: `https://player.smashy.stream/${kind}/${id}${kind === "tv" ? `?s=${s}&e=${e}` : ""}`
+    },
+    {
+      id: 5,
+      name: "VidLink Pro",
+      url: `https://vidlink.pro/${kind}/${id}${episodePath}`
     },
     {
       id: 8,
@@ -76,19 +65,33 @@ export function buildStreamlyServers(
         : `https://play.xpass.top/e/movie/${id}`
     },
     {
-      id: 2,
-      name: "VidKing",
-      url: `https://www.vidking.net/embed/${kind}/${id}${episodePath}`
-    },
-    {
       id: 3,
       name: "StreamFlix",
       url: `https://watch.streamflix.one/${kind}/${id}/watch?server=1${kind === "tv" ? `&season=${s}&episode=${e}` : ""}`
     },
     {
-      id: 6,
-      name: "Smashy Stream",
-      url: `https://player.smashy.stream/${kind}/${id}${kind === "tv" ? `?s=${s}&e=${e}` : ""}`
+      id: 9,
+      name: "VidRock",
+      url: kind === "tv"
+        ? `https://vidrock.net/tv/${id}/${s}/${e}`
+        : `https://vidrock.net/movie/${id}`
+    },
+    {
+      id: 1,
+      name: "VidFast Pro",
+      url: `https://player.vidfast.vc/${kind}/${id}${episodePath}?autoPlay=true&theme=9165FF`
+    },
+    {
+      id: 2,
+      name: "VidKing",
+      url: `https://www.vidking.net/embed/${kind}/${id}${episodePath}`
+    },
+    {
+      id: 10,
+      name: "VidNest",
+      url: kind === "tv"
+        ? `https://vidnest.fun/tv/${id}/${s}/${e}`
+        : `https://vidnest.fun/movie/${id}`
     },
     {
       id: 7,
@@ -98,11 +101,9 @@ export function buildStreamlyServers(
         : `https://vidcore.org/embed/movie/${id}?theme=9165FF`
     },
     {
-      id: 9,
-      name: "VidRock",
-      url: kind === "tv"
-        ? `https://vidrock.net/tv/${id}/${s}/${e}`
-        : `https://vidrock.net/movie/${id}`
+      id: 4,
+      name: "VidSrc To",
+      url: `https://vidsrc.to/embed/${kind}/${id}${episodePath}`
     }
   ];
 }
